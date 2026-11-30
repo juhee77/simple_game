@@ -190,10 +190,11 @@ test('짝꿍 옮기기(legacy): 서로 짝으로 적혀 있어야만 연결', as
     assert.equal(again.status, 200, '이미 짝이면 다시 불러도 괜찮다');
 });
 
-test('숲: 만들기·합류·12그루 제한·커플 거절·나가기', async () => {
+test('숲: 만들기·합류·12그루 제한·나가기', async () => {
     const host = await makeTree('숲장', 'forest');
     const f = await call('POST', '/forests', { token: host.token, body: { treeId: host.id, name: '우리 동네 숲', year: 2026 }, now: NOV });
     assert.equal(f.status, 201);
+    assert.match(f.data.code, /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/);
     const members = [];
     for (let i = 0; i < 11; i++) {
         const t = await makeTree(`멤버${i}`, 'solo');
@@ -204,25 +205,21 @@ test('숲: 만들기·합류·12그루 제한·커플 거절·나가기', async 
     const thirteenth = await makeTree('늦은', 'solo');
     const full = await call('POST', `/forests/${f.data.id}/members`, { token: thirteenth.token, body: { treeId: thirteenth.id } });
     assert.equal(full.status, 409);
+    assert.match(full.data.detail, /12그루/);
     const view = await call('GET', `/forests/${f.data.id}`);
     assert.equal(view.data.members.length, 12);
+    assert.equal(view.data.count, 12);
     assert.equal(view.data.forest.name, '우리 동네 숲');
-    assert.equal(view.data.members[1].mode, 'forest');
+    assert.equal(view.data.forest.code, f.data.code);
+    const again = await call('POST', `/forests/${f.data.id}/members`, { token: members[1].token, body: { treeId: members[1].id } });
+    assert.equal(again.status, 200, '이미 멤버면 다시 들어와도 괜찮다');
 
     const left = await call('DELETE', `/forests/${f.data.id}/members/${members[0].id}`, { token: members[0].token });
     assert.equal(left.status, 204);
+    const leftAgain = await call('DELETE', `/forests/${f.data.id}/members/${members[0].id}`, { token: members[0].token });
+    assert.equal(leftAgain.status, 409);
     const nowJoin = await call('POST', `/forests/${f.data.id}/members`, { token: thirteenth.token, body: { treeId: thirteenth.id } });
     assert.equal(nowJoin.status, 200);
-
-    // 커플로 짝 맺은 트리는 숲에 못 들어감
-    const a = await makeTree('커A', 'couple');
-    const b = await makeTree('커B', 'couple');
-    const code = await call('POST', `/trees/${a.id}/pair-code`, { token: a.token, now: NOV });
-    await call('POST', `/trees/${b.id}/pair`, { token: b.token, body: { partnerId: a.id, code: code.data.code }, now: NOV });
-    const f2 = await call('POST', '/forests', { token: host.token, body: { treeId: host.id, name: '두번째', year: 2026 }, now: NOV });
-    assert.equal(f2.status, 409, '이미 숲에 있으면 새 숲을 못 만듦');
-    const coupleJoin = await call('POST', `/forests/${f.data.id}/members`, { token: a.token, body: { treeId: a.id } });
-    assert.equal(coupleJoin.status, 409);
 
     // 링크 방식 숲 옮기기: 같은 숲 ID로 만들고, 이미 있으면 409 → 합류
     const m1 = await makeTree('옮1', 'forest');
@@ -233,6 +230,84 @@ test('숲: 만들기·합류·12그루 제한·커플 거절·나가기', async 
     assert.equal(mf2.status, 409);
     const mj = await call('POST', '/forests/oldforest01/members', { token: m2.token, body: { treeId: m2.id } });
     assert.equal(mj.status, 200);
+});
+
+test('한 트리로 여러 숲(5개까지) + 짝꿍, 한 숲만 나가기', async () => {
+    const me = await makeTree('여러숲', 'solo');
+    const ids = [];
+    for (let i = 0; i < 3; i++) {
+        const f = await call('POST', '/forests', { token: me.token, body: { treeId: me.id, name: `내 숲${i}`, year: 2026 }, now: NOV });
+        assert.equal(f.status, 201, JSON.stringify(f.data));
+        ids.push(f.data.id);
+    }
+    for (let i = 0; i < 2; i++) {
+        const other = await makeTree(`남${i}`, 'solo');
+        const f = await call('POST', '/forests', { token: other.token, body: { treeId: other.id, name: `남의 숲${i}`, year: 2026 }, now: NOV });
+        const j = await call('POST', `/forests/${f.data.id}/members`, { token: me.token, body: { treeId: me.id } });
+        assert.equal(j.status, 200, JSON.stringify(j.data));
+        ids.push(f.data.id);
+    }
+    const sixth = await call('POST', '/forests', { token: me.token, body: { treeId: me.id, name: '여섯째', year: 2026 }, now: NOV });
+    assert.equal(sixth.status, 409);
+    assert.match(sixth.data.detail, /5개/);
+    const other = await makeTree('남9', 'solo');
+    const of = await call('POST', '/forests', { token: other.token, body: { treeId: other.id, name: '꽉 참 확인', year: 2026 }, now: NOV });
+    const sixthJoin = await call('POST', `/forests/${of.data.id}/members`, { token: me.token, body: { treeId: me.id } });
+    assert.equal(sixthJoin.status, 409);
+
+    // 숲에 있는 트리도 짝을 맺는다
+    const partner = await makeTree('짝', 'couple');
+    const code = await call('POST', `/trees/${partner.id}/pair-code`, { token: partner.token, now: NOV });
+    const pair = await call('POST', `/trees/${me.id}/pair`, { token: me.token, body: { partnerId: partner.id, code: code.data.code }, now: NOV });
+    assert.equal(pair.status, 200, JSON.stringify(pair.data));
+    // 짝꿍 트리도 숲에 들어간다
+    const pj = await call('POST', `/forests/${ids[0]}/members`, { token: partner.token, body: { treeId: partner.id } });
+    assert.equal(pj.status, 200);
+
+    const priv = await call('GET', `/trees/${me.id}/private`, { token: me.token });
+    assert.deepEqual(priv.data.forests.map((f) => f.id), ids, '들어간 순서대로');
+    assert.equal(priv.data.forests[0].count, 2);
+    assert.ok(priv.data.forests.every((f) => /^[A-Z2-9]{6}$/.test(f.code)));
+    assert.equal(priv.data.partner.id, partner.id);
+
+    const left = await call('DELETE', `/forests/${ids[1]}/members/${me.id}`, { token: me.token });
+    assert.equal(left.status, 204);
+    const after = await call('GET', `/trees/${me.id}/private`, { token: me.token });
+    assert.deepEqual(after.data.forests.map((f) => f.id), [ids[0], ...ids.slice(2)]);
+    assert.equal(after.data.partner.id, partner.id, '숲을 나와도 짝꿍은 그대로');
+    const notMine = await call('DELETE', `/forests/${ids[0]}/members/${me.id}`, { token: partner.token });
+    assert.equal(notMine.status, 403, '남의 트리는 내보낼 수 없다');
+});
+
+test('숲 참여 ID: 찾기·정리해서 받기·없는 ID·하루 30번', async () => {
+    const host = await makeTree('아이디', 'forest');
+    const f = await call('POST', '/forests', { token: host.token, body: { treeId: host.id, name: '회사 송년', year: 2026 }, now: NOV });
+    const code = f.data.code;
+    const messy = `${code.slice(0, 3).toLowerCase()}-${code.slice(3)} `;
+    const found = await call('GET', `/forests/code/${encodeURIComponent(messy)}`);
+    assert.equal(found.status, 200, JSON.stringify(found.data));
+    assert.equal(found.data.forest.id, f.data.id);
+    assert.equal(found.data.count, 1);
+    assert.equal(found.data.members[0].owner, '아이디');
+    const bad = await call('GET', '/forests/code/ABC');
+    assert.equal(bad.status, 400);
+    const none = await call('GET', '/forests/code/ZZZZZZ');
+    assert.equal(none.status, 404);
+
+    // 같은 IP는 하루 30번까지
+    const ip = '10.9.9.9';
+    for (let i = 0; i < 30; i++) assert.notEqual((await call('GET', '/forests/code/ZZZZZZ', { ip, now: NOV })).status, 429);
+    assert.equal((await call('GET', `/forests/code/${code}`, { ip, now: NOV })).status, 429);
+    assert.equal((await call('GET', `/forests/code/${code}`, { ip, now: '2026-11-21T03:00:00Z' })).status, 200, '다음 날은 다시 된다');
+
+    // 참여 ID는 숲마다 다르다
+    const codes = new Set([code]);
+    for (let i = 0; i < 4; i++) {
+        const f2 = await call('POST', '/forests', { token: host.token, body: { treeId: host.id, name: '회사 송년', year: 2026 }, now: NOV });
+        assert.equal(f2.status, 201, '이름은 겹쳐도 된다');
+        codes.add(f2.data.code);
+    }
+    assert.equal(codes.size, 5);
 });
 
 test('발자국: 하루 한 번만 세고, 공개 보기엔 오늘 수만, 주인에겐 목록', async () => {

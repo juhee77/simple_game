@@ -1052,6 +1052,97 @@
             outline: 2px solid var(--gold);
         }
 
+        div.forest-tile {
+            cursor: default;
+        }
+
+        /* 숲 여러 개: 칩으로 오가기 (#147) */
+        .f-chips {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .f-chip {
+            flex: none;
+            padding: 7px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--r-pill);
+            background: var(--surface);
+            color: var(--text);
+            font: inherit;
+            font-size: .85rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .f-chip[aria-pressed="true"] {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .f-chip.add {
+            border-style: dashed;
+            color: var(--text-2);
+        }
+
+        .f-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 8px;
+            margin-bottom: 8px;
+        }
+
+        .f-code {
+            margin-left: auto;
+            padding: 4px 10px;
+            border: 1px dashed var(--accent);
+            border-radius: var(--r-pill);
+            background: transparent;
+            color: var(--text-2);
+            font: inherit;
+            font-size: .78rem;
+            cursor: pointer;
+        }
+
+        .f-code b {
+            color: var(--text);
+            letter-spacing: .08em;
+        }
+
+        .f-find {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+        }
+
+        #fcode-in {
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        .f-preview {
+            margin-top: 10px;
+            padding: 12px;
+            border-radius: var(--r-md);
+            background: var(--accent-soft);
+        }
+
+        .f-preview .forest-grid {
+            margin-bottom: 10px;
+        }
+
+        .f-hr {
+            margin: 16px 0 4px;
+            border: none;
+            border-top: 1px solid var(--border);
+        }
+
         /* ── 장식 보내기 ── */
         .gift-grid {
             display: grid;
@@ -1548,6 +1639,7 @@
   "🎁 장식 받기 링크를 친구에게 보내면, 친구가 장식과 메시지를 골라 다시 보내 줘요. 준비된 장식 말고 😀 이모지로 직접 만들어 보낼 수도 있어요. 메시지는 12월 25일에 열려요.",
   "커플 트리는 서로 물방울 링크를 보내요. 같은 날 둘 다 물을 주면 하트 장식이 생겨요.",
   "우리 숲은 단톡방에 트리 소식 링크를 올려요. 모두 합쳐 물을 많이 주면 숲에 눈이 내려요.",
+  "트리 하나로 숲 5개까지 들어가고 짝꿍도 맺을 수 있어요. 🌲 우리 숲의 ＋ 숲에서 참여 ID(6글자)를 넣거나 새 숲을 만들어요.",
   "25일에 산타가 다녀가면 별에 불이 켜지고 받은 편지를 열어요. 트리 카드도 저장할 수 있어요."
  ],
  "tips": [
@@ -1556,7 +1648,7 @@
   "폰을 바꾸거나 브라우저를 옮길 때는 💾 백업 코드를 써 주세요.",
   "링크는 주소의 # 뒤에만 들어가서 서버로 보내지지 않아요."
  ],
- "players": "1인 · 커플 2인 · 숲 최대 12명",
+ "players": "1인 · 커플 2인 · 숲 최대 12명 (트리 하나로 숲 5개까지)",
  "time": "하루 10초"
 }
     </script>
@@ -1581,7 +1673,8 @@
         };
         const MAX_NAME = 10;
         const MAX_MSG = 80;
-        const MAX_FOREST = 12;
+        const MAX_FOREST = 12;          // 숲 하나에 트리
+        const MAX_TREE_FORESTS = 5;     // 트리 하나가 들어갈 수 있는 숲 (#147)
 
         function rid(n = 8) {
             const chars = '0123456789abcdefghijklmnopqrstuvwxyz';
@@ -2758,7 +2851,7 @@
         const starOf = (st) => (st.opened ? 2 : stageOf(st.waters.length) >= 5 ? 1 : 0);
 
         function viewOf(st) {
-            return { stage: stageOf(st.waters.length), orns: st.hung, star: starOf(st), lights: Boolean(st.forest?.goalDone), mood: moodOf(st), face: st.face || 0, theme: st.theme || 'green', boxes: [...st.hung, ...(st.tray || [])].filter((o) => o.src === 'gift').length };
+            return { stage: stageOf(st.waters.length), orns: st.hung, star: starOf(st), lights: anyGoal(st), mood: moodOf(st), face: st.face || 0, theme: st.theme || 'green', boxes: [...st.hung, ...(st.tray || [])].filter((o) => o.src === 'gift').length };
         }
 
         // 예전 칸 번호(slot)로 저장된 장식을 표면 좌표로 바꾼다. 위치가 없는 장식은 null
@@ -2775,8 +2868,17 @@
             st.hung.forEach((o) => { if (fixOrn(o)) hung.push(o); else if (o && typeof o === 'object') { delete o.a; delete o.h; st.tray.push(o); } });
             st.hung = hung;
             st.tray.forEach((o) => { if (o) delete o.slot; });
+            // 숲 여러 개 (#147): 예전 숲 하나(forest)는 목록(forests)으로 옮긴다
+            if (!Array.isArray(st.forests)) st.forests = st.forest?.id ? [st.forest] : [];
+            delete st.forest;
+            st.forests = st.forests.filter((f) => f && typeof f.id === 'string').map((f) => ({ members: {}, goalDone: false, sentNews: '', ...f }));
             return st;
         }
+
+        // 내가 들어간 숲들과, 숲 패널에서 지금 보고 있는 숲
+        const forestsOf = (st) => (Array.isArray(st?.forests) ? st.forests : []);
+        const curForest = (st = S) => { const l = forestsOf(st); return l.find((f) => f.id === st.forestSel) || l[0] || null; };
+        const anyGoal = (st) => forestsOf(st).some((f) => f.goalDone);
 
         // 스냅샷 v2: b + 단계(1) 전구(1) 별(1) 정면 각도(2) 테마(1) + [각도(2) 높이(2) 장식번호(2) 크기·기울기(1)]…
         // 이모지 장식이 있으면 첫 글자가 c: 장식번호 자리가 "z"+꾸밈 번호이고, 뒤에 글자 수(1) + 코드포인트마다 4글자가 붙는다.
@@ -2797,7 +2899,7 @@
                     emo = true;
                 } else body += b36(ix, 2) + zr.toString(36);
             });
-            return `${emo ? 'c' : 'b'}${stageOf(st.waters.length)}${st.forest?.goalDone ? 1 : 0}${starOf(st)}${b36(Tree3D.norm(st.face || 0), 2)}${Math.max(0, THEME_KEYS.indexOf(st.theme || 'green'))}${body}`;
+            return `${emo ? 'c' : 'b'}${stageOf(st.waters.length)}${anyGoal(st) ? 1 : 0}${starOf(st)}${b36(Tree3D.norm(st.face || 0), 2)}${Math.max(0, THEME_KEYS.indexOf(st.theme || 'green'))}${body}`;
         }
 
         function unsnap(s) {
@@ -2904,7 +3006,7 @@
                 v: 1, id: rid(10), owner, mode, year: se.year, planted: Clock.today(),
                 waters: [], draws: {}, tray: [], hung: [], gifts: [], opened: false,
                 couple: mode === 'couple' ? { id: '', name: '', snap: '', waters: [], at: 0, heartDays: [], sentDrop: '', b3: false, b7: false } : null,
-                forest: null
+                forests: [], forestSel: ''
             };
             addOrn(st, 'ball-red', 'self');   // 심은 기념 장식: 바로 달아 볼 수 있게
             return st;
@@ -2941,21 +3043,22 @@
             return added;
         }
 
-        // 숲: 열어 본 소식 + 내 물 횟수로 공동 목표
-        function forestTotals(st) {
-            const members = Object.values(st.forest?.members || {});
+        // 숲: 열어 본 소식(멤버) + 내 물 횟수로 숲마다 공동 목표
+        function forestTotals(st, f = curForest(st)) {
+            const members = Object.values(f?.members || {});
             const total = st.waters.length + members.reduce((a, m) => a + (Number(m.w) || 0), 0);
             return { total, target: (members.length + 1) * 10, count: members.length + 1 };
         }
 
+        // 새로 목표를 이룬 숲이 있으면 그 숲, 없으면 null
         function checkForestGoal(st) {
-            if (st.mode !== 'forest' || !st.forest || st.forest.goalDone) return false;
-            const { total, target } = forestTotals(st);
-            if (total >= target && Object.keys(st.forest.members).length >= 1) {
-                st.forest.goalDone = true;
-                return true;
-            }
-            return false;
+            let reached = null;
+            forestsOf(st).forEach((f) => {
+                if (f.goalDone || !Object.keys(f.members || {}).length) return;
+                const { total, target } = forestTotals(st, f);
+                if (total >= target) { f.goalDone = true; reached = reached || f; }
+            });
+            return reached;
         }
 
         // ════════════════════════════════════════════════════════════
@@ -2998,7 +3101,7 @@
             const strip = (list) => list.map(({ msg, ...o }) => o);
             const out = { ...rest, hung: strip(st.hung), tray: strip(st.tray) };
             if (st.couple) out.couple = { id: st.couple.id, name: st.couple.name, heartDays: st.couple.heartDays, b3: st.couple.b3, b7: st.couple.b7 };
-            if (st.forest) out.forest = { id: st.forest.id, name: st.forest.name, goalDone: Boolean(st.forest.goalDone) };
+            out.forests = forestsOf(st).map((f) => ({ id: f.id, name: f.name, goalDone: Boolean(f.goalDone) }));
             return out;
         }
 
@@ -3030,7 +3133,8 @@
                 S.couple.b3 = S.couple.b3 || Boolean(sv.couple.b3);
                 S.couple.b7 = S.couple.b7 || Boolean(sv.couple.b7);
             }
-            if (sv.forest?.goalDone && S.forest) S.forest.goalDone = true;
+            const svGoal = new Set([...(Array.isArray(sv.forests) ? sv.forests : []), ...(sv.forest ? [sv.forest] : [])].filter((f) => f?.goalDone).map((f) => f.id));
+            forestsOf(S).forEach((f) => { if (svGoal.has(f.id)) f.goalDone = true; });
             if (t.owner) S.owner = t.owner;
             S.rev = t.rev;
         }
@@ -3085,23 +3189,27 @@
         // 공개 보기(서버) → 지금 그림 코드가 쓰는 스냅샷 문자열
         function snapFromView(v) {
             const hung = (v.hung || []).map((o) => fixOrn({ ...o })).filter(Boolean);
-            return snapOf({ waters: v.waters || [], hung, face: Number(v.face) || 0, theme: THEMES[v.theme] ? v.theme : 'green', opened: Boolean(v.opened), forest: { goalDone: Boolean(v.lights) } });
+            return snapOf({ waters: v.waters || [], hung, face: Number(v.face) || 0, theme: THEMES[v.theme] ? v.theme : 'green', opened: Boolean(v.opened), forests: [{ id: 'x', goalDone: Boolean(v.lights) }] });
         }
 
         // 숲은 서버에 있으면 합류, 없으면(링크 방식으로 만든 숲) 같은 아이디로 만든다
-        async function joinOrCreateForest() {
-            const f = S.forest;
+        async function joinOrCreateForest(f) {
+            const join = () => Api.call('POST', `/forests/${f.id}/members`, { treeId: S.id }, S.token);
+            let r;
             try {
-                await Api.call('POST', `/forests/${f.id}/members`, { treeId: S.id }, S.token);
+                r = await join();
             } catch (e) {
                 if (e.status !== 404) throw e;
                 try {
-                    await Api.call('POST', '/forests', { id: f.id, name: f.name, year: S.year, treeId: S.id }, S.token);
+                    r = await Api.call('POST', '/forests', { id: f.id, name: f.name, year: S.year, treeId: S.id }, S.token);
                 } catch (e2) {
-                    if (e2.status !== 409) throw e2;
-                    await Api.call('POST', `/forests/${f.id}/members`, { treeId: S.id }, S.token);
+                    if (e2.status !== 409 || /5개/.test(e2.message)) throw e2;
+                    r = await join();
                 }
             }
+            f.sv = 1;   // 서버에서 확인한 숲: 다른 기기에서 나오면 여기서도 지운다
+            if (r?.code) f.code = r.code;
+            return r;
         }
 
         let registering = null;
@@ -3127,7 +3235,8 @@
                     S.dirty = false;
                     Store.save(S);
                     Sync.set('saved');
-                    if (S.mode === 'forest' && S.forest?.id) await joinOrCreateForest().catch(() => {});
+                    for (const f of forestsOf(S)) await joinOrCreateForest(f).catch(() => {});
+                    Store.save(S);
                     return true;
                 } catch (e) {
                     Sync.set(e.status === 0 ? 'off' : 'wait');
@@ -3177,22 +3286,39 @@
                             await Api.call('POST', `/trees/${S.id}/pair`, { partnerId: S.couple.id, legacy: true }, S.token).catch(() => null);
                         }
                     }
-                    if (S.mode === 'forest' && S.forest) {
-                        if (!r.tree.forestId) await joinOrCreateForest().catch(() => {});
-                        const f = await Api.call('GET', `/forests/${S.forest.id}`).catch(() => null);
-                        if (S !== me) return false;
-                        if (f) {
-                            S.forest.name = f.forest.name;
-                            S.forest.members = Object.fromEntries(f.members.filter((m) => m.id !== S.id)
-                                .map((m) => [m.id, { name: m.owner, snap: snapFromView(m), w: m.waters.length, at: m.updatedAt }]));
+                    if (Array.isArray(r.forests)) {
+                        // 서버에 있는 내 숲 목록이 기준: 서버에 없는 숲은 다른 기기에서 나온 것(sv)이면 지우고, 아직 안 올린 것이면 올린다
+                        const onServer = new Map(r.forests.map((f) => [f.id, f]));
+                        for (const f of [...forestsOf(S)]) {
+                            if (onServer.has(f.id)) continue;
+                            if (f.sv) S.forests = S.forests.filter((x) => x !== f);
+                            else await joinOrCreateForest(f).then((x) => onServer.set(f.id, { ...x, id: f.id })).catch(() => {});
                         }
+                        if (S !== me) return false;
+                        onServer.forEach((sf, id) => {
+                            let f = S.forests.find((x) => x.id === id);
+                            if (!f) { f = { id, name: sf.name, members: {}, goalDone: false, sentNews: '' }; S.forests.push(f); }
+                            f.name = sf.name || f.name;
+                            if (sf.code) f.code = sf.code;
+                            f.sv = 1;
+                        });
+                        const views = await Promise.all(S.forests.map((f) => Api.call('GET', `/forests/${f.id}`).catch(() => null)));
+                        if (S !== me) return false;
+                        views.forEach((v, i) => {
+                            const f = S.forests[i];
+                            if (!v || !f || v.forest.id !== f.id) return;
+                            f.name = v.forest.name;
+                            if (v.forest.code) f.code = v.forest.code;
+                            f.members = Object.fromEntries(v.members.filter((m) => m.id !== S.id)
+                                .map((m) => [m.id, { name: m.owner, snap: snapFromView(m), w: m.waters.length, at: m.updatedAt }]));
+                        });
                     }
                     const hearts = syncHearts(S);
                     const goal = checkForestGoal(S);
                     Store.save(S);
                     if (changed || hearts || goal) Sync.later(); else Sync.set('saved');
                     if (!$('v-tree').hidden && !UI.pick) renderTree();
-                    if (fresh) { Sound.sparkle(); toast(`🎁 새 장식 ${fresh}개가 달렸어요!`); } else if (goal) toast('🌨️ 숲 공동 목표 달성! 숲에 눈이 내려요'); else if (hearts) toast('💗 둘 다 물 준 날 하트가 생겼어요!');
+                    if (fresh) { Sound.sparkle(); toast(`🎁 새 장식 ${fresh}개가 달렸어요!`); } else if (goal) toast(`🌨️ '${goal.name}' 숲 공동 목표 달성! 숲에 눈이 내려요`); else if (hearts) toast('💗 둘 다 물 준 날 하트가 생겼어요!');
                     return true;
                 } catch (e) {
                     if (S === me) Sync.set(e.status === 0 ? 'off' : 'wait');
@@ -3441,7 +3567,8 @@
             const stage = stageOf(S.waters.length);
             const streak = streakOf(S.waters, today);
             const giftCount = [...S.hung, ...S.tray].filter((o) => o.src === 'gift').length;
-            const modeTag = { solo: '🎄 나만의', couple: '💑 커플', forest: '🌲 우리 숲' }[S.mode];
+            const nF = forestsOf(S).length;
+            const modeTag = `${S.mode === 'couple' ? '💑 커플' : '🎄 나만의'}${nF ? ` · 🌲 ${nF}` : ''}`;
 
             let meta;
             if (old) meta = `🗂️ ${S.year}년 트리 · 지난 시즌`;
@@ -3467,7 +3594,7 @@
 
             const xmasReady = !old && (se.phase === 'xmas' || se.phase === 'after') && !S.opened;
             const vs = linked() && !old ? visitStats(S) : null;
-            const sky = `<div class="sky ${S.forest?.goalDone || se.phase === 'xmas' || S.opened ? 'snowing' : ''}">
+            const sky = `<div class="sky ${anyGoal(S) || se.phase === 'xmas' || S.opened ? 'snowing' : ''}">
                 <div class="sky-head"><div><b>${esc(S.owner)}의 트리</b><div class="meta">${meta}</div></div><div style="text-align:right"><span class="mode-tag">${modeTag}</span>${linked() ? `<div class="meta" id="sync-tag" style="margin-top:6px">${Sync.label()}</div>` : ''}</div></div>
                 ${stageHtml}
                 ${pick ? `<div class="pick-bar"><span>✨ 트리에서 달 곳을 눌러 주세요 · 밀면 돌아가요</span><button class="text-btn" data-act="cancel-pick" type="button">취소</button></div>` : ''}
@@ -3501,7 +3628,7 @@
             $('v-tree').innerHTML = `${sky}${daily}
                 ${old ? '' : `<div class="panel"><h3>🧺 장식 바구니 <span class="count">${S.tray.length}개</span></h3><p class="hint" style="margin-bottom:8px">장식을 누르고 트리에서 달 곳을 누르면 달려요. 달린 장식은 끌어서 옮기고, 누르면 크기·기울기를 바꿀 수 있어요. (${S.hung.length}/${STAGE_CAP[stage]}개)</p>${tray}</div>`}
                 ${old ? '' : sharePanel()}
-                ${S.mode === 'forest' ? forestPanel() : ''}
+                ${forestPanel()}
                 <div class="tools">
                     ${old ? '' : `<button class="text-btn" data-act="theme-sheet" type="button">🎨 트리 색</button>`}
                     <button class="text-btn" data-act="backup" type="button">💾 백업 코드</button>
@@ -3583,10 +3710,9 @@
                 if (S.mode === 'couple') {
                     if (!S.couple?.id) h += '<button class="btn btn-festive wide" data-act="share-pair" type="button">💌 짝꿍 초대 링크 보내기</button>';
                     else h += `<button class="btn btn-ghost wide" data-act="gift-to" data-id="${esc(S.couple.id)}" data-name="${esc(S.couple.name)}" type="button">🎁 ${esc(S.couple.name)}에게 장식 보내기</button>`;
-                }
-                if (S.mode === 'forest' && S.forest) h += '<button class="btn btn-ghost wide" data-act="share-forest" type="button">🔗 숲 초대 링크 보내기</button>';
+                } else h += '<button class="btn btn-ghost wide" data-act="share-pair" type="button">💑 짝꿍 초대하기</button>';
                 h += '<button class="btn btn-festive wide" data-act="share-invite" type="button">🎁 내 트리 링크 보내기 (구경·장식 달기)</button>';
-                if (S.mode !== 'solo') h += '<button class="btn btn-ghost wide" data-act="refresh" type="button">🔄 새로 고침</button>';
+                if (S.mode !== 'solo' || forestsOf(S).length) h += '<button class="btn btn-ghost wide" data-act="refresh" type="button">🔄 새로 고침</button>';
                 h += '</div><p class="hint" style="margin:10px 0 0">친구가 링크에서 단 장식은 내 트리에 바로 달려요. 메시지는 12월 25일에 열려요.</p></div>';
                 return h;
             }
@@ -3598,22 +3724,26 @@
                     h += `<button class="btn btn-ghost wide" data-act="gift-to" data-id="${esc(S.couple.id)}" data-name="${esc(S.couple.name)}" type="button">🎁 ${esc(S.couple.name)}에게 장식 보내기</button>`;
                 }
             }
-            if (S.mode === 'forest' && S.forest) {
-                const need = S.forest.sentNews !== today;
-                h += `<button class="btn btn-water wide" data-act="share-news" type="button">🌲 단톡방에 트리 소식 올리기${need ? '<span class="badge-dot"></span>' : ''}</button>`;
-                h += '<button class="btn btn-ghost" data-act="share-forest" type="button">🔗 숲 초대 링크</button>';
-            }
             h += '<button class="btn btn-ghost" data-act="share-invite" type="button">🎁 장식 받기 링크</button>';
             h += '<button class="btn btn-ghost" data-act="share-view" type="button">👀 구경시키기</button>';
             h += '</div><p class="hint" style="margin:10px 0 0">친구가 보낸 장식의 메시지는 12월 25일에 열려요.</p></div>';
             return h;
         }
 
+        // 숲 패널: 위에 숲 칩(여러 숲 오가기 + ＋ 숲), 아래에 고른 숲의 목표·멤버·버튼
         function forestPanel() {
-            if (!S.forest) return '';
-            const { total, target, count } = forestTotals(S);
+            const list = forestsOf(S);
+            const f = curForest();
+            const live = linked();
+            const add = list.length < MAX_TREE_FORESTS ? '<button class="f-chip add" data-act="forest-add" type="button">＋ 숲</button>' : '';
+            if (!f) {
+                return `<div class="panel"><h3>🌲 우리 숲</h3><p class="hint" style="margin-bottom:10px">친구들과 숲을 만들면 서로의 트리가 한곳에 모여 보여요. 트리 하나로 숲 ${MAX_TREE_FORESTS}개까지 들어갈 수 있어요.</p>
+                    <button class="btn btn-ghost btn-block" data-act="forest-add" type="button">🌲 숲 만들기 · 들어가기</button></div>`;
+            }
+            const chips = list.map((x) => `<button class="f-chip" data-act="forest-sel" data-id="${esc(x.id)}" aria-pressed="${x === f}" type="button">🌲 ${esc(x.name)}${x.goalDone ? ' ❄️' : ''}</button>`).join('') + add;
+            const { total, target, count } = forestTotals(S, f);
             const pct = Math.min(100, Math.round((total / target) * 100));
-            const members = Object.entries(S.forest.members).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
+            const members = Object.entries(f.members || {}).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
             const tiles = [
                 `<button class="forest-tile me" type="button">${treeSvg(viewOf(S), { lite: true }, S.owner)}<b>${esc(S.owner)}</b><small>나 · 💧${S.waters.length}</small></button>`,
                 ...members.map(([id, m]) => {
@@ -3621,11 +3751,62 @@
                     return `<button class="forest-tile" data-act="member" data-id="${esc(id)}" type="button">${treeSvg(v, { lite: true }, m.name)}<b>${esc(m.name)}</b><small>💧${Number(m.w) || 0} · ${agoText(m.at)}</small></button>`;
                 })
             ].join('');
-            return `<div class="panel"><h3>🌲 ${esc(S.forest.name)} <span class="count">${count}명</span></h3>
+            const needNews = !live && f.sentNews !== Clock.today();
+            return `<div class="panel"><h3>🌲 우리 숲 <span class="count">${list.length}/${MAX_TREE_FORESTS}</span></h3>
+                <div class="f-chips" role="group" aria-label="내 숲">${chips}</div>
+                <div class="f-head"><b>${esc(f.name)}</b><span class="count">${count}명</span>${f.code ? `<button class="f-code" data-act="forest-code" type="button" aria-label="참여 ID ${esc(f.code)} 복사">참여 ID <b>${esc(f.code)}</b> 📋</button>` : ''}</div>
                 <div class="goal"><div class="goal-bar"><i style="width:${pct}%"></i></div>
-                <div class="goal-text"><span>${S.forest.goalDone ? '🌨️ 목표 달성! 숲에 눈이 내려요' : '숲 공동 목표: 모두 합쳐 물 주기'}</span><b>${Math.min(total, target)}/${target}</b></div></div>
+                <div class="goal-text"><span>${f.goalDone ? '🌨️ 목표 달성! 숲에 눈이 내려요' : '숲 공동 목표: 모두 합쳐 물 주기'}</span><b>${Math.min(total, target)}/${target}</b></div></div>
                 <div class="forest-grid">${tiles}</div>
-                <p class="hint" style="margin:10px 0 0">${linked() ? '숲 초대 링크로 들어온 멤버가 여기 모여요. 열 때마다 모두의 최신 트리가 보여요.' : '멤버가 단톡방에 올린 소식 링크를 열면 여기 트리가 새로 바뀌어요.'}</p></div>`;
+                <div class="share-grid" style="margin-top:12px">
+                    ${live ? '' : `<button class="btn btn-water wide" data-act="share-news" type="button">🌲 단톡방에 트리 소식 올리기${needNews ? '<span class="badge-dot"></span>' : ''}</button>`}
+                    <button class="btn btn-ghost" data-act="share-forest" type="button">🔗 숲 초대 링크</button>
+                    <button class="btn btn-ghost" data-act="forest-leave" type="button">🚪 이 숲 나가기</button>
+                </div>
+                <p class="hint" style="margin:10px 0 0">${live ? `초대 링크나 참여 ID로 들어온 멤버가 여기 모여요. 열 때마다 모두의 최신 트리가 보여요.` : '멤버가 단톡방에 올린 소식 링크를 열면 여기 트리가 새로 바뀌어요.'}</p></div>`;
+        }
+
+        // ＋ 숲: 참여 ID로 들어가기(서버) / 새 숲 만들기
+        function openForestAdd() {
+            if (forestsOf(S).length >= MAX_TREE_FORESTS) { toast(`숲은 ${MAX_TREE_FORESTS}개까지 들어갈 수 있어요`); return; }
+            const live = Api.on();
+            openSheet(`<h2>🌲 숲 들어가기 · 만들기</h2>
+                ${live ? `<label class="field" for="fcode-in">참여 ID로 들어가기</label>
+                <div class="f-find"><input class="txt" id="fcode-in" maxlength="9" placeholder="예) K7M2QX" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn btn-festive" data-act="forest-find" type="button">찾기</button></div>
+                <p class="error" id="fcode-error"></p><div id="fcode-result"></div>
+                <hr class="f-hr">` : '<p class="hint">다른 숲에는 숲 초대 링크를 받아서 들어가요.</p>'}
+                <label class="field" for="fnew-in">새 숲 만들기</label>
+                <div class="f-find"><input class="txt" id="fnew-in" maxlength="16" placeholder="예) 회사 송년" autocomplete="off"><button class="btn btn-ghost" data-act="forest-new" type="button">만들기</button></div>
+                <p class="error" id="fnew-error"></p>
+                <p class="hint">트리 하나로 숲 ${MAX_TREE_FORESTS}개까지 들어갈 수 있어요. 지금 ${forestsOf(S).length}개예요.</p>
+                <button class="btn btn-ghost btn-block" data-act="sheet-close" type="button">닫기</button>`);
+            $('fcode-in')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ACT['forest-find'](); } });
+        }
+
+        // 숲 하나 더 들어가기: 목록에 넣고 고른 뒤, 서버판이면 합류하고 멤버를 불러온다
+        async function enterForest(id, name, code = '') {
+            if (forestsOf(S).some((f) => f.id === id)) { S.forestSel = id; save(); closeSheet(); renderTree(); toast('이미 들어간 숲이에요'); return; }
+            if (forestsOf(S).length >= MAX_TREE_FORESTS) { toast(`숲은 ${MAX_TREE_FORESTS}개까지 들어갈 수 있어요`); return; }
+            const f = { id, name, members: {}, goalDone: false, sentNews: '', ...(code ? { code } : {}) };
+            S.forests.push(f);
+            S.forestSel = id;
+            if (S.mode === 'solo') S.mode = 'forest';
+            save();
+            closeSheet();
+            renderTree();
+            if (!Api.on()) { askNews(); return; }
+            if (!(await ensureServer())) { toast('서버에 연결하지 못했어요. 다음에 열 때 다시 연결해요'); return; }
+            try {
+                await Sync.push();
+                await joinOrCreateForest(f);
+                await pull();
+                toast(`🌲 '${f.name}' 숲에 들어왔어요!`);
+            } catch (e) {
+                S.forests = S.forests.filter((x) => x !== f);
+                save();
+                renderTree();
+                toast(e.message);
+            }
         }
 
         // ── 장식 보내기 (방문자) ──
@@ -3758,13 +3939,12 @@
                 const partner = { id: p.i, name: str(p.n, MAX_NAME) || '짝꿍', snap: unsnap(p.s) ? p.s : '', waters: unmask(p.w, Number(p.y) || Clock.season().year), at: Number(p.at) || 0 };
                 if (!S) { renderPlant({ kind: 'p', p }); return; }
                 if (S.id === p.i) { renderTree(); toast('내 짝꿍 초대 링크예요. 짝꿍에게 보내 주세요!'); return; }
-                if (S.mode === 'forest') { info('숲 트리는 짝을 맺을 수 없어요', '커플 트리는 나만의 트리나 커플 트리에서만 맺을 수 있어요.', [{ label: '내 트리로', act: 'home', primary: true }]); return; }
                 if (S.mode === 'couple' && S.couple.id && S.couple.id !== p.i) {
                     info('이미 짝꿍이 있어요', `내 트리는 <b>${esc(S.couple.name)}</b>님과 짝이에요.`, [{ label: '내 트리로', act: 'home', primary: true }]);
                     return;
                 }
-                if (S.mode === 'solo') {
-                    if (!confirm(`내 트리를 커플 트리로 바꾸고 ${partner.name}님과 짝을 맺을까요?`)) { renderTree(); return; }
+                if (S.mode !== 'couple') {
+                    if (!confirm(`내 트리를 커플 트리로 바꾸고 ${partner.name}님과 짝을 맺을까요?${forestsOf(S).length ? ' (들어간 숲은 그대로예요)' : ''}`)) { renderTree(); return; }
                     S.mode = 'couple';
                     S.couple = { id: '', name: '', snap: '', waters: [], at: 0, heartDays: [], sentDrop: '', b3: false, b7: false };
                 }
@@ -3802,48 +3982,34 @@
                 if (!isId(p.f)) throw new Error('bad');
                 const fn = str(p.fn, 16) || '우리 숲';
                 if (!S) { renderPlant({ kind: 'f', p: { ...p, fn } }); return; }
-                if (S.forest?.id === p.f) { renderTree(); toast('이미 이 숲에 있어요'); return; }
-                if (S.mode === 'couple') { info('커플 트리는 숲에 들어갈 수 없어요', '숲에는 나만의 트리로 합류할 수 있어요.', [{ label: '내 트리로', act: 'home', primary: true }]); return; }
-                if (S.forest && !confirm(`지금 있는 '${S.forest.name}' 숲을 나와서 '${fn}' 숲으로 옮길까요?`)) { renderTree(); return; }
-                if (!S.forest && !confirm(`내 트리를 '${fn}' 숲에 심을까요?`)) { renderTree(); return; }
-                const old = S.forest;
-                S.mode = 'forest';
-                S.forest = { id: p.f, name: fn, members: {}, goalDone: false, sentNews: '' };
-                save();
-                renderTree();
-                if (!Api.on()) { askNews(); return; }
-                // 서버판: 예전 숲에서 나오고 새 숲에 합류한 뒤 멤버를 바로 불러온다
-                (async () => {
-                    if (!(await ensureServer())) { askNews(); return; }
-                    try {
-                        if (old?.id) await Api.call('DELETE', `/forests/${old.id}/members/${S.id}`, null, S.token).catch(() => null);
-                        await Sync.push();
-                        await joinOrCreateForest();
-                        await pull();
-                        toast(`🌲 '${S.forest.name}' 숲에 들어왔어요!`);
-                    } catch (e) {
-                        toast(e.message);
-                    }
-                })();
+                if (forestsOf(S).some((f) => f.id === p.f)) { S.forestSel = p.f; save(); renderTree(); toast('이미 이 숲에 있어요'); return; }
+                if (forestsOf(S).length >= MAX_TREE_FORESTS) {
+                    info(`숲은 ${MAX_TREE_FORESTS}개까지예요`, `<b>${esc(fn)}</b>에 들어가려면 내 트리 화면에서 숲 하나를 먼저 나와 주세요.`, [{ label: '내 트리로', act: 'home', primary: true }]);
+                    return;
+                }
+                if (!confirm(forestsOf(S).length ? `내 트리로 '${fn}' 숲에도 들어갈까요? 지금 숲들은 그대로예요.` : `내 트리를 '${fn}' 숲에 심을까요?`)) { renderTree(); return; }
+                enterForest(p.f, fn);
             },
             // 숲 멤버 소식
             n(p) {
                 if (!isId(p.f) || !isId(p.i)) throw new Error('bad');
                 if (!S) { needTree(`<b>${esc(str(p.n, MAX_NAME))}</b>님의 숲 소식이에요.`); return; }
                 if (S.id === p.i) { renderTree(); toast('내가 올린 소식이에요'); return; }
-                if (S.mode !== 'forest' || S.forest?.id !== p.f) {
+                const nf = forestsOf(S).find((f) => f.id === p.f);
+                if (!nf) {
                     info('🌲 다른 숲의 소식이에요', `<b>${esc(str(p.fn, 16) || '이 숲')}</b>에 들어가야 볼 수 있어요. 숲 초대 링크를 받아 주세요.`, [{ label: '내 트리로', act: 'home', primary: true }]);
                     return;
                 }
-                const prev = S.forest.members[p.i];
+                S.forestSel = nf.id;
+                const prev = nf.members[p.i];
                 const at = Number(p.at) || 0;
                 if (prev && prev.at >= at) { renderTree(); toast('이미 본 소식이에요'); return; }
-                if (!prev && Object.keys(S.forest.members).length >= MAX_FOREST - 1) { renderTree(); toast(`숲은 ${MAX_FOREST}명까지예요`); return; }
-                S.forest.members[p.i] = { name: str(p.n, MAX_NAME) || '멤버', snap: unsnap(p.s) ? p.s : '', w: Math.min(25, Number(p.w) || 0), at };
+                if (!prev && Object.keys(nf.members).length >= MAX_FOREST - 1) { renderTree(); toast(`숲은 ${MAX_FOREST}명까지예요`); return; }
+                nf.members[p.i] = { name: str(p.n, MAX_NAME) || '멤버', snap: unsnap(p.s) ? p.s : '', w: Math.min(29, Number(p.w) || 0), at };
                 const reached = checkForestGoal(S);
                 save();
                 renderTree();
-                if (reached) { Sound.bells(); toast('🌨️ 숲 공동 목표 달성! 숲에 눈이 내려요'); } else toast(`🌲 ${S.forest.members[p.i].name}님 트리가 숲에 ${prev ? '새로 바뀌었어요' : '들어왔어요'}`);
+                if (reached) { Sound.bells(); toast(`🌨️ '${reached.name}' 숲 공동 목표 달성! 숲에 눈이 내려요`); } else toast(`🌲 ${nf.members[p.i].name}님 트리가 '${nf.name}' 숲에 ${prev ? '새로 바뀌었어요' : '들어왔어요'}`);
             }
         };
 
@@ -3884,7 +4050,7 @@
         }
 
         function askNews() {
-            openSheet(`<div class="center"><div style="font-size:2.4rem">🌲</div><h2>'${esc(S.forest.name)}' 숲에 심었어요!</h2>
+            openSheet(`<div class="center"><div style="font-size:2.4rem">🌲</div><h2>'${esc(curForest()?.name || '')}' 숲에 심었어요!</h2>
                 <p class="hint">단톡방에 내 트리 소식을 올리면 다른 멤버 숲에도 내 트리가 생겨요. 멤버들이 올린 소식 링크도 열어 주세요.</p></div>
                 <button class="btn btn-festive btn-block" data-act="share-news" type="button">🌲 트리 소식 올리기</button>
                 <button class="btn btn-ghost btn-block" data-act="sheet-close" type="button" style="margin-top:8px">나중에</button>`);
@@ -3896,6 +4062,14 @@
                 : `🎄 ${S.owner}의 어드벤트 트리에 장식을 달아 주세요! 크리스마스에 메시지가 열려요.`),
             'share-view': () => share(linkFor('v', { ...myView(), m: S.mode, w: S.waters.length }), `👀 ${S.owner}의 트리 구경하러 오세요!`),
             'share-pair': async () => {
+                // 나만의·숲 트리도 짝꿍을 맺을 수 있다 (숲은 그대로)
+                if (S.mode !== 'couple') {
+                    if (!confirm(`내 트리를 커플 트리로 바꾸고 짝꿍 초대 링크를 만들까요?${forestsOf(S).length ? ' (들어간 숲은 그대로예요)' : ''}`)) return null;
+                    S.mode = 'couple';
+                    S.couple = S.couple || { id: '', name: '', snap: '', waters: [], at: 0, heartDays: [], sentDrop: '', b3: false, b7: false };
+                    save();
+                    renderTree();
+                }
                 const text = '💑 우리 커플 트리 같이 키우자! 링크를 열고 내 트리를 심어 줘';
                 const base = { ...myView(), w: maskOf(S.waters, S.year), at: Clock.stamp(), r: 0 };
                 if (!Api.on()) return share(linkFor('p', base), text);
@@ -3918,11 +4092,17 @@
                 const r = await share(linkFor('d', { ...myView(), w: maskOf(S.waters, S.year), at: Clock.stamp() }), `💧 ${S.owner}가 오늘 트리에 물을 줬어요! 열어서 우리 트리를 확인해 줘`);
                 if (r !== 'cancel') { S.couple.sentDrop = Clock.today(); save(); renderTree(); }
             },
-            'share-forest': () => share(linkFor('f', { f: S.forest.id, fn: S.forest.name, h: S.owner }), `🌲 '${S.forest.name}' 숲에서 같이 트리 키워요! 링크를 열고 내 트리를 심어 주세요`),
+            'share-forest': () => {
+                const f = curForest();
+                if (!f) return null;
+                return share(linkFor('f', { f: f.id, fn: f.name, h: S.owner }), `🌲 '${f.name}' 숲에서 같이 트리 키워요! 링크를 열고 내 트리를 심어 주세요${f.code ? ` (참여 ID ${f.code})` : ''}`);
+            },
             'share-news': async () => {
                 closeSheet();
-                const r = await share(linkFor('n', { f: S.forest.id, fn: S.forest.name, i: S.id, n: S.owner, s: snapOf(S), w: S.waters.length, at: Clock.stamp() }), `🌲 ${S.owner}의 트리 소식 (💧${S.waters.length}) — 열면 숲에 반영돼요`);
-                if (r !== 'cancel') { S.forest.sentNews = Clock.today(); save(); renderTree(); }
+                const f = curForest();
+                if (!f) return;
+                const r = await share(linkFor('n', { f: f.id, fn: f.name, i: S.id, n: S.owner, s: snapOf(S), w: S.waters.length, at: Clock.stamp() }), `🌲 ${S.owner}의 트리 소식 (💧${S.waters.length}) — 열면 숲에 반영돼요`);
+                if (r !== 'cancel') { f.sentNews = Clock.today(); save(); renderTree(); }
             }
         };
 
@@ -4146,10 +4326,11 @@
                 title = `${S.owner} 💗 ${S.couple.name}`;
                 sub = `${S.year} 커플 트리 · 같이 물 준 날 ${S.couple.heartDays.length}일`;
                 trees.push([viewOf(S), 40, 250, 490, S.owner], [p, 550, 250, 490, S.couple.name]);
-            } else if (S.mode === 'forest' && S.forest) {
-                const list = [[viewOf(S), S.owner], ...Object.values(S.forest.members).map((m) => [unsnap(m.snap) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' }, m.name])].slice(0, MAX_FOREST);
-                title = `🌲 ${S.forest.name}`;
-                sub = `${S.year} 우리 숲 · ${list.length}그루 · 모두 합쳐 물 ${forestTotals(S).total}번`;
+            } else if (S.mode !== 'couple' && curForest()) {
+                const cf = curForest();
+                const list = [[viewOf(S), S.owner], ...Object.values(cf.members).map((m) => [unsnap(m.snap) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' }, m.name])].slice(0, MAX_FOREST);
+                title = `🌲 ${cf.name}`;
+                sub = `${S.year} 우리 숲 · ${list.length}그루 · 모두 합쳐 물 ${forestTotals(S, cf).total}번`;
                 const cols = list.length <= 4 ? 2 : list.length <= 9 ? 3 : 4;
                 const rows = Math.ceil(list.length / cols);
                 const cellW = Math.min(960 / cols, (880 / rows) * 0.75);
@@ -4313,9 +4494,11 @@
                 Store.set('nick', owner);
                 S = newTree(owner, mode);
                 if (mode === 'forest') {
-                    S.forest = invite
+                    const f = invite
                         ? { id: invite.p.f, name: invite.p.fn, members: {}, goalDone: false, sentNews: '' }
                         : { id: rid(10), name: forestName, members: {}, goalDone: false, sentNews: '' };
+                    S.forests = [f];
+                    S.forestSel = f.id;
                 }
                 const serverInvite = Api.on() && (invite?.kind === 'f' || (invite?.kind === 'p' && invite.p.c));
                 if (invite?.kind === 'p' && !serverInvite) {
@@ -4335,7 +4518,7 @@
                         }
                         if (invite?.kind === 'p' && invite.p.c) { await serverPair(invite.p); return; }
                         await pull();
-                        if (invite?.kind === 'f') toast(`🌲 '${S.forest.name}' 숲에 들어왔어요!`);
+                        if (invite?.kind === 'f') toast(`🌲 '${curForest()?.name || ''}' 숲에 들어왔어요!`);
                         else if (invite?.kind === 'p') askReply();
                         else toast('🌱 트리를 심었어요! 바구니의 빨간 볼을 달아 보세요');
                     });
@@ -4528,12 +4711,58 @@
             },
             'gift-again'() { renderGift({ id: giftTarget.id, name: giftTarget.name }); },
             member(el) {
-                const m = S.forest?.members[el.dataset.id];
+                const m = curForest()?.members[el.dataset.id];
                 if (!m) return;
                 const v = unsnap(m.snap) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' };
                 openSheet(`<h2 class="center">🌲 ${esc(m.name)}의 트리</h2><div class="view-box" style="max-width:240px">${treeSvg(v, {}, m.name)}</div>
                     <p class="center hint">💧 ${Number(m.w) || 0}번 · ${agoText(m.at)}</p>
                     <div class="btn-row"><button class="btn btn-festive" data-act="gift-to" data-id="${esc(el.dataset.id)}" data-name="${esc(m.name)}" type="button">🎁 장식 보내기</button><button class="btn btn-ghost" data-act="sheet-close" type="button">닫기</button></div>`);
+            },
+            'forest-add'() { openForestAdd(); },
+            'forest-sel'(el) { S.forestSel = el.dataset.id; save(); renderTree(); },
+            async 'forest-code'() {
+                const f = curForest();
+                if (f?.code && await copyText(f.code)) toast(`참여 ID ${f.code}를 복사했어요`);
+            },
+            async 'forest-find'() {
+                const raw = $('fcode-in')?.value || '';
+                const code = raw.toUpperCase().replace(/[\s-]+/g, '');
+                const err = (m) => { $('fcode-error').textContent = m; $('fcode-result').innerHTML = ''; };
+                if (!/^[A-Z0-9]{6}$/.test(code)) return err('참여 ID는 6글자예요.');
+                err('');
+                try {
+                    const r = await Api.call('GET', `/forests/code/${code}`);
+                    const mine = forestsOf(S).some((f) => f.id === r.forest.id);
+                    const trees = r.members.slice(0, 6).map((m) => `<div class="forest-tile">${treeSvg(unsnap(snapFromView(m)) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' }, { lite: true }, m.owner)}<b>${esc(m.owner)}</b></div>`).join('');
+                    $('fcode-result').innerHTML = `<div class="f-preview"><div class="f-head"><b>🌲 ${esc(r.forest.name)}</b><span class="count">${r.count}/${MAX_FOREST}명</span></div>
+                        <div class="forest-grid">${trees}</div>
+                        <button class="btn btn-festive btn-block" data-act="forest-join" data-id="${esc(r.forest.id)}" data-name="${esc(r.forest.name)}" data-code="${esc(r.forest.code || '')}" type="button" ${mine || r.count >= MAX_FOREST ? 'disabled' : ''}>${mine ? '이미 들어간 숲이에요' : r.count >= MAX_FOREST ? '숲이 꽉 찼어요' : '🌲 이 숲에 들어가기'}</button></div>`;
+                } catch (e) {
+                    err(e.message);
+                }
+            },
+            'forest-join'(el) { enterForest(el.dataset.id, el.dataset.name, el.dataset.code); },
+            'forest-new'() {
+                const name = ($('fnew-in')?.value || '').replace(/\s+/g, ' ').trim();
+                if (!name) { $('fnew-error').textContent = '숲 이름을 적어 주세요.'; return; }
+                enterForest(rid(Api.on() ? 16 : 10), name.slice(0, 16));
+            },
+            async 'forest-leave'() {
+                const f = curForest();
+                if (!f || !confirm(`'${f.name}' 숲에서 나올까요? 다른 숲과 내 트리는 그대로예요.`)) return;
+                if (linked()) {
+                    try {
+                        await Api.call('DELETE', `/forests/${f.id}/members/${S.id}`, null, S.token);
+                    } catch (e) {
+                        if (e.status !== 409 && e.status !== 404) { toast(e.message); return; }
+                    }
+                }
+                S.forests = S.forests.filter((x) => x !== f);
+                S.forestSel = S.forests[0]?.id || '';
+                if (S.mode === 'forest' && !S.forests.length) S.mode = 'solo';
+                save();
+                renderTree();
+                toast(`🚪 '${f.name}' 숲에서 나왔어요`);
             },
             xmas() { startXmas(); },
             'letter-next'() { nextLetter(); },
@@ -4564,7 +4793,7 @@
             replant() {
                 if (S && !confirm('지금 트리를 지우고 처음부터 심을까요? 받은 장식과 메시지도 사라져요. (먼저 카드나 백업 코드를 저장해 두세요)')) return;
                 // 숲에 있던 트리는 숲에서 빼 둔다 (서버의 지난 트리는 시즌이 끝나면 지워진다)
-                if (linked() && S.forest?.id) Api.call('DELETE', `/forests/${S.forest.id}/members/${S.id}`, null, S.token).catch(() => null);
+                if (linked()) forestsOf(S).forEach((f) => Api.call('DELETE', `/forests/${f.id}/members/${S.id}`, null, S.token).catch(() => null));
                 S = null;
                 Store.clear();
                 UI.pick = null;
