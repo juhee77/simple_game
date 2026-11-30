@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>합 네모 찾기 - 미니게임 천국</title>
+    <meta name="description" content="숫자판에서 칸의 합이 목표 수가 되는 직사각형이 몇 개인지 세어요. 혼자 기록 재기, 친구들과 각자 폰으로 버저 대결(먼저 2문제).">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <script src="../scripts/game-common.js?v=a92208f4"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-1: #0d1022;
+            --bg-2: #22173f;
+            --ink: #f7f5ff;
+            --muted: #b2abd6;
+            --accent: #fbbf24;
+            --accent-2: #f59e0b;
+            --sel: #38bdf8;
+            --good: #4ade80;
+            --bad: #f87171;
+            --line: rgba(255, 255, 255, .12);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            min-height: 100dvh;
+            margin: 0;
+            padding: max(.9rem, env(safe-area-inset-top)) 16px max(3rem, env(safe-area-inset-bottom));
+            background: radial-gradient(ellipse 120% 55% at 50% 0%, #3b2a6e, transparent 70%), linear-gradient(180deg, var(--bg-1), var(--bg-2));
+            color: var(--ink);
+            font-family: var(--font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .wrap {
+            position: relative;
+            max-width: 520px;
+            margin: 0 auto;
+        }
+
+        .game-header {
+            text-align: center;
+            margin: 6px 0 10px;
+        }
+
+        .game-title {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--ink);
+        }
+
+        .game-description {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: .9rem;
+        }
+
+        .panel {
+            margin-top: 12px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg, 18px);
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 1.02rem;
+        }
+
+        .hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: .9rem;
+            line-height: 1.55;
+        }
+
+        .txt {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 10px;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 255, 255, .2);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .btn {
+            min-height: 46px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 12px;
+            font: inherit;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            color: var(--ink);
+            touch-action: manipulation;
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: default;
+        }
+
+        .btn-main {
+            background: linear-gradient(180deg, #fcd34d, var(--accent-2));
+            color: #2a1702;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, .1);
+            border: 1px solid rgba(255, 255, 255, .16);
+        }
+
+        .btn-block {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-row .btn {
+            flex: 1;
+        }
+
+        .error {
+            min-height: 1.2em;
+            margin: 6px 0 0;
+            color: var(--bad);
+            font-size: .88rem;
+        }
+
+        .chips {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .chip {
+            padding: 8px 2px;
+            border: 1px solid rgba(255, 255, 255, .16);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, .06);
+            color: var(--ink);
+            font: inherit;
+            text-align: center;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .chip b {
+            display: block;
+            font-size: .95rem;
+        }
+
+        .chip small {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: .74rem;
+        }
+
+        .chip[aria-checked="true"] {
+            border-color: var(--accent);
+            background: rgba(251, 191, 36, .16);
+            box-shadow: 0 0 0 1px var(--accent) inset;
+        }
+
+        .chip:disabled {
+            opacity: .5;
+            cursor: default;
+        }
+
+        .rule-mini {
+            margin: 0;
+            padding-left: 1.1em;
+            color: var(--muted);
+            font-size: .88rem;
+            line-height: 1.6;
+        }
+
+        /* ── 놀이 화면 ── */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-size: .92rem;
+            color: var(--muted);
+        }
+
+        .hud b {
+            color: var(--ink);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .target {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 10px;
+            margin: 2px 0 8px;
+        }
+
+        .target span {
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .target b {
+            font-size: 2.4rem;
+            font-weight: 900;
+            line-height: 1;
+            color: var(--accent);
+            text-shadow: 0 4px 20px rgba(251, 191, 36, .3);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .board-wrap {
+            position: relative;
+        }
+
+        #board {
+            --n: 6;
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+            aspect-ratio: 1;
+            border: 2px solid rgba(255, 255, 255, .28);
+            border-radius: 14px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, .25);
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: crosshair;
+        }
+
+        .cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-right: 1px solid rgba(255, 255, 255, .1);
+            border-bottom: 1px solid rgba(255, 255, 255, .1);
+            font-size: clamp(1.1rem, 6.4vw, 1.9rem);
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            transition: color .2s;
+        }
+
+        .cell.has {
+            background: rgba(255, 255, 255, .07);
+        }
+
+        .cell.end-c {
+            border-right: 0;
+        }
+
+        .cell.end-r {
+            border-bottom: 0;
+        }
+
+        #board.veiled .cell {
+            color: transparent;
+            background: transparent;
+        }
+
+        .box {
+            position: absolute;
+            box-sizing: border-box;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+
+        #sel {
+            border: 3px solid var(--sel);
+            background: rgba(56, 189, 248, .18);
+        }
+
+        #sel.hit {
+            border-color: var(--good);
+            background: rgba(74, 222, 128, .2);
+        }
+
+        #hl {
+            border: 3px solid var(--accent);
+            background: rgba(251, 191, 36, .22);
+            box-shadow: 0 0 18px rgba(251, 191, 36, .45);
+        }
+
+        .veil {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 20px;
+            text-align: center;
+            border-radius: 14px;
+            background: rgba(10, 8, 30, .6);
+            pointer-events: none;
+        }
+
+        .veil .big {
+            font-size: 4.2rem;
+            font-weight: 900;
+            line-height: 1;
+            color: var(--accent);
+        }
+
+        .veil .say {
+            font-weight: 700;
+            line-height: 1.5;
+        }
+
+        .sel-info {
+            min-height: 1.5em;
+            margin: 8px 2px 0;
+            color: var(--muted);
+            font-size: .88rem;
+            text-align: center;
+        }
+
+        .sel-info b {
+            color: var(--ink);
+        }
+
+        .sel-info .hit {
+            color: var(--good);
+            font-weight: 800;
+        }
+
+        .answer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 8px;
+            padding: 8px 14px;
+            border: 1px solid rgba(255, 255, 255, .18);
+            border-radius: 14px;
+            background: rgba(0, 0, 0, .28);
+            min-height: 46px;
+        }
+
+        .answer .num {
+            font-size: 1.9rem;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .answer .num.empty {
+            color: rgba(255, 255, 255, .3);
+            font-size: 1.05rem;
+            font-weight: 700;
+        }
+
+        .answer .msg {
+            color: var(--muted);
+            font-size: .86rem;
+            text-align: right;
+        }
+
+        .answer .msg.bad {
+            color: var(--bad);
+        }
+
+        .answer .msg.good {
+            color: var(--good);
+        }
+
+        .keys-wrap {
+            position: relative;
+            margin-top: 8px;
+        }
+
+        .keys {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 7px;
+        }
+
+        .key {
+            min-height: 48px;
+            border: 0;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, .1);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1.35rem;
+            font-weight: 800;
+            cursor: pointer;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .key:active:not(:disabled) {
+            transform: translateY(1px);
+            background: rgba(255, 255, 255, .18);
+        }
+
+        .key.go {
+            background: linear-gradient(180deg, #fcd34d, var(--accent-2));
+            color: #2a1702;
+            font-size: 1.05rem;
+        }
+
+        .key:disabled {
+            opacity: .4;
+            cursor: default;
+        }
+
+        .lock {
+            position: absolute;
+            inset: -2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            border-radius: 14px;
+            background: rgba(40, 10, 20, .84);
+            border: 1px solid rgba(248, 113, 113, .5);
+            color: #fecaca;
+            font-weight: 800;
+            font-size: 1.05rem;
+        }
+
+        .lock b {
+            font-size: 2rem;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .buzz {
+            display: block;
+            width: 100%;
+            margin-top: 10px;
+            min-height: 76px;
+            border: 0;
+            border-radius: 20px;
+            background: radial-gradient(circle at 50% 30%, #fb7185, #e11d48);
+            box-shadow: 0 6px 0 #9f1239, 0 10px 24px rgba(225, 29, 72, .35);
+            color: #fff;
+            font: inherit;
+            font-size: 1.35rem;
+            font-weight: 900;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .buzz:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #9f1239;
+        }
+
+        .buzz:disabled {
+            background: rgba(255, 255, 255, .1);
+            box-shadow: none;
+            color: var(--muted);
+            font-size: 1.02rem;
+            cursor: default;
+        }
+
+        .result h2 {
+            margin: 0;
+            font-size: 1.3rem;
+        }
+
+        .result .line {
+            margin: 6px 0 0;
+            font-size: .95rem;
+        }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .stepper .btn {
+            flex: none;
+            width: 52px;
+            padding: 0;
+        }
+
+        .stepper .label {
+            flex: 1;
+            text-align: center;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stepper .label small {
+            display: block;
+            color: var(--muted);
+            font-weight: 600;
+            font-size: .8rem;
+        }
+
+        .ranks,
+        .members {
+            margin: 6px 0 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .ranks li,
+        .members li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 0;
+            border-top: 1px solid rgba(255, 255, 255, .07);
+            font-size: .94rem;
+        }
+
+        .ranks li:first-child,
+        .members li:first-child {
+            border-top: 0;
+        }
+
+        .who {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .who.off {
+            color: var(--muted);
+        }
+
+        .tag {
+            flex: none;
+            color: var(--muted);
+            font-size: .84rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tag.good {
+            color: var(--good);
+            font-weight: 800;
+        }
+
+        .tag.bad {
+            color: var(--bad);
+        }
+
+        .tag.hot {
+            color: #fda4af;
+            font-weight: 800;
+        }
+
+        .stars {
+            flex: none;
+            letter-spacing: -.05em;
+        }
+
+        .room-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .room-top h3 {
+            margin: 0;
+        }
+
+        #room-status {
+            color: var(--muted);
+            font-size: .84rem;
+        }
+
+        #qr {
+            margin: 12px auto 0;
+            padding: 12px;
+            width: fit-content;
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        #qr img,
+        #qr canvas {
+            display: block;
+            width: 200px !important;
+            height: 200px !important;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: max(24px, env(safe-area-inset-bottom));
+            z-index: 50;
+            max-width: calc(100% - 32px);
+            padding: 10px 16px;
+            border-radius: 999px;
+            background: rgba(20, 15, 45, .95);
+            border: 1px solid rgba(255, 255, 255, .16);
+            font-weight: 700;
+            opacity: 0;
+            transform: translate(-50%, 12px);
+            transition: opacity .2s, transform .2s;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .toast,
+            .cell {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <a href="../index.html" class="back-button">← 메인</a>
+        <header class="game-header">
+            <h1 class="game-title">🔢 합 네모 찾기</h1>
+            <p class="game-description">합이 목표 수가 되는 네모가 몇 개인지 세어요</p>
+        </header>
+
+        <!-- 처음 화면 -->
+        <section id="v-home">
+            <div class="panel" id="solo-panel">
+                <h3>🔢 혼자 연습</h3>
+                <p class="hint">난이도를 고르고 최대한 빨리 맞혀 보세요. 난이도마다 최고 기록이 남아요.</p>
+                <div class="chips" id="solo-levels" role="radiogroup" aria-label="난이도"></div>
+                <button class="btn btn-main btn-block" id="solo-go" type="button">혼자 시작</button>
+            </div>
+            <div class="panel" id="room-panel-home">
+                <h3 id="home-room-title">🔔 각자 폰으로 버저 대결</h3>
+                <p class="hint" id="home-room-hint">방을 만들고 링크를 보내면 모두 같은 문제를 봐요. 답을 알면 버저를 눌러 10초 안에 답하고, 먼저 2문제를 맞히면 우승이에요. (최대 20명)</p>
+                <input class="txt" id="nick" maxlength="20" placeholder="내 이름" autocomplete="off">
+                <p class="error" id="home-error"></p>
+                <button class="btn btn-ghost btn-block" id="room-go" type="button">방 만들기</button>
+            </div>
+            <div class="panel">
+                <h3>📏 꼭 알아 둘 규칙</h3>
+                <ul class="rule-mini">
+                    <li>빈칸은 0이에요. 빈칸이 섞인 네모도 합만 맞으면 세요.</li>
+                    <li>1칸짜리 네모도, 다른 네모 안에 들어 있거나 겹치는 네모도 각각 하나로 세요.</li>
+                    <li>혼자 연습은 틀리면 <b>20초 동안</b> 다시 낼 수 없어요.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 놀이 화면 (혼자·방 공용) -->
+        <section id="v-play" hidden>
+            <div class="hud">
+                <span>⏱ <b id="h-time">0.0초</b></span>
+                <span id="h-mid"></span>
+                <span id="h-right"></span>
+            </div>
+            <div class="target"><span>목표 합</span><b id="target">-</b></div>
+            <div class="board-wrap">
+                <div id="board" role="grid" aria-label="숫자판. 손가락으로 끌어서 네모를 그리면 합을 알려 줘요."></div>
+                <div class="veil" id="veil" hidden></div>
+            </div>
+            <p class="sel-info" id="sel-info" aria-live="polite"></p>
+
+            <button class="buzz" id="buzz" type="button" hidden>🔔 버저 누르기</button>
+
+            <div class="answer" id="answer" aria-live="polite">
+                <span class="num empty" id="a-num">몇 개일까요?</span>
+                <span class="msg" id="a-msg"></span>
+            </div>
+            <div class="keys-wrap" id="keys-wrap">
+                <div class="keys" id="keys">
+                    <button class="key" type="button" data-k="1">1</button>
+                    <button class="key" type="button" data-k="2">2</button>
+                    <button class="key" type="button" data-k="3">3</button>
+                    <button class="key" type="button" data-k="del" aria-label="한 글자 지우기">⌫</button>
+                    <button class="key" type="button" data-k="4">4</button>
+                    <button class="key" type="button" data-k="5">5</button>
+                    <button class="key" type="button" data-k="6">6</button>
+                    <button class="key" type="button" data-k="0">0</button>
+                    <button class="key" type="button" data-k="7">7</button>
+                    <button class="key" type="button" data-k="8">8</button>
+                    <button class="key" type="button" data-k="9">9</button>
+                    <button class="key go" type="button" data-k="go">제출</button>
+                </div>
+                <div class="lock" id="lock" hidden role="status"><span>🔒 틀려서 잠겼어요</span><b id="lock-sec">20</b><span>초</span></div>
+            </div>
+
+            <div class="panel result" id="result" hidden></div>
+
+            <div class="btn-row" id="solo-bar" hidden>
+                <button class="btn btn-ghost" id="give-up" type="button">정답 보기</button>
+                <button class="btn btn-ghost" id="solo-home" type="button">난이도 바꾸기</button>
+            </div>
+
+            <!-- 방 -->
+            <div class="panel" id="room-box" hidden>
+                <div class="room-top">
+                    <h3>👥 <span id="m-count"></span></h3>
+                    <span id="room-status"></span>
+                </div>
+                <ul class="members" id="members"></ul>
+                <div id="claim-box" hidden>
+                    <p class="hint" style="margin-top:8px">방장이 1분 넘게 자리를 비웠어요.</p>
+                    <button class="btn btn-ghost btn-block" id="claim" type="button">👑 내가 방장 이어받기</button>
+                </div>
+                <div id="host-box" hidden>
+                    <p class="hint" id="host-hint" style="margin-top:10px"></p>
+                    <div class="chips" id="room-levels" role="radiogroup" aria-label="방 난이도"></div>
+                    <button class="btn btn-main btn-block" id="host-main" type="button">▶ 대결 시작</button>
+                    <button class="btn btn-ghost btn-block" id="host-skip" type="button" hidden>⏭ 이 문제 넘기기</button>
+                </div>
+                <p class="hint" id="guest-hint" style="margin-top:10px" hidden></p>
+                <div class="btn-row">
+                    <button class="btn btn-ghost" id="share" type="button">🔗 초대 링크</button>
+                    <button class="btn btn-ghost" id="qr-toggle" type="button">QR 보기</button>
+                </div>
+                <div id="qr" hidden></div>
+                <button class="btn btn-ghost btn-block" id="leave" type="button">방 나가기</button>
+            </div>
+        </section>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => escapeHtml(String(s ?? ''));
+        const SLUG = 'sum-rect';
+        const LOCK_MS = 20_000;           // 혼자 연습: 틀리면 20초 동안 못 낸다
+        const COUNTDOWN_MS = 3_500;       // 문제를 열고 숫자가 보이기까지
+        const ANSWER_MS = 10_000;         // 버저를 누르고 답할 시간
+        const PROBLEM_MS = 300_000;       // 문제당 5분
+        const GOAL = 2;                   // 먼저 2문제
+        const MAX_INPUT = 3;
+
+        // 판 크기·숫자 밀도·숫자 범위·목표 합 범위·정답 개수 범위. 원작 판 크기는 공개되지 않아 정했다.
+        const LEVELS = [
+            { n: 5, p: 0.6, d: 6, t: [6, 12], a: [2, 12], name: '쉬움' },
+            { n: 6, p: 0.5, d: 7, t: [8, 15], a: [4, 18], name: '보통' },
+            { n: 7, p: 0.42, d: 9, t: [9, 18], a: [6, 26], name: '어려움' }
+        ];
+        const levelOf = (n) => LEVELS.find((l) => l.n === n) || LEVELS[1];
+
+        // ════════════════════════════════════════════════════════════
+        //  문제 만들기와 정답 세기
+        // ════════════════════════════════════════════════════════════
+        function mulberry32(a) {
+            return function () {
+                a |= 0; a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // 합이 T인 직사각형을 모두 찾는다. 판이 7×7 이하라 네 모서리 전수(누적합)로 충분하다.
+        function findRects(b, T) {
+            const n = b.length;
+            const P = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0));
+            for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) P[i + 1][j + 1] = b[i][j] + P[i][j + 1] + P[i + 1][j] - P[i][j];
+            const out = [];
+            for (let r1 = 0; r1 < n; r1++) for (let r2 = r1; r2 < n; r2++) for (let c1 = 0; c1 < n; c1++) for (let c2 = c1; c2 < n; c2++) {
+                if (P[r2 + 1][c2 + 1] - P[r1][c2 + 1] - P[r2 + 1][c1] + P[r1][c1] === T) out.push([r1, c1, r2, c2]);
+            }
+            // 작은 네모부터 보여 주면 풀이를 따라가기 쉽다
+            out.sort((a, b) => ((a[2] - a[0] + 1) * (a[3] - a[1] + 1)) - ((b[2] - b[0] + 1) * (b[3] - b[1] + 1)) || a[0] - b[0] || a[1] - b[1]);
+            return out;
+        }
+
+        // 같은 씨앗이면 어느 폰에서나 같은 문제가 나온다 (방 모드)
+        function makePuzzle(n, seed) {
+            const L = levelOf(n);
+            const rnd = mulberry32(seed);
+            let last = null;
+            for (let k = 0; k < 300; k++) {
+                const b = Array.from({ length: L.n }, () => Array.from({ length: L.n }, () => (rnd() < L.p ? 1 + Math.floor(rnd() * L.d) : 0)));
+                const T = L.t[0] + Math.floor(rnd() * (L.t[1] - L.t[0] + 1));
+                const rects = findRects(b, T);
+                last = { n: L.n, b, T, rects, seed };
+                if (rects.length >= L.a[0] && rects.length <= L.a[1]) return last;
+            }
+            return last;
+        }
+
+        const randomSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0] || 1);
+        const sumOf = (b, [r1, c1, r2, c2]) => { let s = 0; for (let i = r1; i <= r2; i++) for (let j = c1; j <= c2; j++) s += b[i][j]; return s; };
+
+        // ════════════════════════════════════════════════════════════
+        //  숫자판: 끌어서 네모를 그리면 합을 알려 준다
+        // ════════════════════════════════════════════════════════════
+        const Board = (() => {
+            const el = $('board');
+            let pz = null;
+            let drag = null;
+            let cur = null;
+            let veiled = false;
+            const sel = document.createElement('div');
+            const hl = document.createElement('div');
+            sel.className = 'box';
+            sel.id = 'sel';
+            hl.className = 'box';
+            hl.id = 'hl';
+
+            function place(box, r) {
+                if (!r || !pz) { box.hidden = true; return; }
+                const [r1, c1, r2, c2] = r;
+                const u = 100 / pz.n;
+                box.hidden = false;
+                box.style.left = `${c1 * u}%`;
+                box.style.top = `${r1 * u}%`;
+                box.style.width = `${(c2 - c1 + 1) * u}%`;
+                box.style.height = `${(r2 - r1 + 1) * u}%`;
+            }
+
+            function info() {
+                const box = $('sel-info');
+                if (!pz || veiled) { box.textContent = ''; return; }
+                if (!cur) { box.textContent = '손가락으로 끌어서 네모를 그리면 합을 알려 줘요'; return; }
+                const s = sumOf(pz.b, cur);
+                const h = cur[2] - cur[0] + 1;
+                const w = cur[3] - cur[1] + 1;
+                box.innerHTML = `${h}×${w} 네모 · 합 <b>${s}</b>${s === pz.T ? ' <span class="hit">✓ 목표 합이에요</span>' : ''}`;
+                sel.classList.toggle('hit', s === pz.T);
+            }
+
+            function set(p) {
+                pz = p;
+                cur = null;
+                drag = null;
+                if (!p) { el.innerHTML = ''; info(); return; }
+                el.style.setProperty('--n', p.n);
+                el.innerHTML = p.b.map((row, i) => row.map((v, j) => `<div class="cell${v ? ' has' : ''}${j === p.n - 1 ? ' end-c' : ''}${i === p.n - 1 ? ' end-r' : ''}" role="gridcell" aria-label="${v || '빈칸'}">${v || ''}</div>`).join('')).join('');
+                el.append(sel, hl);
+                place(sel, null);
+                place(hl, null);
+                info();
+            }
+
+            function veil(on) {
+                veiled = Boolean(on);
+                el.classList.toggle('veiled', veiled);
+                if (veiled) { cur = null; place(sel, null); }
+                info();
+            }
+
+            function cellAt(e) {
+                const r = el.getBoundingClientRect();
+                const n = pz.n;
+                const c = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n)));
+                const rr = Math.max(0, Math.min(n - 1, Math.floor((e.clientY - r.top) / r.height * n)));
+                return [rr, c];
+            }
+
+            function update(a, b) {
+                cur = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+                place(sel, cur);
+                info();
+            }
+
+            el.addEventListener('pointerdown', (e) => {
+                if (!pz || veiled) return;
+                const at = cellAt(e);
+                // 1칸짜리 선택을 다시 누르면 지운다
+                const same = cur && cur[0] === at[0] && cur[1] === at[1] && cur[2] === at[0] && cur[3] === at[1];
+                drag = { from: at, moved: false, clear: same };
+                el.setPointerCapture?.(e.pointerId);
+                update(at, at);
+            });
+            el.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const at = cellAt(e);
+                if (at[0] !== drag.from[0] || at[1] !== drag.from[1]) drag.moved = true;
+                update(drag.from, at);
+            });
+            const end = () => {
+                if (drag?.clear && !drag.moved) { cur = null; place(sel, null); info(); }
+                drag = null;
+            };
+            el.addEventListener('pointerup', end);
+            el.addEventListener('pointercancel', end);
+
+            return {
+                set, veil,
+                show(r) { place(hl, r); },
+                clearSel() { cur = null; place(sel, null); info(); }
+            };
+        })();
+
+        // ════════════════════════════════════════════════════════════
+        //  소리·진동·알림
+        // ════════════════════════════════════════════════════════════
+        let ac = null;
+        function audio() {
+            try {
+                ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                if (ac.state === 'suspended') ac.resume();
+            } catch { /* 소리 없이 진행 */ }
+        }
+        function beep(f, d = 0.12, type = 'sine', v = 0.14, when = 0) {
+            if (!ac) return;
+            try {
+                const t = ac.currentTime + when;
+                const o = ac.createOscillator();
+                const gn = ac.createGain();
+                o.type = type;
+                o.frequency.value = f;
+                gn.gain.setValueAtTime(v, t);
+                gn.gain.exponentialRampToValueAtTime(0.001, t + d);
+                o.connect(gn).connect(ac.destination);
+                o.start(t);
+                o.stop(t + d + 0.02);
+            } catch { /* 무시 */ }
+        }
+        function vibrate(p) {
+            if ('vibrate' in navigator) { try { navigator.vibrate(p); } catch { /* 무시 */ } }
+        }
+        const sfx = {
+            key: () => beep(700, 0.04, 'triangle', 0.05),
+            tick: () => beep(520, 0.08, 'square', 0.05),
+            go: () => beep(880, 0.16, 'square', 0.07),
+            buzz: () => { beep(330, 0.35, 'square', 0.12); beep(660, 0.25, 'square', 0.06, 0.05); vibrate(120); },
+            ok: () => { beep(784, 0.12); beep(1047, 0.16, 'sine', 0.14, 0.1); beep(1319, 0.28, 'sine', 0.14, 0.2); vibrate([30, 40, 30]); },
+            bad: () => { beep(190, 0.3, 'sawtooth', 0.1); vibrate(220); },
+            win: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, 0.22, 'triangle', 0.13, i * 0.11)); vibrate([40, 40, 40, 40, 120]); },
+            unlock: () => beep(660, 0.1, 'triangle', 0.08)
+        };
+
+        let toastTimer = 0;
+        function toast(text) {
+            const el = $('toast');
+            el.textContent = text;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+        }
+
+        const fmtSec = (ms) => `${(Math.max(0, ms) / 1000).toFixed(1)}초`;
+
+        // ════════════════════════════════════════════════════════════
+        //  한 문제 진행 (혼자·방 공용)
+        // ════════════════════════════════════════════════════════════
+        let offset = 0;                                    // 방 모드: 서버 시각 - 내 폰 시각
+        const now = () => Date.now() + offset;
+        const G = {
+            mode: 'solo',
+            pz: null,
+            r: 0,
+            startAt: 0,
+            endAt: 0,
+            overAt: 0,
+            input: '',
+            misses: 0,
+            lockUntil: 0,
+            solved: false,
+            over: false,
+            sent: false,       // 방 모드: 이번 버저 차례에 답을 보냈는지
+            lastTick: -1,
+            msg: '',
+            msgKind: '',
+            step: 0            // 정답 네모 넘겨 보기 위치
+        };
+
+        function loadPuzzle(pz, startAt, r = 0) {
+            Object.assign(G, { pz, startAt, r, endAt: 0, overAt: 0, input: '', misses: 0, lockUntil: 0, solved: false, over: false, sent: false, lastTick: -1, msg: '', msgKind: '', step: 0 });
+            Board.set(pz);
+            Board.show(null);
+            $('target').textContent = pz.T;
+            $('result').hidden = true;
+            renderPlay();
+        }
+
+        const counting = () => G.pz && now() < G.startAt;
+        const locked = () => G.mode === 'solo' && G.lockUntil > now();
+        // 지금 답을 낼 수 있나: 혼자는 언제나, 방은 내가 버저를 잡았을 때만
+        const canAnswer = () => G.pz && !G.over && !G.solved && !counting() && (G.mode === 'solo' || (Room.holdingMe() && !G.sent));
+
+        function press(k) {
+            if (!canAnswer()) return;
+            audio();
+            if (k === 'go') { submit(); return; }
+            if (locked()) return;
+            if (k === 'del') G.input = G.input.slice(0, -1);
+            else if (/^\d$/.test(k) && G.input.length < MAX_INPUT) G.input = (G.input + k).replace(/^0+(?=\d)/, '');
+            else return;
+            G.msg = '';
+            sfx.key();
+            renderPlay();
+        }
+
+        function submit() {
+            if (!canAnswer() || locked() || !G.input) return;
+            const guess = Number(G.input);
+            if (G.mode === 'room') {
+                G.sent = true;
+                G.msg = '채점 중…';
+                G.msgKind = '';
+                Room.answer(guess);
+                renderPlay();
+                return;
+            }
+            if (guess === G.pz.rects.length) {
+                G.solved = true;
+                G.endAt = now();
+                sfx.ok();
+                soloSolved();
+            } else {
+                G.misses += 1;
+                G.lockUntil = now() + LOCK_MS;
+                G.msg = `${guess}개가 아니에요`;
+                G.msgKind = 'bad';
+                G.input = '';
+                sfx.bad();
+            }
+            renderPlay();
+        }
+
+        function renderPlay() {
+            const t = now();
+            const has = Boolean(G.pz);
+            const isCounting = has && t < G.startAt;
+            const room = G.mode === 'room';
+            const end = G.endAt || (G.over ? G.overAt || t : t);
+            $('h-time').textContent = has && !isCounting ? fmtSec(end - G.startAt) : '0.0초';
+            if (room) Room.hud();
+            else {
+                $('h-mid').textContent = has ? `${levelOf(G.pz.n).name} ${G.pz.n}×${G.pz.n}` : '';
+                $('h-right').innerHTML = `오답 <b>${G.misses}</b>`;
+            }
+            if (!has) $('target').textContent = '-';
+
+            const answering = canAnswer();
+            const num = $('a-num');
+            if (G.input) { num.textContent = G.input; num.classList.remove('empty'); }
+            else if (G.solved) { num.textContent = `${G.pz.rects.length}개`; num.classList.remove('empty'); }
+            else { num.textContent = room ? '답을 눌러 주세요' : '몇 개일까요?'; num.classList.add('empty'); }
+            $('a-msg').textContent = room && Room.holdingMe() && !G.sent ? `⏳ ${Room.holdLeft()}초` : G.msg;
+            $('a-msg').className = `msg ${G.msgKind}`;
+
+            const isLocked = has && locked() && !G.solved && !G.over;
+            const showKeys = has && !G.over && !G.solved && !isCounting && (!room || Room.holdingMe());
+            $('keys-wrap').hidden = !showKeys;
+            $('answer').hidden = !showKeys;
+            document.querySelectorAll('#keys .key').forEach((b) => { b.disabled = !answering || (isLocked && b.dataset.k !== 'go'); });
+            $('lock').hidden = !isLocked;
+            if (isLocked) $('lock-sec').textContent = Math.ceil((G.lockUntil - t) / 1000);
+
+            // 방 모드 버저
+            const buzz = $('buzz');
+            if (room && has && !G.over && !isCounting && !Room.holdingMe()) {
+                const b = Room.buzzState();
+                buzz.hidden = false;
+                buzz.disabled = !b.can;
+                buzz.textContent = b.label;
+            } else buzz.hidden = true;
+
+            // 숫자판 위 안내
+            const veil = $('veil');
+            if (!has) {
+                veil.hidden = !room;
+                veil.innerHTML = room ? `<div class="say">${Room.isHost() ? '👑 아래에서 난이도를 고르고<br>▶ 대결 시작을 눌러 주세요' : '👀 방장이 대결을 시작하면<br>모두 같은 문제를 봐요'}</div>` : '';
+                Board.veil(false);
+            } else if (isCounting) {
+                const sec = Math.ceil((G.startAt - t) / 1000);
+                veil.hidden = false;
+                veil.innerHTML = `<div class="big">${sec}</div><div class="say">목표 합 <b>${G.pz.T}</b>을 기억하세요</div>`;
+                Board.veil(true);
+                if (sec !== G.lastTick) { G.lastTick = sec; sfx.tick(); }
+            } else {
+                if (G.lastTick > 0) { G.lastTick = 0; sfx.go(); Board.veil(false); }
+                veil.hidden = true;
+            }
+        }
+
+        // 정답 네모를 하나씩 넘겨 보는 풀이
+        function revealHtml() {
+            const n = G.pz.rects.length;
+            if (!n) return '<p class="hint" style="margin-top:10px">합이 목표 수가 되는 네모가 하나도 없어요.</p>';
+            return `<div class="stepper">
+                    <button class="btn btn-ghost" type="button" data-step="-1" aria-label="이전 네모">◀</button>
+                    <span class="label" id="step-label"></span>
+                    <button class="btn btn-ghost" type="button" data-step="1" aria-label="다음 네모">▶</button>
+                </div>`;
+        }
+        function wireReveal() {
+            const box = $('result');
+            box.querySelectorAll('[data-step]').forEach((b) => {
+                b.onclick = () => { const n = G.pz.rects.length; G.step = (G.step + Number(b.dataset.step) + n) % n; showStep(); };
+            });
+            showStep();
+        }
+        function showStep() {
+            const n = G.pz?.rects.length || 0;
+            if (!n || !$('step-label')) { Board.show(null); return; }
+            const r = G.pz.rects[G.step];
+            const cells = (r[2] - r[0] + 1) * (r[3] - r[1] + 1);
+            Board.clearSel();
+            Board.show(r);
+            const nums = [];
+            for (let i = r[0]; i <= r[2]; i++) for (let j = r[1]; j <= r[3]; j++) if (G.pz.b[i][j]) nums.push(G.pz.b[i][j]);
+            $('step-label').innerHTML = `정답 네모 ${G.step + 1} / ${n}<small>${r[2] - r[0] + 1}×${r[3] - r[1] + 1} · ${cells}칸 · ${nums.join(' + ')} = ${G.pz.T}</small>`;
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  혼자 연습
+        // ════════════════════════════════════════════════════════════
+        const bestKey = (n) => `sum-rect:best:${n}`;
+        let soloN = 6;
+        try { soloN = levelOf(Number(localStorage.getItem('sum-rect:level')) || 6).n; } catch { /* 무시 */ }
+
+        function renderLevelChips(box, selected, onPick, withBest) {
+            box.innerHTML = LEVELS.map((l) => {
+                const best = withBest ? loadBestRecord(bestKey(l.n)) : null;
+                return `<button type="button" class="chip" role="radio" aria-checked="${l.n === selected}" data-n="${l.n}"><b>${l.name}</b><small>${l.n}×${l.n}</small>${withBest ? `<small>${best ? `🏆 ${fmtSec(best)}` : '기록 없음'}</small>` : ''}</button>`;
+            }).join('');
+            box.querySelectorAll('.chip').forEach((b) => { b.onclick = () => onPick(Number(b.dataset.n)); });
+        }
+
+        function showHomeLevels() {
+            renderLevelChips($('solo-levels'), soloN, (n) => {
+                soloN = n;
+                try { localStorage.setItem('sum-rect:level', String(n)); } catch { /* 무시 */ }
+                showHomeLevels();
+            }, true);
+        }
+
+        function show(view) {
+            ['v-home', 'v-play'].forEach((v) => { $(v).hidden = v !== view; });
+            window.scrollTo(0, 0);
+        }
+
+        function soloNext() {
+            audio();
+            $('give-up').hidden = false;
+            loadPuzzle(makePuzzle(soloN, randomSeed()), now() + COUNTDOWN_MS);
+        }
+
+        function soloStart() {
+            G.mode = 'solo';
+            offset = 0;
+            $('room-box').hidden = true;
+            $('solo-bar').hidden = false;
+            show('v-play');
+            soloNext();
+        }
+
+        function soloSolved() {
+            const ms = G.endAt - G.startAt;
+            const prev = loadBestRecord(bestKey(G.pz.n));
+            const record = saveBestRecord(bestKey(G.pz.n), ms);
+            markGameCompleted(SLUG);
+            G.over = true;
+            $('give-up').hidden = true;
+            const box = $('result');
+            box.hidden = false;
+            box.innerHTML = `<h2>🎉 정답! ${G.pz.rects.length}개</h2>
+                <p class="line">${fmtSec(ms)} · 오답 ${G.misses}번</p>
+                <p class="line">${record ? (prev ? `🏆 새 기록! (전에는 ${fmtSec(prev)})` : '🏆 첫 기록이에요!') : `최고 기록 ${fmtSec(prev)}`}</p>
+                ${revealHtml()}
+                <button class="btn btn-main btn-block" id="solo-next" type="button">다음 문제</button>`;
+            $('solo-next').onclick = soloNext;
+            wireReveal();
+        }
+
+        function soloGiveUp() {
+            if (!G.pz || G.over || counting()) return;
+            G.over = true;
+            G.overAt = now();
+            $('give-up').hidden = true;
+            const box = $('result');
+            box.hidden = false;
+            box.innerHTML = `<h2>정답은 ${G.pz.rects.length}개</h2>
+                <p class="line">기록은 남지 않아요. 정답 네모를 하나씩 넘겨 보세요.</p>
+                ${revealHtml()}
+                <button class="btn btn-main btn-block" id="solo-next" type="button">다음 문제</button>`;
+            $('solo-next').onclick = soloNext;
+            wireReveal();
+            renderPlay();
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  각자 폰으로 버저 대결 (방 서버)
+        //  방장 폰이 진행자: 문제(판 크기·씨앗)와 시작 시각을 공유 상태로 내리고,
+        //  버저를 먼저 받은 사람에게 10초를 준다. 틀리면 그 문제에서 빠진다. 먼저 2문제 맞히면 우승.
+        // ════════════════════════════════════════════════════════════
+        const Room = (() => {
+            const R = { conn: null, roomId: '', me: '', host: false, members: [], st: null, pickN: 6, hostOfflineAt: 0, graceMs: 60_000, seenLast: '' };
+            const blank = () => ({ v: 1, phase: 'lobby', r: 0, q: 0, n: R.pickN, seed: 0, startAt: 0, holder: null, out: [], score: {}, last: null, goal: GOAL, champs: {} });
+
+            const nick = (id) => R.members.find((m) => m.id === id)?.nickname || '나간 사람';
+            const online = () => R.members.filter((m) => m.online !== false);
+
+            function valid(st) {
+                return st && typeof st === 'object' && ['lobby', 'play', 'reveal', 'over'].includes(st.phase) && Number.isFinite(st.r)
+                    && Array.isArray(st.out) && st.score && typeof st.score === 'object' && st.champs && typeof st.champs === 'object';
+            }
+
+            // 방장은 정답을 자기 폰에서 계산한다 (모두 같은 씨앗이라 손님 폰도 같은 답을 안다)
+            let cache = null;
+            function puzzleOf(st) {
+                if (!cache || cache.r !== st.r) cache = { r: st.r, pz: makePuzzle(levelOf(st.n).n, st.seed >>> 0 || 1) };
+                return cache.pz;
+            }
+
+            function take(st) {
+                if (!valid(st)) return;
+                const prev = R.st;
+                R.st = st;
+                if (st.phase === 'lobby') {
+                    G.pz = null;
+                    Board.set(null);
+                    $('result').hidden = true;
+                } else {
+                    if (!G.pz || G.r !== st.r) loadPuzzle(puzzleOf(st), st.startAt, st.r);
+                    // 버저 차례가 바뀌면 입력을 비운다
+                    if (st.holder?.id !== prev?.holder?.id || st.r !== prev?.r) { G.sent = false; G.input = ''; G.msg = ''; }
+                    if (st.holder?.id === R.me && prev?.holder?.id !== R.me) sfx.buzz();
+                    if ((st.phase === 'reveal' || st.phase === 'over') && !G.over) {
+                        G.over = true;
+                        G.overAt = now();
+                        G.step = 0;
+                    }
+                }
+                announce(st);
+                renderRoom();
+                renderPlay();
+            }
+
+            // 누가 맞혔다·틀렸다를 모두의 폰에 한 번씩 알린다
+            function announce(st) {
+                const l = st.last;
+                if (!l) return;
+                const key = `${st.r}:${l.id}:${l.at}`;
+                if (key === R.seenLast) return;
+                R.seenLast = key;
+                const who = l.id === R.me ? '내' : `${nick(l.id)}의`;
+                if (l.ok) {
+                    if (st.phase === 'over') { toast(`🏆 ${nick(l.id)} 우승!`); sfx.win(); }
+                    else { toast(`🎉 ${who} 정답! ${l.v}개`); if (l.id === R.me) sfx.ok(); else sfx.go(); }
+                } else {
+                    toast(l.v === null ? `⌛ ${who} 시간이 지났어요` : `❌ ${who} 답 ${l.v}개는 틀렸어요`);
+                    if (l.id === R.me) sfx.bad();
+                }
+            }
+
+            function push(st) {
+                R.st = st;
+                R.conn?.setState(st);
+                take(st);
+            }
+
+            const allOut = (st) => {
+                const ids = online().map((m) => m.id);
+                return ids.length > 0 && ids.every((id) => st.out.includes(id));
+            };
+
+            // ── 방장만 ──
+            function hostBuzz(from, r) {
+                const st = R.st;
+                if (!R.host || !st || st.phase !== 'play' || r !== st.r || now() < st.startAt) return;
+                if (st.holder || st.out.includes(from)) return;
+                push({ ...st, holder: { id: from, until: now() + ANSWER_MS } });
+            }
+
+            function judge(st, id, v) {
+                const at = now();
+                const right = v === puzzleOf(st).rects.length;
+                if (right) {
+                    const score = { ...st.score, [id]: (st.score[id] || 0) + 1 };
+                    if (score[id] >= st.goal) {
+                        return { ...st, phase: 'over', holder: null, score, last: { id, v, ok: true, at }, champs: { ...st.champs, [id]: (st.champs[id] || 0) + 1 } };
+                    }
+                    return { ...st, phase: 'reveal', holder: null, score, last: { id, v, ok: true, at } };
+                }
+                const next = { ...st, holder: null, out: [...st.out, id], last: { id, v, ok: false, at } };
+                return allOut(next) ? { ...next, phase: 'reveal' } : next;
+            }
+
+            function hostAnswer(from, r, v) {
+                const st = R.st;
+                if (!R.host || !st || st.phase !== 'play' || r !== st.r || st.holder?.id !== from) return;
+                push(judge(st, from, Number.isFinite(v) ? v : -1));
+            }
+
+            function hostWatch() {
+                const st = R.st;
+                if (!R.host || !st || st.phase !== 'play') return;
+                // 답할 시간이 지나면 틀린 것과 같다. 오가는 동안 늦는 걸 생각해 1초 더 기다린다.
+                if (st.holder && now() > st.holder.until + 1000) { push(judge(st, st.holder.id, null)); return; }
+                if (!st.holder && (now() > st.startAt + PROBLEM_MS || allOut(st))) push({ ...st, phase: 'reveal', last: st.last });
+            }
+
+            function newProblem(st, q) {
+                return { ...st, phase: 'play', r: st.r + 1, q, n: R.pickN, seed: randomSeed(), startAt: now() + COUNTDOWN_MS, holder: null, out: [], last: null };
+            }
+
+            function hostMain() {
+                if (!R.host) return;
+                audio();
+                const st = R.st || blank();
+                if (st.phase === 'reveal') push(newProblem(st, st.q + 1));
+                else if (st.phase === 'lobby' || st.phase === 'over') push(newProblem({ ...st, score: {}, goal: GOAL }, 1));
+            }
+
+            function hostSkip() {
+                const st = R.st;
+                if (!R.host || st?.phase !== 'play') return;
+                push({ ...st, phase: 'reveal', holder: null });
+            }
+
+            // ── 모두 ──
+            function buzz() {
+                const st = R.st;
+                if (!st || st.phase !== 'play' || st.holder || st.out.includes(R.me) || now() < st.startAt) return;
+                audio();
+                if (R.host) hostBuzz(R.me, st.r);
+                else R.conn?.broadcast({ t: 'buzz', r: st.r });
+            }
+
+            function answer(v) {
+                const st = R.st;
+                if (!st) return;
+                if (R.host) hostAnswer(R.me, st.r, v);
+                else R.conn?.broadcast({ t: 'ans', r: st.r, v });
+            }
+
+            const holdingMe = () => R.st?.phase === 'play' && R.st.holder?.id === R.me;
+
+            function buzzState() {
+                const st = R.st;
+                if (!st || st.phase !== 'play') return { can: false, label: '' };
+                if (st.holder) return { can: false, label: `🔔 ${nick(st.holder.id)} 답하는 중… ${Math.max(0, Math.ceil((st.holder.until - now()) / 1000))}초` };
+                if (st.out.includes(R.me)) return { can: false, label: '이 문제는 답할 수 없어요 (틀림)' };
+                return { can: true, label: '🔔 답을 알면 버저!' };
+            }
+
+            function hud() {
+                const st = R.st;
+                $('h-mid').textContent = st && st.q ? `${st.q}번 문제 · ${levelOf(st.n).name}` : '';
+                $('h-right').innerHTML = `내 점수 <b>${st?.score[R.me] || 0}</b>/${GOAL}`;
+            }
+
+            function renderRoom() {
+                if (G.mode !== 'room') return;
+                const st = R.st || blank();
+                $('m-count').textContent = `같이 있는 사람 ${online().length}명`;
+                const sorted = [...R.members].sort((a, b) => (st.score[b.id] || 0) - (st.score[a.id] || 0) || (st.champs[b.id] || 0) - (st.champs[a.id] || 0));
+                $('members').innerHTML = sorted.map((m) => {
+                    const sc = st.score[m.id] || 0;
+                    const champ = st.champs[m.id] || 0;
+                    let tag = '';
+                    if (st.phase === 'play') {
+                        if (st.holder?.id === m.id) tag = '<span class="tag hot">🔔 답하는 중</span>';
+                        else if (st.out.includes(m.id)) tag = '<span class="tag bad">✗ 틀림</span>';
+                    }
+                    if ((st.phase === 'reveal' || st.phase === 'over') && st.last?.ok && st.last.id === m.id) tag = '<span class="tag good">✓ 정답</span>';
+                    return `<li><span class="stars" aria-label="${sc}점">${'⭐'.repeat(sc)}${'☆'.repeat(Math.max(0, GOAL - sc))}</span><span class="who${m.online === false ? ' off' : ''}">${m.host ? '👑 ' : ''}${esc(m.nickname)}${m.id === R.me ? ' (나)' : ''}${m.online === false ? ' · 자리 비움' : ''}</span>${champ ? `<span class="tag">🏆${champ}</span>` : ''}${tag}</li>`;
+                }).join('');
+
+                $('host-box').hidden = !R.host;
+                if (R.host) {
+                    $('host-hint').textContent = {
+                        lobby: '👑 내가 방장이에요. 난이도를 고르고 대결을 시작해 주세요.',
+                        play: '👑 문제를 푸는 중이에요. 아무도 못 풀 것 같으면 넘길 수 있어요.',
+                        reveal: '👑 모두 정답 네모를 봤으면 다음 문제를 열어 주세요.',
+                        over: '👑 대결이 끝났어요. 한 판 더 할까요?'
+                    }[st.phase];
+                    $('room-levels').hidden = st.phase === 'play';
+                    renderLevelChips($('room-levels'), R.pickN, (n) => { R.pickN = n; renderRoom(); }, false);
+                    $('host-main').hidden = st.phase === 'play';
+                    $('host-main').textContent = { lobby: '▶ 대결 시작 (먼저 2문제)', reveal: '▶ 다음 문제', over: '▶ 한 판 더' }[st.phase] || '';
+                    $('host-skip').hidden = st.phase !== 'play';
+                }
+                $('guest-hint').hidden = R.host || st.phase === 'play';
+                $('guest-hint').textContent = { lobby: '방장이 대결을 시작하면 모두 같은 문제를 봐요.', reveal: '방장이 다음 문제를 열면 바로 시작해요.', over: '방장이 한 판 더를 누르면 다시 시작해요.' }[st.phase] || '';
+
+                const hostM = R.members.find((m) => m.host);
+                $('claim-box').hidden = R.host || !hostM || hostM.online !== false || !R.hostOfflineAt || Date.now() - R.hostOfflineAt < R.graceMs;
+
+                const box = $('result');
+                if ((st.phase === 'reveal' || st.phase === 'over') && G.pz) {
+                    const winner = st.last?.ok ? st.last.id : null;
+                    const fresh = box.dataset.r !== String(st.r) || box.dataset.phase !== st.phase;
+                    if (fresh) {
+                        box.dataset.r = String(st.r);
+                        box.dataset.phase = st.phase;
+                        box.hidden = false;
+                        const board = [...R.members].filter((m) => st.score[m.id]).sort((a, b) => st.score[b.id] - st.score[a.id])
+                            .map((m) => `<li><span class="stars">${'⭐'.repeat(st.score[m.id])}</span><span class="who">${esc(m.nickname)}${m.id === R.me ? ' (나)' : ''}</span></li>`).join('');
+                        box.innerHTML = `<h2>${st.phase === 'over' ? `🏆 ${esc(nick(winner))} 우승!` : winner ? `🎉 ${esc(nick(winner))} 정답!` : '⌛ 아무도 못 맞혔어요'}</h2>
+                            <p class="line">정답은 <b>${G.pz.rects.length}개</b>였어요.</p>
+                            ${revealHtml()}
+                            ${board ? `<ul class="ranks">${board}</ul>` : ''}`;
+                        wireReveal();
+                    }
+                } else if (st.phase === 'play' || st.phase === 'lobby') {
+                    box.hidden = true;
+                    delete box.dataset.r;
+                }
+            }
+
+            function setStatus(text) { $('room-status').textContent = text; }
+
+            function connect(roomId) {
+                G.mode = 'room';
+                R.roomId = roomId;
+                $('room-box').hidden = false;
+                $('solo-bar').hidden = true;
+                show('v-play');
+                G.pz = null;
+                Board.set(null);
+                renderPlay();
+                R.conn = RoomClient.connect(roomId, {
+                    onWelcome(msg) {
+                        if (Number.isFinite(msg.now)) offset = msg.now - Date.now();
+                        R.me = msg.you.id;
+                        R.host = Boolean(msg.you.host);
+                        R.members = msg.room.members;
+                        R.graceMs = Number.isFinite(msg.hostGraceMs) ? msg.hostGraceMs : 60_000;
+                        R.hostOfflineAt = Number.isFinite(msg.hostOfflineMs) ? Date.now() - msg.hostOfflineMs : 0;
+                        if (valid(msg.state)) { R.seenLast = msg.state.last ? `${msg.state.r}:${msg.state.last.id}:${msg.state.last.at}` : ''; take(msg.state); }
+                        else if (R.host) push(blank());
+                        renderRoom();
+                        renderPlay();
+                    },
+                    onMessage(data, from) {
+                        if (!data || typeof data !== 'object' || data.r !== R.st?.r) return;
+                        if (data.t === 'buzz') hostBuzz(from, data.r);
+                        if (data.t === 'ans') hostAnswer(from, data.r, Number(data.v));
+                    },
+                    onState(st) { take(st); },
+                    onMembers(msg) {
+                        if (msg.type === 'member_joined') R.members = [...R.members.filter((m) => m.id !== msg.member.id), msg.member];
+                        if (msg.type === 'member_left') R.members = R.members.filter((m) => m.id !== msg.memberId);
+                        if (msg.type === 'presence') {
+                            R.members = R.members.map((m) => (m.id === msg.memberId ? { ...m, online: msg.online } : m));
+                            if (R.members.find((m) => m.id === msg.memberId)?.host) R.hostOfflineAt = msg.online ? 0 : Date.now();
+                        }
+                        renderRoom();
+                    },
+                    onHostChanged(msg) {
+                        R.members = R.members.map((m) => ({ ...m, host: m.id === msg.to }));
+                        R.host = msg.to === R.me;
+                        R.hostOfflineAt = 0;
+                        if (R.host) toast('👑 이제 내가 방장이에요');
+                        renderRoom();
+                        renderPlay();
+                    },
+                    onStatus(status, reason) {
+                        setStatus({ connecting: '연결 중…', online: '🟢 연결됨', offline: '🔴 다시 연결하는 중', ended: '방이 닫혔어요' }[status] || '');
+                        if (status === 'ended' && reason !== 'replaced') toast('방이 닫혔어요');
+                    },
+                    onError(text) { toast(text); }
+                });
+            }
+
+            async function enter() {
+                audio();
+                const name = $('nick').value.trim();
+                const err = (m) => { $('home-error').textContent = m; };
+                if (!name) { err('이름을 적어 주세요.'); $('nick').focus(); return; }
+                err('');
+                try { localStorage.setItem('sum-rect:nick', name); } catch { /* 무시 */ }
+                const btn = $('room-go');
+                btn.disabled = true;
+                try {
+                    const hashRoom = RoomClient.roomIdFromHash();
+                    if (hashRoom) {
+                        if (!RoomClient.hasJoined(hashRoom)) await RoomClient.join(hashRoom, name);
+                        connect(hashRoom);
+                    } else {
+                        const { room } = await RoomClient.create(SLUG, name, `${name}의 합 네모 대결`);
+                        history.replaceState(null, '', `#room=${room.id}`);
+                        connect(room.id);
+                    }
+                } catch (e) {
+                    err(e.message || '방에 들어가지 못했어요.');
+                } finally {
+                    btn.disabled = false;
+                }
+            }
+
+            function leave() {
+                R.conn?.close();
+                R.conn = null;
+                R.st = null;
+                R.members = [];
+                R.host = false;
+                G.mode = 'solo';
+                G.pz = null;
+                offset = 0;
+                Board.set(null);
+                history.replaceState(null, '', location.pathname + location.search);
+                initHome();
+                show('v-home');
+            }
+
+            $('host-main').addEventListener('click', hostMain);
+            $('host-skip').addEventListener('click', hostSkip);
+            $('buzz').addEventListener('click', buzz);
+            $('claim').addEventListener('click', () => R.conn?.claimHost());
+            $('leave').addEventListener('click', leave);
+            $('share').addEventListener('click', async () => {
+                const url = RoomClient.shareUrl(R.roomId);
+                try {
+                    if (navigator.share) await navigator.share({ title: '합 네모 찾기', text: '누가 먼저 세나 버저 대결해요 🔔', url });
+                    else { await navigator.clipboard.writeText(url); toast('🔗 링크를 복사했어요'); }
+                } catch { /* 취소 */ }
+            });
+            $('qr-toggle').addEventListener('click', () => {
+                const box = $('qr');
+                box.hidden = !box.hidden;
+                $('qr-toggle').textContent = box.hidden ? 'QR 보기' : 'QR 닫기';
+                if (!box.hidden && !box.childElementCount && window.QRCode) new QRCode(box, { text: RoomClient.shareUrl(R.roomId), width: 360, height: 360 });
+            });
+
+            return {
+                enter, connect, answer, buzz, hostWatch, renderRoom, hud, holdingMe, buzzState,
+                holdLeft: () => Math.max(0, Math.ceil(((R.st?.holder?.until || 0) - now()) / 1000)),
+                isHost: () => R.host
+            };
+        })();
+
+        // ════════════════════════════════════════════════════════════
+        //  처음 화면·입력
+        // ════════════════════════════════════════════════════════════
+        function initHome() {
+            showHomeLevels();
+            try { $('nick').value = localStorage.getItem('sum-rect:nick') || ''; } catch { /* 무시 */ }
+            const invited = Boolean(RoomClient.roomIdFromHash());
+            $('home-room-title').textContent = invited ? '🔔 버저 대결 방에 초대받았어요' : '🔔 각자 폰으로 버저 대결';
+            $('home-room-hint').textContent = invited
+                ? '이름을 적고 들어가세요. 방장이 대결을 시작하면 모두 같은 문제를 봐요.'
+                : '방을 만들고 링크를 보내면 모두 같은 문제를 봐요. 답을 알면 버저를 눌러 10초 안에 답하고, 먼저 2문제를 맞히면 우승이에요. (최대 20명)';
+            $('room-go').textContent = invited ? '들어가기' : '방 만들기';
+            $('room-go').className = `btn ${invited ? 'btn-main' : 'btn-ghost'} btn-block`;
+            const home = $('v-home');
+            if (invited) home.prepend($('room-panel-home'));
+            else home.prepend($('solo-panel'));
+        }
+
+        $('solo-go').addEventListener('click', soloStart);
+        $('room-go').addEventListener('click', Room.enter);
+        $('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') Room.enter(); });
+        $('give-up').addEventListener('click', soloGiveUp);
+        $('solo-home').addEventListener('click', () => { G.pz = null; Board.set(null); initHome(); show('v-home'); });
+        $('keys').addEventListener('click', (e) => {
+            const b = e.target.closest('.key');
+            if (b && !b.disabled) press(b.dataset.k);
+        });
+        document.addEventListener('keydown', (e) => {
+            if ($('v-play').hidden || e.target.closest('input, textarea')) return;
+            if (/^\d$/.test(e.key)) press(e.key);
+            else if (e.key === 'Backspace') press('del');
+            else if (e.key === 'Enter') { e.preventDefault(); press('go'); }
+            else if (e.key === ' ' && G.mode === 'room' && !$('buzz').hidden) { e.preventDefault(); Room.buzz(); }
+        });
+
+        let wasLocked = false;
+        setInterval(() => {
+            if ($('v-play').hidden) return;
+            const isLocked = G.pz && locked();
+            if (wasLocked && !isLocked && !G.solved && !G.over) { sfx.unlock(); G.msg = '다시 낼 수 있어요'; G.msgKind = ''; }
+            wasLocked = Boolean(isLocked);
+            if (G.mode === 'room') { Room.hostWatch(); Room.renderRoom(); }
+            renderPlay();
+        }, 100);
+
+        window.addEventListener('hashchange', () => { if (!$('v-home').hidden) initHome(); });
+        initHome();
+        const hashRoom = RoomClient.roomIdFromHash();
+        if (hashRoom && RoomClient.hasJoined(hashRoom)) Room.connect(hashRoom);
+    </script>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "합 네모 찾기",
+ "goal": "숫자판에서 칸 숫자의 합이 목표 수가 되는 직사각형이 몇 개인지 맞혀요.",
+ "steps": [
+  "3초 뒤 숫자판이 보여요. 빈칸은 0이에요.",
+  "가로·세로로 반듯한 직사각형(1칸짜리도 포함) 중에서, 안에 든 숫자의 합이 목표 합과 같은 것을 모두 세요.",
+  "겹치거나 다른 네모 안에 들어 있는 네모도 각각 하나로 세요. 빈칸만 덧붙인 네모도 다른 네모예요.",
+  "판을 손가락으로 끌어서 네모를 그리면 그 네모의 합을 알려 줘요. 세는 데 도움으로 써요.",
+  "혼자 연습: 숫자 패드로 개수를 내요. 틀리면 20초 동안 다시 낼 수 없어요. 난이도마다 가장 빨리 맞힌 기록이 남아요.",
+  "버저 대결: 답을 알면 버저를 눌러요. 먼저 누른 사람이 10초 안에 답해요. 틀리거나 시간이 지나면 그 문제는 더 답할 수 없어요. 문제당 5분, 먼저 2문제를 맞히면 우승이에요."
+ ],
+ "tips": [
+  "작은 네모부터 크기별로 세면 빠뜨리지 않아요. 1칸 → 1×2 → 2×1 → 2×2 …",
+  "정답이 나오면 정답 네모를 하나씩 넘겨 보며 확인할 수 있어요.",
+  "방장은 아무도 못 풀 것 같으면 문제를 넘길 수 있어요."
+ ],
+ "players": "1~20명 (혼자 또는 각자 폰)",
+ "time": "한 문제 1~5분"
+}
+    </script>
+</body>
+
+</html>
