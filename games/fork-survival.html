@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>갈림길 서바이벌 - 미니게임 천국</title>
+    <meta name="description" content="둘 중 하나 고르기 6번과 미니게임 4개(큐브 더미 세기·합 네모 찾기·공원 잔디 타일·기억력 홀덤)를 차례로 치르며 승점을 모아요. 각자 폰으로 2~16명, 마지막엔 상위·하위·탈락 그룹.">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <script src="../scripts/game-common.js?v=a92208f4"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-1: #0b1418;
+            --bg-2: #1a1f2e;
+            --ink: #f3f6fb;
+            --muted: #a9b4c8;
+            --accent: #fb923c;
+            --accent-2: #ea580c;
+            --good: #4ade80;
+            --bad: #f87171;
+            --top: #fbbf24;
+            --line: rgba(255, 255, 255, .12);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            min-height: 100dvh;
+            margin: 0;
+            padding: max(.9rem, env(safe-area-inset-top)) 16px max(3rem, env(safe-area-inset-bottom));
+            background: radial-gradient(ellipse 120% 55% at 50% 0%, #3b2a1f, transparent 70%), linear-gradient(180deg, var(--bg-1), var(--bg-2));
+            color: var(--ink);
+            font-family: var(--font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .wrap {
+            position: relative;
+            max-width: 560px;
+            margin: 0 auto;
+        }
+
+        body.tv .wrap {
+            max-width: 1100px;
+        }
+
+        .game-header {
+            text-align: center;
+            margin: 6px 0 10px;
+        }
+
+        .game-title {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--ink);
+        }
+
+        .game-description {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: .9rem;
+        }
+
+        .panel {
+            margin-top: 12px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg, 18px);
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 1.02rem;
+        }
+
+        .hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: .9rem;
+            line-height: 1.55;
+        }
+
+        .txt {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 10px;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 255, 255, .2);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .btn {
+            min-height: 46px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 12px;
+            font: inherit;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            color: var(--ink);
+            touch-action: manipulation;
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: default;
+        }
+
+        .btn-main {
+            background: linear-gradient(180deg, #fdba74, var(--accent-2));
+            color: #2a1102;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, .1);
+            border: 1px solid rgba(255, 255, 255, .16);
+        }
+
+        .btn-block {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        .btn.small {
+            min-height: 36px;
+            padding: 6px 12px;
+            font-size: .88rem;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-row .btn {
+            flex: 1;
+        }
+
+        .error {
+            min-height: 1.2em;
+            margin: 6px 0 0;
+            color: var(--bad);
+            font-size: .88rem;
+        }
+
+        .rule-mini {
+            margin: 0;
+            padding-left: 1.1em;
+            color: var(--muted);
+            font-size: .88rem;
+            line-height: 1.6;
+        }
+
+        /* ── 진행 표시 ── */
+        .banner {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            margin: 0 -4px 10px;
+            padding: 8px 12px 9px;
+            border-radius: 14px;
+            background: rgba(11, 20, 24, .93);
+            border: 1px solid var(--line);
+            backdrop-filter: blur(6px);
+        }
+
+        .banner .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .banner b {
+            font-size: 1rem;
+        }
+
+        .banner span {
+            color: var(--muted);
+            font-size: .85rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .track {
+            display: flex;
+            gap: 3px;
+            margin-top: 7px;
+        }
+
+        .track i {
+            flex: 1;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, .07);
+            font-style: normal;
+            font-size: .72rem;
+        }
+
+        .track i.done {
+            background: rgba(251, 146, 60, .25);
+        }
+
+        .track i.now {
+            background: var(--accent);
+            color: #2a1102;
+            font-weight: 900;
+        }
+
+        .bar {
+            height: 5px;
+            margin-top: 6px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .1);
+            overflow: hidden;
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            width: 100%;
+            background: var(--accent);
+            transform-origin: left;
+        }
+
+        .bar.late i {
+            background: var(--bad);
+        }
+
+        .ev {
+            margin: 6px 0 0;
+            min-height: 1.3em;
+            font-size: .86rem;
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ev.new {
+            animation: evIn .5s ease-out;
+        }
+
+        @keyframes evIn {
+            from {
+                color: var(--accent);
+                transform: translateY(4px);
+                opacity: .2;
+            }
+        }
+
+        /* ── 단계 칸 ── */
+        .stage-k {
+            margin: 0;
+            color: var(--accent);
+            font-size: .8rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+
+        .stage-t {
+            margin: 2px 0 6px;
+            font-size: 1.35rem;
+        }
+
+        .say {
+            margin: 0 0 8px;
+            font-size: .95rem;
+            line-height: 1.55;
+        }
+
+        .say b {
+            color: var(--accent);
+        }
+
+        .tip {
+            margin: 8px 0 0;
+            color: var(--muted);
+            font-size: .84rem;
+            line-height: 1.5;
+        }
+
+        .opts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .opt {
+            padding: 18px 10px;
+            border: 1px solid rgba(255, 255, 255, .18);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, .07);
+            color: var(--ink);
+            font: inherit;
+            text-align: center;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .opt span {
+            display: block;
+            font-size: 2rem;
+        }
+
+        .opt b {
+            display: block;
+            margin-top: 4px;
+            font-size: 1.1rem;
+        }
+
+        .opt:not(:disabled):hover {
+            border-color: var(--accent);
+        }
+
+        .opt:disabled {
+            opacity: .45;
+            cursor: default;
+        }
+
+        .opt.on {
+            opacity: 1;
+            border-color: var(--accent);
+            background: rgba(251, 146, 60, .18);
+        }
+
+        .split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin: 8px 0;
+        }
+
+        .split div {
+            padding: 10px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .22);
+            text-align: center;
+        }
+
+        .split b {
+            display: block;
+            font-size: 1.6rem;
+        }
+
+        .split small {
+            color: var(--muted);
+        }
+
+        .rows {
+            list-style: none;
+            margin: 6px 0 0;
+            padding: 0;
+        }
+
+        .rows li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            border-top: 1px solid var(--line);
+            font-size: .9rem;
+        }
+
+        .rows li.me {
+            background: rgba(251, 146, 60, .1);
+            border-radius: 8px;
+        }
+
+        .rows .rk {
+            width: 1.7em;
+            text-align: center;
+            color: var(--muted);
+            font-weight: 900;
+        }
+
+        .rows .nm {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 700;
+        }
+
+        .rows .nm small {
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .rows .nm.off {
+            opacity: .5;
+        }
+
+        .rows .pt {
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .d {
+            min-width: 2.6em;
+            text-align: right;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .d.up {
+            color: var(--good);
+        }
+
+        .d.dn {
+            color: var(--bad);
+        }
+
+        .grp {
+            flex: none;
+            padding: 2px 8px;
+            border-radius: 99px;
+            font-size: .74rem;
+            font-weight: 900;
+        }
+
+        .grp.top {
+            background: rgba(251, 191, 36, .2);
+            color: var(--top);
+        }
+
+        .grp.mid {
+            background: rgba(255, 255, 255, .08);
+            color: var(--muted);
+        }
+
+        .grp.out {
+            background: rgba(248, 113, 113, .18);
+            color: var(--bad);
+        }
+
+        #mini-box iframe {
+            display: block;
+            width: 100%;
+            height: min(80dvh, 820px);
+            margin-top: 10px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #000;
+        }
+
+        .members {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .members li {
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .08);
+            font-size: .86rem;
+            font-weight: 700;
+        }
+
+        .members li.off {
+            opacity: .5;
+        }
+
+        .members li.bot {
+            color: var(--muted);
+        }
+
+        .room-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+        }
+
+        .room-head h3 {
+            margin: 0;
+        }
+
+        #room-status {
+            color: var(--muted);
+            font-size: .82rem;
+        }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            margin: 10px 0 0;
+        }
+
+        .stepper button {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, .2);
+            background: rgba(255, 255, 255, .08);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1.3rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .stepper div {
+            min-width: 110px;
+            text-align: center;
+        }
+
+        .stepper div b {
+            font-size: 1.4rem;
+            color: var(--accent);
+        }
+
+        #qr {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #fff;
+            text-align: center;
+        }
+
+        #qr img,
+        #qr canvas {
+            display: inline-block !important;
+            width: min(240px, 70vw);
+            height: auto;
+        }
+
+        /* 📺 큰 화면: 순위판과 지금 단계만 크게 */
+        body.tv #mini-box,
+        body.tv .opts,
+        body.tv #host-ctl {
+            display: none !important;
+        }
+
+        body.tv .layout {
+            display: grid;
+            grid-template-columns: 1.1fr 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+
+        body.tv .stage-t {
+            font-size: 2.2rem;
+        }
+
+        body.tv .rows li {
+            font-size: 1.25rem;
+            padding: 9px 0;
+        }
+
+        body.tv .say {
+            font-size: 1.2rem;
+        }
+
+        @media (max-width: 760px) {
+            body.tv .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: max(24px, env(safe-area-inset-bottom));
+            z-index: 50;
+            max-width: calc(100vw - 32px);
+            box-sizing: border-box;
+            padding: 10px 16px;
+            border-radius: 999px;
+            background: rgba(20, 24, 34, .96);
+            border: 1px solid rgba(255, 255, 255, .16);
+            font-weight: 700;
+            text-align: center;
+            opacity: 0;
+            transform: translate(-50%, 12px);
+            transition: opacity .2s, transform .2s;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .toast {
+                transition: none;
+            }
+
+            .ev.new {
+                animation: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <a href="../index.html" class="back-button">← 메인</a>
+        <header class="game-header">
+            <h1 class="game-title">🔀 갈림길 서바이벌</h1>
+            <p class="game-description">갈림길 6번 + 미니게임 4개, 승점으로 살아남기</p>
+        </header>
+
+        <!-- 처음 화면 -->
+        <section id="v-home">
+            <div class="panel" id="room-panel-home">
+                <h3 id="home-room-title">🔀 각자 폰으로 하기</h3>
+                <p class="hint" id="home-room-hint">방을 만들고 링크를 보내요. 모두 각자 폰으로 참가하고, 미니게임도 그 안에서 바로 열려요. 사람이 모자라면 봇을 넣을 수 있어요. (2~16명, 8명 이상 추천)</p>
+                <input class="txt" id="nick" maxlength="20" placeholder="내 이름" autocomplete="off">
+                <p class="error" id="home-error"></p>
+                <button class="btn btn-main btn-block" id="room-go" type="button">방 만들기</button>
+            </div>
+            <div class="panel">
+                <h3>📏 한눈에 보는 규칙</h3>
+                <ul class="rule-mini">
+                    <li>순서: 갈림길 → 🧊 큐브 더미 세기 → 갈림길 → 🔢 합 네모 찾기 → 갈림길 ×2 → 🌱 공원 잔디 타일 → 갈림길 → 🃏 기억력 홀덤 → 갈림길 → 결과</li>
+                    <li><b>갈림길</b>: 둘 중 하나를 몰래 골라요. 무엇이 나올지는 그때 공개돼요. 남들과 다르게 고를수록 이득인 눈치 싸움!</li>
+                    <li><b>미니게임</b>: 순위대로 1위 +6, 2위 +4, 3위 +3, 4위 +2, 5위 +1점.</li>
+                    <li>끝나면 승점 순서로 <b>상위 그룹 · 하위 그룹 · 탈락</b>을 나눠요 (16명이면 6명 · 8명 · 2명).</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 놀이 화면 -->
+        <section id="v-play" hidden>
+            <div id="game">
+                <div class="banner">
+                    <div class="row"><b id="ph"></b><span id="ph-time"></span></div>
+                    <div class="row" style="margin-top:2px"><span id="ph-sub"></span><button class="btn btn-ghost small" id="tv-toggle" type="button">📺 큰 화면</button></div>
+                    <div class="track" id="track" aria-hidden="true"></div>
+                    <div class="bar" id="bar"><i id="bar-i"></i></div>
+                    <p class="ev" id="ph-ev" aria-live="polite"></p>
+                </div>
+                <div class="layout">
+                    <div>
+                        <div class="panel" id="stage"></div>
+                        <div id="mini-box"></div>
+                    </div>
+                    <div class="panel">
+                        <h3 id="rank-title">🏁 승점 순위</h3>
+                        <ul class="rows" id="ranks"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel" id="room-box">
+                <div class="room-head">
+                    <h3>🔀 <span id="m-count"></span></h3>
+                    <span id="room-status"></span>
+                </div>
+                <ul class="members" id="members"></ul>
+                <div id="lobby-box" hidden>
+                    <p class="hint" id="lobby-hint" style="margin-top:10px"></p>
+                    <div id="host-lobby" hidden>
+                        <div class="stepper">
+                            <button type="button" id="bot-minus" aria-label="봇 빼기">−</button>
+                            <div>🤖 봇 <b id="bot-n">0</b>명</div>
+                            <button type="button" id="bot-plus" aria-label="봇 넣기">+</button>
+                        </div>
+                        <button class="btn btn-main btn-block" id="host-start" type="button">▶ 시작</button>
+                    </div>
+                </div>
+                <div id="claim-box" hidden>
+                    <p class="hint" style="margin-top:10px">방장이 자리를 비웠어요. 이어받으면 내 폰이 진행을 맡아요.</p>
+                    <button class="btn btn-ghost btn-block" id="claim" type="button">👑 내가 방장 이어받기</button>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-ghost" id="share" type="button">🔗 초대 링크</button>
+                    <button class="btn btn-ghost" id="qr-toggle" type="button">QR 보기</button>
+                </div>
+                <div id="qr" hidden></div>
+                <button class="btn btn-ghost btn-block" id="leave" type="button">방 나가기</button>
+            </div>
+        </section>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => escapeHtml(String(s ?? ''));
+        const SLUG = 'fork-survival';
+
+        // ════════════════════════════════════════════════════════════
+        //  규칙 엔진 (방장 폰이 심판). 사람 번호 i = players[i]
+        //  몰래 고른 갈림길은 방장 폰(hs)에만 두고, 모두 고르면 한꺼번에 공개한다.
+        // ════════════════════════════════════════════════════════════
+        // ENGINE-START
+        const FS = (() => {
+            const MS = { choice: 30_000, show: 12_000, mshow: 15_000 };
+            const RP = [6, 4, 3, 2, 1];                     // 미니게임 순위 점수
+            const MINIS = {
+                'cube-count': { t: '큐브 더미 세기', i: '🧊', how: '돌아가는 큐브 더미의 개수를 먼저 맞힌 순서대로 순위' },
+                'sum-rect': { t: '합 네모 찾기', i: '🔢', how: '버저 대결, 맞힌 문제 수로 순위 (먼저 2문제면 끝)' },
+                'park-grass': { t: '공원 잔디 타일', i: '🌱', how: '공원에 타일을 깔고 얻은 점수로 순위' },
+                'memory-holdem': { t: '기억력 홀덤', i: '🃏', how: '모두 함께 5판, 이긴 판 수로 순위' }
+            };
+            const PLAN = ['c', 'cube-count', 'c', 'sum-rect', 'c', 'c', 'park-grass', 'c', 'memory-holdem', 'c'];
+            const cnt = (p, v) => p.filter((x) => x === v).length;
+
+            // 갈림길 카드: a·b 중 몰래 고르고, 모두 고르면 resolve로 점수 변화를 정한다
+            const CARDS = {
+                bonus: {
+                    t: '성과금 vs 보험금', a: ['🏅', '성과금'], b: ['☂️', '보험금'], later: true,
+                    rule: () => '맨 끝에 정산해요. 성과금: 상위 그룹이면 +3 · 보험금: 하위 그룹(탈락 포함)이면 +2',
+                    resolve: (p) => ({ d: p.map(() => 0), note: `성과금 ${cnt(p, 'a')}명 · 보험금 ${cnt(p, 'b')}명 (끝에 정산)` })
+                },
+                greed: {
+                    t: '욕심 vs 양보', a: ['😈', '욕심'], b: ['😇', '양보'],
+                    rule: (n) => `욕심이 절반을 넘으면(${Math.floor(n / 2) + 1}명 이상) 욕심 모두 −2, 아니면 욕심 +4 · 양보는 0`,
+                    resolve: (p) => {
+                        const over = cnt(p, 'a') > p.length / 2;
+                        return { d: p.map((v) => (v === 'a' ? (over ? -2 : 4) : 0)), note: over ? '욕심이 너무 많았어요! 욕심 모두 −2' : '욕심이 절반 이하 → 욕심 +4' };
+                    }
+                },
+                minor: {
+                    t: '빨강 vs 파랑', a: ['🔴', '빨강'], b: ['🔵', '파랑'],
+                    rule: () => '적은 쪽을 고른 사람 +3 · 같으면 아무 일도 없어요',
+                    resolve: (p) => {
+                        const ca = cnt(p, 'a'), cb = cnt(p, 'b');
+                        if (ca === cb) return { d: p.map(() => 0), note: '똑같이 나뉘었어요. 아무 일도 없어요' };
+                        const m = ca < cb ? 'a' : 'b';
+                        return { d: p.map((v) => (v === m ? 3 : 0)), note: `${m === 'a' ? '빨강' : '파랑'}이 적었어요 → +3` };
+                    }
+                },
+                risk: {
+                    t: '도전 vs 안전', a: ['🎲', '도전'], b: ['🛡️', '안전'],
+                    rule: () => '도전: 한 명씩 동전을 던져 +3 또는 −3 · 안전: −1',
+                    resolve: (p, n, rnd) => ({ d: p.map((v) => (v === 'a' ? (rnd() < 0.5 ? 3 : -3) : -1)), note: '도전한 사람은 동전 결과대로, 안전은 −1' })
+                },
+                solo: {
+                    t: '독식 vs 나눔', a: ['🍖', '독식'], b: ['🤝', '나눔'],
+                    rule: () => '독식이 딱 1명이면 그 사람 +6, 2명 이상이면 독식 모두 −2 · 나눔은 +1',
+                    resolve: (p) => {
+                        const c = cnt(p, 'a');
+                        return { d: p.map((v) => (v === 'a' ? (c === 1 ? 6 : -2) : 1)), note: c === 1 ? '독식이 딱 1명! +6' : c ? `독식 ${c}명 → 모두 −2` : '아무도 독식하지 않았어요' };
+                    }
+                },
+                invest: {
+                    t: '투자 vs 저축', a: ['📈', '투자'], b: ['🏦', '저축'],
+                    rule: (n) => `투자가 ${Math.max(1, Math.floor(n / 3))}명 이하면 투자 +4, 넘으면 투자 −2 · 저축은 +1`,
+                    resolve: (p) => {
+                        const ok = cnt(p, 'a') <= Math.max(1, Math.floor(p.length / 3));
+                        return { d: p.map((v) => (v === 'a' ? (ok ? 4 : -2) : 1)), note: ok ? '투자가 적어서 성공! 투자 +4' : '투자가 몰려서 실패! 투자 −2' };
+                    }
+                },
+                trust: {
+                    t: '믿음 vs 배신', a: ['🤞', '믿음'], b: ['🗡️', '배신'],
+                    rule: () => '무작위로 2명씩 짝을 지어요. 둘 다 믿음 +2씩 · 믿음과 배신이면 배신 +4, 믿음 −2 · 둘 다 배신 −1씩 · 짝 없는 1명은 0',
+                    resolve: (p, n, rnd) => {
+                        const ids = p.map((_, i) => i);
+                        for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+                        const d = p.map(() => 0), pairs = [];
+                        for (let k = 0; k + 1 < ids.length; k += 2) {
+                            const x = ids[k], y = ids[k + 1];
+                            pairs.push([x, y]);
+                            const [px, py] = [p[x], p[y]];
+                            if (px === 'a' && py === 'a') { d[x] = 2; d[y] = 2; } else if (px === 'b' && py === 'b') { d[x] = -1; d[y] = -1; } else { d[x] = px === 'b' ? 4 : -2; d[y] = py === 'b' ? 4 : -2; }
+                        }
+                        return { d, pairs, note: '짝끼리 결과가 나왔어요' };
+                    }
+                },
+                check: {
+                    t: '견제 vs 내 길', a: ['🎯', '견제'], b: ['🚶', '내 길'],
+                    rule: () => '견제 1명당 지금 1등(공동이면 모두)이 −1, 최대 −4 · 내 길은 +1',
+                    resolve: (p, n, rnd, pts) => {
+                        const hi = Math.max(...pts);
+                        const dmg = Math.min(4, cnt(p, 'a'));
+                        const d = p.map((v, i) => (v === 'b' ? 1 : 0) - (pts[i] === hi ? dmg : 0));
+                        return { d, note: dmg ? `1등에게 견제 ${dmg}방 → −${dmg}` : '아무도 견제하지 않았어요' };
+                    }
+                }
+            };
+
+            function newRun(players, t, rnd, keep = {}) {
+                const others = Object.keys(CARDS).filter((k) => k !== 'bonus');
+                for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+                const deck = ['bonus', ...others];
+                const N = players.length;
+                const s = {
+                    v: 1, phase: 'run', run: Math.floor(rnd() * 2 ** 31) + 1,
+                    players: players.map((p) => ({ id: String(p.id), name: String(p.name || '').slice(0, 20), bot: p.bot ? 1 : 0 })),
+                    pts: Array(N).fill(0), mp: Array(N).fill(0), bonus: Array(N).fill(''),
+                    stages: PLAN.map((k) => (k === 'c' ? { k: 'c', card: deck.shift() } : { k: 'm', game: k })),
+                    si: -1, cur: null, final: null, bots: keep.bots || 0, wins: keep.wins || {}, ev: null
+                };
+                return s;
+            }
+            function enter(s, hs, si, t) {
+                s.si = si;
+                if (si >= s.stages.length) { finish(s, t); return; }
+                const sg = s.stages[si];
+                if (sg.k === 'c') {
+                    s.cur = { k: 'c', card: sg.card, step: 'pick', at: t, until: t + MS.choice, ans: [], picks: null, d: null, note: '', pairs: null };
+                    hs.run = s.run; hs.si = si; hs.picks = {};
+                    s.ev = { at: t, text: `🔀 갈림길: ${CARDS[sg.card].t} · 몰래 골라요` };
+                } else {
+                    s.cur = { k: 'm', game: sg.game, step: 'prep', room: '', at: t, until: 0, map: {}, d: null, order: null, note: '' };
+                    s.ev = { at: t, text: `${MINIS[sg.game].i} 미니게임: ${MINIS[sg.game].t} 방을 여는 중…` };
+                }
+            }
+            function apply(st, hs, i, m, t) {
+                if (!st || st.phase !== 'run' || !m || !Number.isInteger(i) || i < 0 || i >= st.players.length) return null;
+                const c = st.cur;
+                if (m.t === 'choose' && c?.k === 'c' && c.step === 'pick' && !c.ans.includes(i) && (m.v === 'a' || m.v === 'b')) {
+                    if (hs.run !== st.run || hs.si !== st.si) return null;
+                    const s = structuredClone(st);
+                    hs.picks[i] = m.v;
+                    s.cur.ans.push(i);
+                    return s;
+                }
+                if (m.t === 'sub' && c?.k === 'm' && c.room && typeof m.sub === 'string' && m.sub.length < 64 && c.map[m.sub] !== i) {
+                    const s = structuredClone(st);
+                    s.cur.map[m.sub] = i;
+                    return s;
+                }
+                return null;
+            }
+            function resolveChoice(s, hs, t, rnd) {
+                const c = s.cur, card = CARDS[c.card];
+                const ok = hs.run === s.run && hs.si === s.si;
+                const picks = s.players.map((_, i) => (ok && (hs.picks[i] === 'a' || hs.picks[i] === 'b') ? hs.picks[i] : 'b'));
+                const r = card.resolve(picks, picks.length, rnd, s.pts);
+                s.pts = s.pts.map((v, i) => v + r.d[i]);
+                if (card.later) s.bonus = picks.map((v) => (v === 'a' ? 'perf' : 'ins'));
+                Object.assign(c, { step: 'show', picks, d: r.d, note: r.note, pairs: r.pairs || null, at: t, until: t + MS.show });
+                s.ev = { at: t, text: `🔀 ${card.t}: ${r.note}` };
+            }
+            // 미니게임 결과(사람들) + 봇은 무작위 순위로 끼워 넣어 순위 점수를 준다
+            function miniResult(s, list, t, rnd) {
+                const c = s.cur;
+                const seen = new Set();
+                const hum = [];
+                for (const e of list || []) {
+                    const i = c.map[e.id];
+                    if (!Number.isInteger(i) || seen.has(i) || s.players[i]?.bot) continue;
+                    seen.add(i);
+                    hum.push({ i, s: Number(e.s) || 0 });
+                }
+                s.players.forEach((p, i) => { if (!p.bot && !seen.has(i)) hum.push({ i, s: -1e9 }); });
+                hum.sort((a, b) => b.s - a.s);
+                const groups = [];
+                for (const h of hum) {
+                    const g = groups[groups.length - 1];
+                    if (g && g[0].s === h.s) g.push(h); else groups.push([h]);
+                }
+                s.players.forEach((p, i) => { if (p.bot) groups.splice(Math.floor(rnd() * (groups.length + 1)), 0, [{ i, s: null }]); });
+                const order = [];
+                let rank = 1;
+                for (const g of groups) {
+                    for (const h of g) order.push({ i: h.i, rank, miss: h.s === -1e9 ? 1 : 0 });
+                    rank += g.length;
+                }
+                const d = s.players.map(() => 0);
+                for (const o of order) d[o.i] = o.miss ? 0 : (RP[o.rank - 1] || 0);
+                s.pts = s.pts.map((v, i) => v + d[i]);
+                s.mp = s.mp.map((v, i) => v + d[i]);
+                Object.assign(c, { step: 'show', d, order, at: t, until: t + MS.mshow });
+                const w = order.filter((o) => o.rank === 1).map((o) => s.players[o.i].name).join(', ');
+                s.ev = { at: t, text: `${MINIS[c.game].i} ${MINIS[c.game].t} 1위: ${w} (+6)` };
+            }
+            function skipMini(s, t, why) {
+                Object.assign(s.cur, { step: 'show', d: s.players.map(() => 0), order: null, note: why, at: t, until: t + MS.show });
+                s.ev = { at: t, text: `⏭ ${MINIS[s.cur.game].t}: ${why}` };
+            }
+            function groupsOf(N) {
+                const top = Math.max(1, Math.round((N * 6) / 16));
+                const out = N >= 4 ? Math.max(1, Math.round((N * 2) / 16)) : 0;
+                return { top, out };
+            }
+            // 순위: 승점 → 미니게임 점수 → 우선(번호)
+            const order = (s, pts) => s.players.map((_, i) => i).sort((a, b) => pts[b] - pts[a] || s.mp[b] - s.mp[a] || a - b);
+            function finish(s, t) {
+                const N = s.players.length, { top, out } = groupsOf(N);
+                const pre = order(s, s.pts);
+                const grpOf = (o) => { const g = []; o.forEach((i, k) => { g[i] = k < top ? 'top' : k >= N - out ? 'out' : 'mid'; }); return g; };
+                const g0 = grpOf(pre);
+                const extra = s.players.map((_, i) => (s.bonus[i] === 'perf' && g0[i] === 'top' ? 3 : s.bonus[i] === 'ins' && g0[i] !== 'top' ? 2 : 0));
+                s.pts = s.pts.map((v, i) => v + extra[i]);
+                const fin = order(s, s.pts);
+                s.final = { order: fin, grp: grpOf(fin), extra, top, out };
+                s.phase = 'end';
+                s.cur = null;
+                const w = s.players[fin[0]];
+                s.wins = { ...s.wins, [w.id]: (s.wins[w.id] || 0) + 1 };
+                s.ev = { at: t, text: `🏁 끝! 1위 ${w.name} (${s.pts[fin[0]]}점)` };
+            }
+            // 방장 폰이 0.2초마다: 봇 고르기·시간 초과·다음 단계
+            function tick(st, hs, t, rnd, auto) {
+                if (!st || st.phase !== 'run' || !st.cur) return null;
+                const c = st.cur;
+                if (c.k === 'c' && c.step === 'pick') {
+                    let s = st;
+                    if (hs.run === st.run && hs.si === st.si) {
+                        st.players.forEach((p, i) => {
+                            if (c.ans.includes(i) || auto(i, st) < 0 || t < c.at + auto(i, st) + 1200 + ((i * 937) % 2500)) return;
+                            const s2 = apply(s, hs, i, { t: 'choose', v: rnd() < 0.5 ? 'a' : 'b' }, t);
+                            if (s2) s = s2;
+                        });
+                    }
+                    if (s.cur.ans.length >= s.players.length || t >= c.until) {
+                        if (s === st) s = structuredClone(st);
+                        resolveChoice(s, hs, t, rnd);
+                    }
+                    return s === st ? null : s;
+                }
+                if (c.step === 'show' && c.until && t >= c.until) return next(st, hs, t);
+                return null;
+            }
+            function next(st, hs, t) {
+                if (st.phase !== 'run' || st.cur?.step !== 'show') return null;
+                const s = structuredClone(st);
+                enter(s, hs, s.si + 1, t);
+                return s;
+            }
+            return { MS, RP, MINIS, CARDS, PLAN, newRun, enter, apply, tick, next, resolveChoice, miniResult, skipMini, groupsOf };
+        })();
+        // ENGINE-END
+
+        // ════════════════════════════════════════════════════════════
+        //  소리·알림
+        // ════════════════════════════════════════════════════════════
+        let ac = null;
+        function audio() {
+            try {
+                ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                if (ac.state === 'suspended') ac.resume();
+            } catch { /* 소리 없이 진행 */ }
+        }
+        function beep(f, d = 0.12, type = 'sine', v = 0.14, when = 0) {
+            if (!ac) return;
+            try {
+                const t = ac.currentTime + when;
+                const o = ac.createOscillator();
+                const gn = ac.createGain();
+                o.type = type;
+                o.frequency.value = f;
+                gn.gain.setValueAtTime(v, t);
+                gn.gain.exponentialRampToValueAtTime(0.001, t + d);
+                o.connect(gn).connect(ac.destination);
+                o.start(t);
+                o.stop(t + d + 0.02);
+            } catch { /* 무시 */ }
+        }
+        function vibrate(p) {
+            if ('vibrate' in navigator) { try { navigator.vibrate(p); } catch { /* 무시 */ } }
+        }
+        const sfx = {
+            tap: () => beep(720, 0.05, 'triangle', 0.07),
+            stage: () => { beep(440, 0.12, 'triangle', 0.1); beep(660, 0.18, 'triangle', 0.1, 0.1); vibrate(60); },
+            reveal: () => { beep(523, 0.1, 'triangle', 0.1); beep(784, 0.2, 'triangle', 0.1, 0.1); },
+            end: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.22, 'triangle', 0.12, i * 0.12)); vibrate([40, 40, 120]); }
+        };
+        let toastTimer = 0;
+        function toast(text) {
+            const el = $('toast');
+            el.textContent = text;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  화면
+        // ════════════════════════════════════════════════════════════
+        let offset = 0;
+        const now = () => Date.now() + offset;
+        const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+        const BOTS = ['🐿 다람', '🐰 토토', '🦔 꼬미', '🐻 보리', '🐥 콩이', '🐼 두부', '🦊 머루', '🐹 호두', '🐶 라떼', '🐱 모찌', '🐸 단비', '🐨 구름', '🐧 솔이', '🦉 밤톨', '🐭 찹쌀'];
+        const G = { me: '', st: null, hs: {}, seenEv: 0, lastStage: '', mine: {}, frameKey: '', creating: '', tv: false };
+        const meIdx = () => (G.st?.players ? G.st.players.findIndex((p) => p.id === G.me) : -1);
+        const nameOf = (i) => G.st?.players?.[i]?.name ?? '';
+        const sign = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
+        const autoDelay = (i, st) => (st.players[i].bot ? 0 : -1);
+        const humans = (st) => st.players.filter((p) => !p.bot).length;
+
+        function take(s) {
+            const prev = G.st;
+            G.st = s;
+            if (s.players) {
+                const key = `${s.run}:${s.si}:${s.cur?.step || s.phase}`;
+                if (prev?.players && key !== G.lastStage) {
+                    if (s.phase === 'end') sfx.end();
+                    else if (s.cur?.step === 'show') sfx.reveal();
+                    else sfx.stage();
+                }
+                G.lastStage = key;
+            }
+            const fresh = Boolean(s.ev && s.ev.at !== G.seenEv);
+            if (fresh) G.seenEv = s.ev.at;
+            render();
+            if (fresh && prev) {
+                const el = $('ph-ev');
+                el.classList.remove('new');
+                void el.offsetWidth;
+                el.classList.add('new');
+            }
+        }
+
+        function render() {
+            const st = G.st;
+            if (!st || $('v-play').hidden) return;
+            const inGame = Boolean(st.players);
+            $('game').hidden = !inGame;
+            if (inGame) {
+                renderBanner();
+                renderStage();
+                renderRanks();
+                renderFrame();
+            } else renderFrame();
+            Room.renderRoom();
+        }
+
+        function stageLabel(st, si) {
+            const sg = st.stages[si];
+            if (!sg) return '결과';
+            if (sg.k === 'c') return `갈림길 · ${FS.CARDS[sg.card].t}`;
+            return `미니게임 · ${FS.MINIS[sg.game].t}`;
+        }
+
+        function renderBanner() {
+            const st = G.st, me = meIdx();
+            $('ph').textContent = st.phase === 'end' ? '🏁 결과' : `${st.si + 1}/10 ${stageLabel(st, st.si)}`;
+            const ord = st.players.map((_, i) => i).sort((a, b) => st.pts[b] - st.pts[a]);
+            const myRank = me < 0 ? 0 : st.final ? st.final.order.indexOf(me) + 1 : 1 + st.players.filter((_, j) => st.pts[j] > st.pts[me]).length;
+            $('ph-sub').textContent = me >= 0 ? `내 승점 ${st.pts[me]} · ${myRank}위 / ${st.players.length}명` : `구경 중 · 1위 ${nameOf(ord[0])}`;
+            $('track').innerHTML = st.stages.map((sg, k) => `<i class="${st.phase === 'end' || k < st.si ? 'done' : k === st.si ? 'now' : ''}">${sg.k === 'c' ? '🔀' : FS.MINIS[sg.game].i}</i>`).join('');
+            $('ph-ev').textContent = st.ev?.text || '';
+            renderTimer();
+        }
+        function renderTimer() {
+            const c = G.st?.cur;
+            const live = G.st?.phase === 'run' && c && c.until;
+            $('bar').hidden = !live;
+            if (!live) { $('ph-time').textContent = ''; return; }
+            const left = Math.max(0, c.until - now());
+            $('ph-time').textContent = `⏱ ${Math.ceil(left / 1000)}초`;
+            $('bar-i').style.transform = `scaleX(${left / Math.max(1, c.until - c.at)})`;
+            $('bar').className = `bar${left < 5000 && c.step === 'pick' ? ' late' : ''}`;
+        }
+
+        function dHtml(v) { return `<span class="d ${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${sign(v)}</span>`; }
+
+        function renderStage() {
+            const st = G.st, me = meIdx(), c = st.cur, host = Room.isHost();
+            let h = '';
+            if (st.phase === 'end') h = endHtml(st, me);
+            else if (c.k === 'c') {
+                const card = FS.CARDS[c.card];
+                h = `<p class="stage-k">갈림길 ${st.stages.slice(0, st.si + 1).filter((x) => x.k === 'c').length}/6</p><h2 class="stage-t">${card.t}</h2><p class="say">${esc(card.rule(st.players.length))}</p>`;
+                if (c.step === 'pick') {
+                    const mine = G.mine[`${st.run}:${st.si}`];
+                    const done = c.ans.includes(me) || mine;
+                    if (me < 0) h += '<p class="tip">참가자들이 몰래 고르는 중이에요.</p>';
+                    h += `<div class="opts">${['a', 'b'].map((v) => `<button class="opt${mine === v ? ' on' : ''}" type="button" data-act="choose" data-v="${v}" ${done || me < 0 ? 'disabled' : ''}><span>${card[v][0]}</span><b>${card[v][1]}</b></button>`).join('')}</div>
+                        <p class="tip">${done ? `골랐어요. 다른 사람을 기다리는 중 (${c.ans.length}/${st.players.length})` : `몰래 골라요. 시간 안에 안 고르면 <b>${card.b[1]}</b>(으)로 정해져요.`}</p>`;
+                } else {
+                    const na = c.picks.filter((v) => v === 'a').length;
+                    h += `<div class="split"><div>${card.a[0]} ${card.a[1]}<b>${na}명</b></div><div>${card.b[0]} ${card.b[1]}<b>${c.picks.length - na}명</b></div></div>
+                        <p class="say"><b>${esc(c.note)}</b></p>`;
+                    if (me >= 0) h += `<p class="say">나: ${card[c.picks[me]][0]} ${card[c.picks[me]][1]} → ${card.later ? '끝에 정산' : `<b>${sign(c.d[me])}점</b>`}</p>`;
+                    if (c.pairs) h += `<p class="tip">짝: ${c.pairs.map(([x, y]) => `${esc(nameOf(x))}${card[c.picks[x]][0]}–${esc(nameOf(y))}${card[c.picks[y]][0]}`).join(' · ')}</p>`;
+                    h += `<ul class="rows">${st.players.map((p, i) => ({ i, d: c.d[i] })).sort((a, b) => b.d - a.d || a.i - b.i).map(({ i, d }) => `<li class="${i === me ? 'me' : ''}"><span class="nm">${card[c.picks[i]][0]} ${esc(nameOf(i))}</span>${card.later ? '' : dHtml(d)}</li>`).join('')}</ul>`;
+                    if (host) h += '<div id="host-ctl"><button class="btn btn-main btn-block" type="button" data-act="next">▶ 다음 단계</button></div>';
+                    else h += '<p class="tip">잠시 뒤 다음 단계로 넘어가요.</p>';
+                }
+            } else {
+                const mini = FS.MINIS[c.game];
+                h = `<p class="stage-k">미니게임 ${st.stages.slice(0, st.si + 1).filter((x) => x.k === 'm').length}/4</p><h2 class="stage-t">${mini.i} ${mini.t}</h2>
+                    <p class="say">${mini.how}. 순위 점수: 1위 +6 · 2위 +4 · 3위 +3 · 4위 +2 · 5위 +1</p>`;
+                if (c.step === 'prep') h += '<p class="tip">방장 폰이 미니게임 방을 여는 중이에요…</p>';
+                else if (c.step === 'play') {
+                    h += me >= 0 && !st.players[me].bot
+                        ? `<p class="tip">아래 화면에서 바로 해요. 모두 들어오면 방장 폰이 자동으로 시작해요.${st.players.some((p) => p.bot) ? ' 봇은 무작위 순위로 끼워 넣어요.' : ''}</p>`
+                        : '<p class="tip">참가자들이 미니게임을 하는 중이에요.</p>';
+                    if (host) h += '<div id="host-ctl"><button class="btn btn-ghost btn-block small" type="button" data-act="skip">⏭ 이 미니게임 건너뛰기 (점수 없음)</button></div>';
+                } else {
+                    if (c.order) {
+                        h += `<ul class="rows">${c.order.map((o) => `<li class="${o.i === me ? 'me' : ''}"><span class="rk">${o.rank}</span><span class="nm">${esc(nameOf(o.i))}${st.players[o.i].bot ? ' <small>(무작위)</small>' : ''}${o.miss ? ' <small>(결과 없음)</small>' : ''}</span>${dHtml(c.d[o.i])}</li>`).join('')}</ul>`;
+                    } else h += `<p class="say">${esc(c.note || '건너뛰었어요')}</p>`;
+                    if (host) h += '<div id="host-ctl"><button class="btn btn-main btn-block" type="button" data-act="next">▶ 다음 단계</button></div>';
+                    else h += '<p class="tip">잠시 뒤 다음 단계로 넘어가요.</p>';
+                }
+            }
+            $('stage').innerHTML = h;
+        }
+
+        function endHtml(st, me) {
+            const f = st.final, card = FS.CARDS.bonus;
+            const label = { top: '상위', mid: '하위', out: '탈락' };
+            let h = `<p class="stage-k">최종 결과</p><h2 class="stage-t">🏁 1위 ${esc(nameOf(f.order[0]))}</h2>
+                <p class="say">상위 그룹 ${f.top}명 · 하위 그룹 ${st.players.length - f.top - f.out}명${f.out ? ` · 탈락 ${f.out}명` : ''}. 성과금·보험금도 정산했어요.</p>`;
+            if (me >= 0) h += `<p class="say">나: <b>${f.order.indexOf(me) + 1}위 · ${label[f.grp[me]]} 그룹</b>${f.extra[me] ? ` (${st.bonus[me] === 'perf' ? card.a[0] + ' 성과금' : card.b[0] + ' 보험금'} +${f.extra[me]})` : ''}</p>`;
+            if (Room.isHost()) h += '<div class="btn-row" id="host-ctl"><button class="btn btn-ghost" type="button" data-act="lobby">대기실로</button><button class="btn btn-main" type="button" data-act="again">▶ 한 판 더</button></div>';
+            else h += '<p class="tip">방장이 한 판 더를 누르면 다시 시작해요.</p>';
+            return h;
+        }
+
+        function renderRanks() {
+            const st = G.st, me = meIdx();
+            const ord = st.final ? st.final.order : st.players.map((_, i) => i).sort((a, b) => st.pts[b] - st.pts[a] || st.mp[b] - st.mp[a] || a - b);
+            const label = { top: '상위', mid: '하위', out: '탈락' };
+            $('rank-title').textContent = st.final ? '🏁 최종 순위' : '🏁 승점 순위';
+            const revealed = st.stages.some((sg, k) => sg.card === 'bonus' && (k < st.si || (k === st.si && st.cur?.step === 'show'))) || st.phase === 'end';
+            $('ranks').innerHTML = ord.map((i) => {
+                const rank = 1 + st.players.filter((_, j) => st.pts[j] > st.pts[i]).length;
+                const p = st.players[i];
+                const away = !p.bot && Room.awayDelay(p.id) >= 0;
+                const b = revealed && st.bonus[i] ? (st.bonus[i] === 'perf' ? '🏅' : '☂️') : '';
+                const wins = st.wins?.[p.id];
+                return `<li class="${i === me ? 'me' : ''}"><span class="rk">${st.final ? st.final.order.indexOf(i) + 1 : rank}</span><span class="nm${away ? ' off' : ''}">${esc(p.name)}${i === me ? ' (나)' : ''} ${b}${wins ? ` <small>🏆${wins}</small>` : ''}</span>${st.final ? `<span class="grp ${st.final.grp[i]}">${label[st.final.grp[i]]}</span>` : ''}<span class="pt">${st.pts[i]}</span></li>`;
+            }).join('');
+        }
+
+        // 미니게임 iframe: 방이 바뀔 때만 새로 만든다
+        function renderFrame() {
+            const st = G.st, c = st?.cur, me = meIdx();
+            const want = st?.phase === 'run' && c?.k === 'm' && c.step === 'play' && c.room && me >= 0 && !G.tv ? c.room : '';
+            if (want === G.frameKey) return;
+            G.frameKey = want;
+            const box = $('mini-box');
+            if (!want) { box.innerHTML = ''; return; }
+            const n = st.players.filter((p) => !p.bot && Room.awayDelay(p.id) < 0).length;
+            const src = `${c.game}.html?embed=fork&nick=${encodeURIComponent(nameOf(me))}&n=${n}#room=${c.room}`;
+            box.innerHTML = `<iframe title="${FS.MINIS[c.game].t}" src="${src}" allow="vibrate; autoplay"></iframe>`;
+            setTimeout(() => box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 300);
+        }
+
+        // iframe 속 미니게임이 보내는 소식
+        window.addEventListener('message', (e) => {
+            const d = e.data;
+            if (e.origin !== location.origin || !d || d.src !== 'fork-mini') return;
+            const frame = $('mini-box').querySelector('iframe');
+            if (!frame || e.source !== frame.contentWindow) return;
+            const st = G.st, c = st?.cur;
+            if (!c || c.k !== 'm' || d.game !== c.game) return;
+            if (d.type === 'joined' && typeof d.me === 'string') {
+                const m = { t: 'sub', sub: d.me };
+                if (Room.isHost()) { const s2 = FS.apply(st, G.hs, meIdx(), m, now()); if (s2) commit(s2); }
+                else Room.send({ ...m, run: st.run, si: st.si });
+            }
+            if (d.type === 'result' && Room.isHost() && c.step === 'play') {
+                const s = structuredClone(st);
+                FS.miniResult(s, d.list, now(), rnd);
+                commit(s);
+            }
+            if (d.type === 'error') toast(`미니게임: ${d.text}`);
+        });
+
+        function commit(s) {
+            try { localStorage.setItem(`${SLUG}:hs:${Room.id()}`, JSON.stringify(G.hs)); } catch { /* 무시 */ }
+            Room.push(s);
+        }
+
+        $('stage').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-act]');
+            if (!b || b.disabled) return;
+            audio();
+            const st = G.st, a = b.dataset.act;
+            if (a === 'choose') {
+                const v = b.dataset.v;
+                G.mine[`${st.run}:${st.si}`] = v;
+                sfx.tap();
+                if (Room.isHost()) { const s2 = FS.apply(st, G.hs, meIdx(), { t: 'choose', v }, now()); if (s2) commit(s2); }
+                else Room.send({ t: 'choose', v, run: st.run, si: st.si });
+                render();
+            } else if (a === 'next') { const s2 = FS.next(st, G.hs, now()); if (s2) commit(s2); }
+            else if (a === 'skip') { if (confirm('이 미니게임을 건너뛸까요? 아무도 점수를 못 받아요.')) { const s = structuredClone(st); FS.skipMini(s, now(), '방장이 건너뛰었어요'); commit(s); } }
+            else if (a === 'again') Room.hostStart();
+            else if (a === 'lobby') Room.hostLobby();
+        });
+        $('tv-toggle').addEventListener('click', () => {
+            G.tv = !G.tv;
+            document.body.classList.toggle('tv', G.tv);
+            $('tv-toggle').textContent = G.tv ? '📱 내 화면' : '📺 큰 화면';
+            render();
+        });
+
+        // ════════════════════════════════════════════════════════════
+        //  방 — 방장 폰이 심판
+        // ════════════════════════════════════════════════════════════
+        const Room = (() => {
+            const R = { conn: null, roomId: '', me: '', host: false, members: [], hostOfflineAt: 0, graceMs: 60_000 };
+            const blank = (keep = {}) => ({ v: 1, phase: 'lobby', bots: keep.bots || 0, wins: keep.wins || {} });
+            const online = () => R.members.filter((m) => m.online !== false);
+
+            function valid(st) {
+                if (!st || typeof st !== 'object') return false;
+                if (st.phase === 'lobby') return Number.isFinite(st.bots);
+                return ['run', 'end'].includes(st.phase) && Array.isArray(st.players) && Array.isArray(st.pts) && Array.isArray(st.stages);
+            }
+            function push(st) { R.conn?.setState(st); take(st); }
+            function send(m) {
+                const h = R.members.find((x) => x.host);
+                if (!h || h.online === false) { toast('방장이 자리를 비웠어요. 잠시 뒤 다시 해 주세요'); return; }
+                R.conn?.sendTo(h.id, m);
+            }
+            function awayDelay(id) {
+                const m = R.members.find((x) => x.id === id);
+                return !m || m.online === false ? 5_000 : -1;
+            }
+            function lineup(st) {
+                const people = online().slice(0, 16).map((m) => ({ id: m.id, name: m.nickname }));
+                const nb = Math.max(0, Math.min(st.bots || 0, 16 - people.length));
+                return [...people, ...BOTS.slice(0, nb).map((nm, k) => ({ id: `bot${k + 1}`, name: nm, bot: true }))];
+            }
+            function hostStart() {
+                if (!R.host) return;
+                const st = G.st || blank();
+                const ps = lineup(st);
+                if (ps.length < 2) { toast('2명 이상이어야 해요. 봇을 넣어 보세요'); return; }
+                G.hs = {};
+                const s = FS.newRun(ps, now(), rnd, { bots: st.bots, wins: st.wins });
+                FS.enter(s, G.hs, 0, now());
+                commit(s);
+            }
+            function hostLobby() { if (R.host) push(blank(G.st || {})); }
+            function setBots(d) {
+                const st = G.st;
+                if (!R.host || !st || st.phase !== 'lobby') return;
+                push({ ...st, bots: Math.max(0, Math.min(16 - Math.min(16, online().length), (st.bots || 0) + d)) });
+            }
+
+            // 미니게임 방 열기 (방장 폰). 사람이 1명뿐이면 미니게임은 무작위 순위로 처리한다.
+            async function hostMini() {
+                const st = G.st, c = st?.cur;
+                if (!R.host || st?.phase !== 'run' || c?.k !== 'm' || c.step !== 'prep') return;
+                const key = `${st.run}:${st.si}`;
+                if (G.creating === key) return;
+                G.creating = key;
+                const people = st.players.filter((p) => !p.bot && awayDelay(p.id) < 0).length;
+                if (people < 2) {
+                    const s = structuredClone(st);
+                    s.players.forEach((p, i) => { s.cur.map[`solo${i}`] = i; });
+                    FS.miniResult(s, s.players.map((p, i) => ({ id: `solo${i}`, s: rnd() })), now(), rnd);
+                    s.cur.note = '사람이 1명이라 미니게임 순위를 무작위로 정했어요';
+                    s.ev = { at: now(), text: `🎲 ${FS.MINIS[c.game].t}: 사람이 1명이라 순위를 무작위로 정했어요` };
+                    commit(s);
+                    return;
+                }
+                try {
+                    const me = st.players.find((p) => p.id === R.me);
+                    const { room } = await RoomClient.create(c.game, me?.name || '방장', `갈림길 · ${FS.MINIS[c.game].t}`);
+                    const now2 = G.st;
+                    if (now2?.run !== st.run || now2.si !== st.si) return;
+                    const s = structuredClone(now2);
+                    s.cur.room = room.id;
+                    s.cur.step = 'play';
+                    s.cur.at = now();
+                    s.ev = { at: now(), text: `${FS.MINIS[c.game].i} ${FS.MINIS[c.game].t} 시작! 아래 화면에서 해요` };
+                    commit(s);
+                } catch (e) {
+                    toast(`미니게임 방을 못 열었어요: ${e.message || ''}`);
+                    G.creating = '';
+                    setTimeout(() => { if (G.st?.cur?.step === 'prep' && R.host) { const s = structuredClone(G.st); FS.skipMini(s, now(), '방을 열지 못해 건너뛰었어요'); commit(s); } }, 4000);
+                }
+            }
+
+            function renderRoom() {
+                const st = G.st || blank();
+                const inGame = Boolean(st.players);
+                $('m-count').textContent = `방에 ${online().length}명`;
+                const botN = inGame ? st.players.filter((p) => p.bot).length : Math.min(st.bots || 0, Math.max(0, 16 - online().length));
+                $('members').innerHTML = R.members.map((m) => `<li class="${m.online === false ? 'off' : ''}">${m.host ? '👑 ' : ''}${esc(m.nickname)}${m.id === R.me ? ' (나)' : ''}</li>`).join('')
+                    + (botN ? `<li class="bot">🤖 봇 ${botN}명</li>` : '');
+                $('lobby-box').hidden = inGame;
+                if (!inGame) {
+                    const total = Math.min(16, online().length) + botN;
+                    $('lobby-hint').textContent = R.host
+                        ? `👑 내가 방장이에요. 지금 ${total}명${botN ? ` (봇 ${botN})` : ''}. 미니게임은 사람끼리 하고, 봇은 무작위 순위로 끼워 넣어요.`
+                        : `방장이 시작하면 같이 해요. 지금 ${total}명이에요.`;
+                    $('host-lobby').hidden = !R.host;
+                    $('bot-n').textContent = String(botN);
+                    $('host-start').disabled = total < 2;
+                }
+                const hostM = R.members.find((m) => m.host);
+                $('claim-box').hidden = R.host || !hostM || hostM.online !== false || !R.hostOfflineAt || Date.now() - R.hostOfflineAt < R.graceMs;
+            }
+
+            function setStatus(text) { $('room-status').textContent = text; }
+            function loadHs() { try { G.hs = JSON.parse(localStorage.getItem(`${SLUG}:hs:${R.roomId}`) || '{}') || {}; } catch { G.hs = {}; } }
+
+            function connect(roomId) {
+                G.st = null;
+                R.roomId = roomId;
+                loadHs();
+                $('game').hidden = true;
+                $('v-home').hidden = true;
+                $('v-play').hidden = false;
+                R.conn = RoomClient.connect(roomId, {
+                    onWelcome(msg) {
+                        if (Number.isFinite(msg.now)) offset = msg.now - Date.now();
+                        R.me = msg.you.id;
+                        G.me = R.me;
+                        R.host = Boolean(msg.you.host);
+                        R.members = msg.room.members;
+                        R.graceMs = Number.isFinite(msg.hostGraceMs) ? msg.hostGraceMs : 60_000;
+                        R.hostOfflineAt = Number.isFinite(msg.hostOfflineMs) ? Date.now() - msg.hostOfflineMs : 0;
+                        if (valid(msg.state)) { G.seenEv = msg.state.ev?.at || 0; take(msg.state); }
+                        else if (R.host) push(blank());
+                        if (G.st?.players && meIdx() < 0 && !G.tv) $('tv-toggle').click();
+                        render();
+                    },
+                    onMessage(data, from) {
+                        const st = G.st;
+                        if (!R.host || !data || typeof data !== 'object' || st?.phase !== 'run' || data.run !== st.run || data.si !== st.si) return;
+                        const s2 = FS.apply(st, G.hs, st.players.findIndex((p) => p.id === from), data, now());
+                        if (s2) commit(s2);
+                    },
+                    onState(st) { if (valid(st)) take(st); },
+                    onMembers(msg) {
+                        if (msg.type === 'member_joined') R.members = [...R.members.filter((m) => m.id !== msg.member.id), msg.member];
+                        if (msg.type === 'member_left') R.members = R.members.filter((m) => m.id !== msg.memberId);
+                        if (msg.type === 'presence') {
+                            R.members = R.members.map((m) => (m.id === msg.memberId ? { ...m, online: msg.online } : m));
+                            if (R.members.find((m) => m.id === msg.memberId)?.host) R.hostOfflineAt = msg.online ? 0 : Date.now();
+                        }
+                        render();
+                    },
+                    onHostChanged(msg) {
+                        R.members = R.members.map((m) => ({ ...m, host: m.id === msg.to }));
+                        R.host = msg.to === R.me;
+                        R.hostOfflineAt = 0;
+                        if (R.host) { loadHs(); toast('👑 이제 내가 방장이에요'); }
+                        render();
+                    },
+                    onStatus(status, reason) {
+                        setStatus({ connecting: '연결 중…', online: '🟢 연결됨', offline: '🔴 다시 연결하는 중', ended: '방이 닫혔어요' }[status] || '');
+                        if (status === 'ended' && reason !== 'replaced') toast('방이 닫혔어요');
+                    },
+                    onError(text) { toast(text); }
+                });
+            }
+
+            async function enter() {
+                audio();
+                const name = $('nick').value.trim();
+                const err = (m) => { $('home-error').textContent = m; };
+                if (!name) { err('이름을 적어 주세요.'); $('nick').focus(); return; }
+                err('');
+                try { localStorage.setItem(`${SLUG}:nick`, name); } catch { /* 무시 */ }
+                const btn = $('room-go');
+                btn.disabled = true;
+                try {
+                    const hashRoom = RoomClient.roomIdFromHash();
+                    if (hashRoom) {
+                        if (!RoomClient.hasJoined(hashRoom)) await RoomClient.join(hashRoom, name);
+                        connect(hashRoom);
+                    } else {
+                        const { room } = await RoomClient.create(SLUG, name, `${name}의 갈림길`);
+                        history.replaceState(null, '', `#room=${room.id}`);
+                        connect(room.id);
+                    }
+                } catch (e) {
+                    err(e.message || '방에 들어가지 못했어요.');
+                } finally {
+                    btn.disabled = false;
+                }
+            }
+
+            function leave() {
+                R.conn?.close();
+                R.conn = null;
+                R.members = [];
+                R.host = false;
+                G.st = null;
+                G.frameKey = '';
+                $('mini-box').innerHTML = '';
+                offset = 0;
+                history.replaceState(null, '', location.pathname + location.search);
+                initHome();
+                $('v-play').hidden = true;
+                $('v-home').hidden = false;
+            }
+
+            $('bot-minus').addEventListener('click', () => setBots(-1));
+            $('bot-plus').addEventListener('click', () => setBots(1));
+            $('host-start').addEventListener('click', hostStart);
+            $('claim').addEventListener('click', () => R.conn?.claimHost());
+            $('leave').addEventListener('click', leave);
+            $('share').addEventListener('click', async () => {
+                const url = RoomClient.shareUrl(R.roomId);
+                try {
+                    if (navigator.share) await navigator.share({ title: '갈림길 서바이벌', text: '갈림길 서바이벌 같이 해요 🔀', url });
+                    else { await navigator.clipboard.writeText(url); toast('🔗 링크를 복사했어요'); }
+                } catch { /* 취소 */ }
+            });
+            $('qr-toggle').addEventListener('click', () => {
+                const box = $('qr');
+                box.hidden = !box.hidden;
+                $('qr-toggle').textContent = box.hidden ? 'QR 보기' : 'QR 닫기';
+                if (!box.hidden && !box.childElementCount && window.QRCode) new QRCode(box, { text: RoomClient.shareUrl(R.roomId), width: 360, height: 360 });
+            });
+
+            return {
+                enter, connect, push, send, awayDelay, hostStart, hostLobby, hostMini, renderRoom,
+                isHost: () => R.host,
+                id: () => R.roomId
+            };
+        })();
+
+        function initHome() {
+            try { $('nick').value = localStorage.getItem(`${SLUG}:nick`) || ''; } catch { /* 무시 */ }
+            const invited = Boolean(RoomClient.roomIdFromHash());
+            $('home-room-title').textContent = invited ? '🔀 갈림길 서바이벌에 초대받았어요' : '🔀 각자 폰으로 하기';
+            $('room-go').textContent = invited ? '들어가기' : '방 만들기';
+        }
+        $('room-go').addEventListener('click', Room.enter);
+        $('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') Room.enter(); });
+
+        setInterval(() => {
+            const st = G.st;
+            if (st?.phase === 'run' && Room.isHost()) {
+                const s2 = FS.tick(st, G.hs, now(), rnd, autoDelay);
+                if (s2) commit(s2);
+                else if (st.cur?.k === 'm' && st.cur.step === 'prep') Room.hostMini();
+            }
+            if (G.st?.players) renderTimer();
+            if (G.st) Room.renderRoom();
+        }, 200);
+
+        window.addEventListener('hashchange', () => { if (!$('v-home').hidden) initHome(); });
+        initHome();
+        const hashRoom = RoomClient.roomIdFromHash();
+        if (hashRoom && RoomClient.hasJoined(hashRoom)) Room.connect(hashRoom);
+    </script>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "갈림길 서바이벌",
+ "goal": "갈림길(둘 중 하나 고르기) 6번과 미니게임 4개를 차례로 치르며 승점을 모아, 마지막에 상위 그룹에 들어가요.",
+ "steps": [
+  "방장이 방을 만들고 링크를 보내요. 모두 각자 폰으로 들어와요. 사람이 모자라면 봇을 넣을 수 있어요(봇은 미니게임에서 무작위 순위).",
+  "순서: 갈림길 → 🧊 큐브 더미 세기 → 갈림길 → 🔢 합 네모 찾기 → 갈림길 → 갈림길 → 🌱 공원 잔디 타일 → 갈림길 → 🃏 기억력 홀덤 → 갈림길 → 결과.",
+  "갈림길: 차례가 오면 규칙이 공개돼요. 둘 중 하나를 30초 안에 몰래 고르고, 모두 고르면 한꺼번에 공개해 점수가 바뀌어요. 안 고르면 오른쪽 선택지로 정해져요.",
+  "갈림길 카드는 매번 섞여요: 성과금/보험금(끝에 정산), 욕심/양보, 빨강/파랑(소수 승리), 도전/안전, 독식/나눔, 투자/저축, 믿음/배신(무작위 짝), 견제/내 길.",
+  "미니게임: 각자 폰 화면 안에서 바로 열리고, 모두 들어오면 방장 폰이 자동으로 시작해요. 순위대로 1위 +6, 2위 +4, 3위 +3, 4위 +2, 5위 +1점. 각 미니게임 규칙은 그 화면의 ? 버튼에 있어요.",
+  "끝나면 승점 순서로 상위 그룹(16명이면 6명)·하위 그룹·탈락(16명이면 2명)으로 나눠요. 성과금·보험금을 정산한 뒤 최종 순위를 정해요. 승점이 같으면 미니게임 점수가 높은 사람이 앞서요."
+ ],
+ "tips": [
+  "📺 큰 화면을 누르면 순위판을 크게 보여 줘요. TV나 노트북에 띄워 두면 좋아요(나중에 들어온 사람은 자동으로 구경 화면).",
+  "미니게임이 멈추면 방장이 건너뛸 수 있어요(그 미니게임은 아무도 점수를 못 받아요).",
+  "남들과 반대로 가야 이득인 갈림길이 많아요. 눈치 싸움!"
+ ],
+ "players": "2~16명 (각자 폰, 8명 이상 추천)",
+ "time": "30~50분"
+}
+    </script>
+</body>
+
+</html>
