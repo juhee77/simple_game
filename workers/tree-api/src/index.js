@@ -4,7 +4,8 @@
 //
 //  원칙
 //  - 주인 토큰은 SHA-256 해시로만 저장한다. 토큰을 아는 기기만 그 트리를 고칠 수 있다.
-//  - 공개 조회(GET /trees/:id, GET /forests/:id)에는 메시지를 절대 넣지 않는다.
+//  - 공개 조회(GET /trees/:id, GET /forests/:id, GET /forests/code/:code)에는 메시지를 절대 넣지 않는다.
+//  - 트리 하나로 짝꿍 1명 + 숲 여러 개(forest_members)에 들어간다.
 //  - 메시지는 그해 12월 25일 0시(한국 시간) 이후에만 주인에게 내려준다.
 //  - 오류 응답은 { detail } 이고, detail은 화면에 그대로 띄울 수 있는 문장이다.
 // ════════════════════════════════════════════════════════════
@@ -12,11 +13,12 @@
 const KST = 9 * 3600 * 1000;
 const DAY = 24 * 3600 * 1000;
 const MAX_STATE = 64 * 1024;   // 선물 200개(장식 하나 약 120자)도 들어가게
-const MAX_FOREST = 12;
+const MAX_FOREST = 12;          // 숲 하나에 트리
+const MAX_TREE_FORESTS = 5;     // 트리 하나가 들어갈 수 있는 숲
 const MAX_GIFTS = 200;
 const MAX_VISITS = 1500;   // 주인에게 내려주는 발자국 수 (한 시즌)
 const PAIR_TTL = 7 * DAY;
-const LIMITS = { tree: 20, gift: 30, forest: 10, pair: 20, visit: 120 };   // IP당 하루
+const LIMITS = { tree: 20, gift: 30, forest: 10, pair: 20, visit: 120, code: 30 };   // IP당 하루 (code: 참여 ID로 숲 찾기)
 const GIFT_TYPES = new Set(['g-present', 'g-letter', 'g-cocoa', 'g-cupcake', 'g-poinsettia', 'g-cat', 'g-dog', 'g-bunny', 'g-wand', 'g-candle', 'g-macaron', 'g-mistletoe']);
 // 이모지 장식: "e." + 꾸밈 번호(0~b) + 이모지 한 글자. 이모지 문자만 받는다(글자·기호·공백 X).
 const EMO_OK = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f|[\u{e0020}-\u{e007f}])+$/u;
@@ -68,6 +70,19 @@ function token() {
     const buf = crypto.getRandomValues(new Uint8Array(32));
     return btoa(String.fromCharCode(...buf)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+// 숲 참여 ID: 6글자, 헷갈리는 0·O·1·I·L은 뺀다
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const CODE_RE = new RegExp(`^[${CODE_CHARS}]{6}$`);
+function newCode() {
+    const buf = crypto.getRandomValues(new Uint8Array(6));
+    return [...buf].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+}
+// 소문자·띄어쓰기·'-'를 정리한다. 형식이 아니면 ''
+function normCode(v) {
+    const c = typeof v === 'string' ? v.toUpperCase().replace(/[\s-]+/g, '') : '';
+    return CODE_RE.test(c) ? c : '';
+}
+const isUnique = (e) => /UNIQUE/i.test(String(e?.message || e));
 async function sha256(text) {
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -168,9 +183,8 @@ function publicView(row, extra = {}) {
         opened: Boolean(st.opened),
         face: Number.isInteger(st.face) && st.face >= 0 && st.face < 360 ? st.face : 0,
         theme: THEMES.has(st.theme) ? st.theme : 'green',
-        lights: Boolean(st.forest && st.forest.goalDone),
+        lights: Boolean((st.forest && st.forest.goalDone) || (Array.isArray(st.forests) && st.forests.some((f) => f && f.goalDone))),
         partnerId: row.partner_id || null,
-        forestId: row.forest_id || null,
         updatedAt: row.updated_at,
         ...extra
     };
@@ -200,10 +214,6 @@ async function getTree(req, env, id) {
         const p = await env.DB.prepare('SELECT owner FROM trees WHERE id = ?1').bind(row.partner_id).first();
         if (p) extra.partnerName = p.owner;
     }
-    if (row.forest_id) {
-        const f = await env.DB.prepare('SELECT name FROM forests WHERE id = ?1').bind(row.forest_id).first();
-        if (f) extra.forestName = f.name;
-    }
     return json(publicView(row, extra));
 }
 
@@ -215,7 +225,7 @@ async function getPrivate(req, env, id) {
         .map((g) => ({ id: g.id, type: g.type, sender: g.sender, hasMessage: Boolean(g.message), createdAt: g.created_at, ...(open && g.message ? { message: g.message } : {}) }));
     const visits = (await env.DB.prepare('SELECT day, nick FROM visits WHERE tree_id = ?1 ORDER BY created_at, rowid LIMIT ?2').bind(id, MAX_VISITS).all()).results
         .map((v) => [v.day, v.nick]);
-    const out = { tree: { id: row.id, owner: row.owner, mode: row.mode, year: row.year, rev: row.rev, state: JSON.parse(row.state), partnerId: row.partner_id, forestId: row.forest_id }, gifts, visits, unlockAt: unlockAt(row.year), now };
+    const out = { tree: { id: row.id, owner: row.owner, mode: row.mode, year: row.year, rev: row.rev, state: JSON.parse(row.state), partnerId: row.partner_id }, forests: await forestsOf(env, id), gifts, visits, unlockAt: unlockAt(row.year), now };
     if (row.partner_id) {
         const p = await env.DB.prepare('SELECT * FROM trees WHERE id = ?1').bind(row.partner_id).first();
         if (p) out.partner = publicView(p);
@@ -232,7 +242,7 @@ async function putTree(req, env, id) {
     let mode = row.mode;
     if (b.mode != null && b.mode !== row.mode) {
         if (!MODES.has(b.mode)) throw new HttpError(400, '모드가 맞지 않아요.');
-        if (row.partner_id || row.forest_id) throw new HttpError(409, '짝꿍이나 숲에 연결된 트리는 모드를 바꿀 수 없어요.');
+        if (row.partner_id) throw new HttpError(409, '짝꿍과 연결된 트리는 모드를 바꿀 수 없어요.');
         mode = b.mode;
     }
     const res = await env.DB.prepare('UPDATE trees SET state = ?1, owner = ?2, mode = ?3, rev = rev + 1, updated_at = ?4 WHERE id = ?5 AND rev = ?6')
@@ -302,7 +312,6 @@ async function pair(req, env, id) {
     const p = await loadTree(env, partnerId);
     if (me.partner_id === partnerId && p.partner_id === id) return json({ partner: publicView(p) });   // 이미 짝 (다시 눌러도 괜찮게)
     if (me.partner_id || p.partner_id) throw new HttpError(409, '둘 중 한 명은 이미 다른 짝꿍이 있어요.');
-    if (me.forest_id || p.forest_id) throw new HttpError(409, '숲에 있는 트리는 짝을 맺을 수 없어요.');
     if (p.mode !== 'couple') throw new HttpError(409, '상대 트리가 커플 트리가 아니에요.');
     if (b.legacy) {
         // 링크 방식에서 이미 서로 짝이었던 트리를 옮길 때: 둘 다 상대를 짝으로 적어 두었어야 한다
@@ -329,51 +338,107 @@ async function pair(req, env, id) {
 }
 
 // ── 숲 ──
+// 트리 하나는 숲 여러 개(MAX_TREE_FORESTS)에 들어갈 수 있고, 짝꿍이 있어도 된다. 연결은 forest_members에 둔다.
+const forestOut = (f) => ({ id: f.id, name: f.name, year: f.year, code: f.code });
+
+// 참여 ID가 없는 숲(예전 숲)은 불러올 때 만들어 넣는다
+async function ensureCode(env, f) {
+    for (let i = 0; !f.code && i < 5; i++) {
+        try {
+            await env.DB.prepare('UPDATE forests SET code = ?1 WHERE id = ?2 AND code IS NULL').bind(newCode(), f.id).run();
+        } catch (e) {
+            if (!isUnique(e)) throw e;
+        }
+        f.code = (await env.DB.prepare('SELECT code FROM forests WHERE id = ?1').bind(f.id).first())?.code || null;
+    }
+    return f;
+}
+
+async function loadForest(env, forestId) {
+    const f = await env.DB.prepare('SELECT * FROM forests WHERE id = ?1').bind(forestId).first();
+    if (!f) throw new HttpError(404, '숲을 찾을 수 없어요.');
+    return ensureCode(env, f);
+}
+
+async function forestsOf(env, treeId) {
+    const rows = (await env.DB.prepare('SELECT f.*, (SELECT COUNT(*) FROM forest_members x WHERE x.forest_id = f.id) AS count FROM forest_members m JOIN forests f ON f.id = m.forest_id WHERE m.tree_id = ?1 ORDER BY m.joined_at').bind(treeId).all()).results;
+    const out = [];
+    for (const f of rows) out.push({ ...forestOut(await ensureCode(env, f)), count: f.count });
+    return out;
+}
+
+// 들어가기: 숲당 MAX_FOREST그루, 트리당 MAX_TREE_FORESTS개를 넘지 않을 때만 (동시에 들어와도 넘지 않게 한 문장으로)
+async function addMember(env, forestId, treeId, now) {
+    const res = await env.DB.prepare('INSERT OR IGNORE INTO forest_members (forest_id, tree_id, joined_at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM forest_members WHERE forest_id = ?1) < ?4 AND (SELECT COUNT(*) FROM forest_members WHERE tree_id = ?2) < ?5')
+        .bind(forestId, treeId, now, MAX_FOREST, MAX_TREE_FORESTS).run();
+    if (res.meta.changes) return;
+    if (await env.DB.prepare('SELECT 1 AS x FROM forest_members WHERE forest_id = ?1 AND tree_id = ?2').bind(forestId, treeId).first()) return;   // 이미 멤버
+    const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM forest_members WHERE forest_id = ?1').bind(forestId).first();
+    if (n >= MAX_FOREST) throw new HttpError(409, `숲은 ${MAX_FOREST}그루까지예요.`);
+    throw new HttpError(409, `숲은 트리 하나당 ${MAX_TREE_FORESTS}개까지 들어갈 수 있어요.`);
+}
+
 async function createForest(req, env) {
     const now = nowOf(req, env);
     const b = await body(req);
     const treeId = idOf(b.treeId, '트리 아이디');
-    const tree = await authTree(env, req, treeId);
-    if (tree.partner_id) throw new HttpError(409, '커플 트리는 숲을 만들 수 없어요.');
-    if (tree.forest_id) throw new HttpError(409, '이미 숲에 있어요.');
+    await authTree(env, req, treeId);
     const name = str(b.name, 16, '숲 이름');
     const year = yearOf(b.year, now);
     const id = b.id == null ? rid(16) : idOf(b.id, '숲 아이디');
+    const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM forest_members WHERE tree_id = ?1').bind(treeId).first();
+    if (n >= MAX_TREE_FORESTS) throw new HttpError(409, `숲은 트리 하나당 ${MAX_TREE_FORESTS}개까지 들어갈 수 있어요.`);
     await limit(env, req, 'forest', now);
-    const res = await env.DB.prepare('INSERT INTO forests (id, name, year, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO NOTHING').bind(id, name, year, now).run();
-    if (!res.meta.changes) throw new HttpError(409, '이미 있는 숲이에요. 합류해 주세요.');
-    await env.DB.prepare("UPDATE trees SET forest_id = ?1, mode = 'forest', updated_at = ?2 WHERE id = ?3").bind(id, now, treeId).run();
-    return json({ id, name, year }, 201);
+    let code = '';
+    for (let i = 0; i < 5 && !code; i++) {
+        const c = newCode();
+        try {
+            const res = await env.DB.prepare('INSERT INTO forests (id, name, year, created_at, code) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(id) DO NOTHING').bind(id, name, year, now, c).run();
+            if (!res.meta.changes) throw new HttpError(409, '이미 있는 숲이에요. 합류해 주세요.');
+            code = c;
+        } catch (e) {
+            if (!isUnique(e)) throw e;   // 참여 ID가 겹치면 다시 뽑는다
+        }
+    }
+    if (!code) throw new HttpError(503, '숲을 만들지 못했어요. 다시 시도해 주세요.');
+    await addMember(env, id, treeId, now);
+    return json({ id, name, year, code }, 201);
 }
 
 async function joinForest(req, env, forestId) {
     const now = nowOf(req, env);
     const b = await body(req);
     const treeId = idOf(b.treeId, '트리 아이디');
-    const tree = await authTree(env, req, treeId);
-    const forest = await env.DB.prepare('SELECT * FROM forests WHERE id = ?1').bind(forestId).first();
-    if (!forest) throw new HttpError(404, '숲을 찾을 수 없어요.');
-    if (tree.forest_id === forestId) return json({ id: forest.id, name: forest.name, year: forest.year });
-    if (tree.partner_id) throw new HttpError(409, '커플 트리는 숲에 들어갈 수 없어요.');
-    if (tree.forest_id) throw new HttpError(409, '이미 다른 숲에 있어요. 먼저 나와 주세요.');
-    // 12그루 제한을 넘지 않을 때만 들어간다 (동시에 들어와도 넘지 않도록 한 문장으로)
-    const res = await env.DB.prepare("UPDATE trees SET forest_id = ?1, mode = 'forest', updated_at = ?2 WHERE id = ?3 AND forest_id IS NULL AND (SELECT COUNT(*) FROM trees WHERE forest_id = ?1) < ?4")
-        .bind(forestId, now, treeId, MAX_FOREST).run();
-    if (!res.meta.changes) throw new HttpError(409, `숲은 ${MAX_FOREST}그루까지예요.`);
-    return json({ id: forest.id, name: forest.name, year: forest.year });
+    await authTree(env, req, treeId);
+    const forest = await loadForest(env, forestId);
+    await addMember(env, forestId, treeId, now);
+    return json(forestOut(forest));
+}
+
+async function forestView(env, forest) {
+    const rows = (await env.DB.prepare('SELECT t.* FROM forest_members m JOIN trees t ON t.id = m.tree_id WHERE m.forest_id = ?1 ORDER BY m.joined_at LIMIT ?2').bind(forest.id, MAX_FOREST).all()).results;
+    return { forest: forestOut(forest), count: rows.length, members: rows.map((r) => publicView(r)) };
 }
 
 async function getForest(env, forestId) {
-    const forest = await env.DB.prepare('SELECT * FROM forests WHERE id = ?1').bind(forestId).first();
-    if (!forest) throw new HttpError(404, '숲을 찾을 수 없어요.');
-    const rows = (await env.DB.prepare('SELECT * FROM trees WHERE forest_id = ?1 ORDER BY created_at LIMIT ?2').bind(forestId, MAX_FOREST).all()).results;
-    return json({ forest: { id: forest.id, name: forest.name, year: forest.year }, members: rows.map((r) => publicView(r)) });
+    return json(await forestView(env, await loadForest(env, forestId)));
+}
+
+// 참여 ID로 숲 찾기: 찾을 때마다 세서 IP당 하루 LIMITS.code번까지만 (ID 돌려 맞추기 막기)
+async function forestByCode(req, env, raw) {
+    const now = nowOf(req, env);
+    await limit(env, req, 'code', now);
+    const code = normCode(decodeURIComponent(raw));
+    if (!code) throw new HttpError(400, '참여 ID는 6글자예요.');
+    const f = await env.DB.prepare('SELECT * FROM forests WHERE code = ?1').bind(code).first();
+    if (!f) throw new HttpError(404, '이 참여 ID의 숲이 없어요. 다시 확인해 주세요.');
+    return json(await forestView(env, f));
 }
 
 async function leaveForest(req, env, forestId, treeId) {
-    const tree = await authTree(env, req, treeId);
-    if (tree.forest_id !== forestId) throw new HttpError(409, '이 숲에 있지 않아요.');
-    await env.DB.prepare("UPDATE trees SET forest_id = NULL, mode = 'solo', updated_at = ?1 WHERE id = ?2").bind(nowOf(req, env), treeId).run();
+    await authTree(env, req, treeId);
+    const res = await env.DB.prepare('DELETE FROM forest_members WHERE forest_id = ?1 AND tree_id = ?2').bind(forestId, treeId).run();
+    if (!res.meta.changes) throw new HttpError(409, '이 숲에 있지 않아요.');
     return json(null, 204);
 }
 
@@ -385,6 +450,7 @@ export async function cleanup(env, now) {
     await env.DB.batch([
         env.DB.prepare('DELETE FROM gifts WHERE tree_id IN (SELECT id FROM trees WHERE year <= ?1)').bind(lastYear),
         env.DB.prepare('DELETE FROM visits WHERE tree_id IN (SELECT id FROM trees WHERE year <= ?1)').bind(lastYear),
+        env.DB.prepare('DELETE FROM forest_members WHERE tree_id IN (SELECT id FROM trees WHERE year <= ?1) OR forest_id IN (SELECT id FROM forests WHERE year <= ?1)').bind(lastYear),
         env.DB.prepare('DELETE FROM trees WHERE year <= ?1').bind(lastYear),
         env.DB.prepare('DELETE FROM forests WHERE year <= ?1').bind(lastYear),
         env.DB.prepare('DELETE FROM limits WHERE day < ?1').bind(day)
@@ -411,6 +477,7 @@ async function route(req, env) {
     }
     if (p[0] === 'forests') {
         if (p.length === 1 && M === 'POST') return createForest(req, env);
+        if (p.length === 3 && p[1] === 'code' && M === 'GET') return forestByCode(req, env, p[2]);
         const id = idOf(p[1], '숲 아이디');
         if (p.length === 2 && M === 'GET') return getForest(env, id);
         if (p.length === 3 && p[2] === 'members' && M === 'POST') return joinForest(req, env, id);
