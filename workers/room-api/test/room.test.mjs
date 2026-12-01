@@ -138,8 +138,6 @@ test('REST: 만들기·참가·조회·나가기·닫기 (Kotlin 서버와 같�
     const g = await join(host.room.id, '민수');
     assert.equal(g.you.host, false);
     assert.equal(g.room.members.length, 2);
-    const dup = await call('POST', `/api/rooms/${host.room.id}/members`, { body: { nickname: '민수' } });
-    assert.equal(dup.status, 409);
 
     const info = await call('GET', `/api/rooms/${host.room.id}`);
     assert.equal(info.status, 200);
@@ -163,6 +161,79 @@ test('REST: 최대 20명', async () => {
     const full = await call('POST', `/api/rooms/${host.room.id}/members`, { body: { nickname: '스물한번째' } });
     assert.equal(full.status, 409);
     assert.equal(full.data.detail, '방이 꽉 찼어요. (최대 20명)');
+});
+
+test('같은 닉네임: 접속 중이면 409, 끊겼으면 그 자리를 이어받기', async () => {
+    const host = await create('지은');
+    const id = host.room.id;
+    const g = await join(id, '민수');
+
+    // 민수가 접속 중이면 같은 이름으로는 못 들어온다
+    const { c: gc } = await authed(id, g.token);
+    const dup = await call('POST', `/api/rooms/${id}/members`, { body: { nickname: '민수' } });
+    assert.equal(dup.status, 409);
+    assert.equal(dup.data.detail, '지금 접속 중인 이름이에요. 다른 이름으로 들어와 주세요.');
+
+    // 방장이 지켜보는 중에 민수 연결이 끊긴다
+    const { c: hc } = await authed(id, host.token);
+    gc.ws.close();
+    await gc.closed;
+    assert.equal((await hc.next('presence')).online, false);
+
+    // 다른 브라우저에서 같은 이름으로 다시 오면 같은 자리 (새 참가자 아님)
+    const back = await call('POST', `/api/rooms/${id}/members`, { body: { nickname: '민수' } });
+    assert.equal(back.status, 200, JSON.stringify(back.data));
+    assert.equal(back.data.rejoined, true);
+    assert.equal(back.data.you.id, g.you.id);
+    assert.equal(back.data.you.host, false);
+    assert.equal(back.data.room.members.length, 2);
+    assert.notEqual(back.data.token, g.token);
+    assert.ok(await hc.none('member_joined'), 'member_joined를 또 보내지 않음');
+
+    // 옛 토큰은 이제 안 맞는다 (REST 401, WebSocket 4003)
+    assert.equal((await call('DELETE', `/api/rooms/${id}/members/me`, { token: g.token })).status, 401);
+    const old = connect(id);
+    await old.opened;
+    old.send({ type: 'auth', token: g.token });
+    assert.equal((await old.closed).code, 4003);
+
+    // 새 토큰으로 붙으면 같은 id로 welcome, 다른 사람에게는 재접속(presence)으로 보인다
+    const { c: nc, welcome } = await authed(id, back.data.token);
+    assert.equal(welcome.you.id, g.you.id);
+    const p = await hc.next('presence');
+    assert.deepEqual([p.memberId, p.online], [g.you.id, true]);
+    assert.ok(await hc.none('member_joined'));
+    nc.ws.close();
+    hc.ws.close();
+    await Promise.all([nc.closed, hc.closed]);
+});
+
+test('같은 닉네임: 끊긴 방장 이름으로 오면 방장 자리를 이어받기', async () => {
+    const host = await create('지은');
+    const id = host.room.id;
+    await join(id, '민수');
+    const back = await call('POST', `/api/rooms/${id}/members`, { body: { nickname: '지은' } });
+    assert.equal(back.status, 200, JSON.stringify(back.data));
+    assert.equal(back.data.rejoined, true);
+    assert.equal(back.data.you.id, host.you.id);
+    assert.equal(back.data.you.host, true);
+    assert.equal(back.data.room.members.filter((m) => m.host).length, 1);
+    // 옛 방장 토큰은 무효, 새 토큰으로 방장 일(방 닫기)을 할 수 있다
+    assert.equal((await call('DELETE', `/api/rooms/${id}`, { token: host.token })).status, 401);
+    const { c, welcome } = await authed(id, back.data.token);
+    assert.equal(welcome.you.host, true);
+    assert.ok('vault' in welcome, '방장 welcome에는 vault가 온다');
+    c.ws.close();
+    await c.closed;
+    assert.equal((await call('DELETE', `/api/rooms/${id}`, { token: back.data.token })).status, 204);
+});
+
+test('같은 닉네임: 방이 꽉 차도 끊긴 사람은 돌아올 수 있다', async () => {
+    const host = await create('방장');
+    for (let i = 1; i < 20; i++) await join(host.room.id, `멤버${i}`);
+    const back = await call('POST', `/api/rooms/${host.room.id}/members`, { body: { nickname: '멤버3' } });
+    assert.equal(back.status, 200, JSON.stringify(back.data));
+    assert.equal(back.data.room.members.length, 20);
 });
 
 test('WebSocket: 인증 규칙과 welcome', async () => {
