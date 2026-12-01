@@ -34,7 +34,7 @@ const MSG = {
     notFound: '방이 없거나 기간이 지나 사라졌어요.',
     unauthorized: '이 방의 참가자 정보가 맞지 않아요. 다시 참여해 주세요.',
     full: `방이 꽉 찼어요. (최대 ${MAX_MEMBERS}명)`,
-    dupNick: '이미 같은 닉네임이 있어요. 다른 이름으로 들어와 주세요.',
+    dupNick: '지금 접속 중인 이름이에요. 다른 이름으로 들어와 주세요.',
     hostLeave: '방장은 나갈 수 없어요. 방을 닫아 주세요.',
     hostOnlyClose: '방장만 방을 닫을 수 있어요.',
     hostOnly: '방장만 할 수 있어요.',
@@ -205,9 +205,31 @@ export class Room extends DurableObject {
         const nickname = validNickname(b.nickname);
         const room = await this.liveRoom();
         const members = await this.members();
+        const same = members.find((m) => m.nickname === nickname);
+        if (same) {
+            // 같은 이름이 지금 접속 중이면 막는다
+            if (this.online().has(same.id)) throw new HttpError(409, MSG.dupNick);
+            // 접속이 끊긴 이름이면 그 자리를 이어받는다 (다른 브라우저·기록 삭제·다른 폰으로 돌아온 경우).
+            // 친구끼리 쓰는 방이라 이름만 맞으면 된다. 오프라인인 사람 이름을 남이 적어도 가져갈 수 있다.
+            return this.rejoin(room, same);
+        }
         if (members.length >= MAX_MEMBERS) throw new HttpError(409, MSG.full);
-        if (members.some((m) => m.nickname === nickname)) throw new HttpError(409, MSG.dupNick);
         return this.addMember(room, nickname, false);
+    }
+
+    // 같은 id·방장 여부는 그대로, 토큰만 새로 발급한다 (옛 토큰은 이제 안 맞는다).
+    // 참가자가 늘어난 게 아니라서 member_joined는 보내지 않는다. 소켓이 붙으면 presence(online)가 나간다.
+    async rejoin(room, member) {
+        const token = newSecret();
+        const tokenHash = await sha256(token);
+        const current = await this.members();
+        const mine = current.find((m) => m.id === member.id);
+        if (!mine) throw new HttpError(409, MSG.unauthorized);   // 그 사이 나갔으면 다시 들어오게
+        const members = current.map((m) => (m === mine ? { ...m, tokenHash } : m));
+        await this.ctx.storage.put('members', members);
+        const online = this.online();
+        const you = this.memberResponse({ ...mine, tokenHash }, online);
+        return json({ room: this.roomResponse(room, members, online), you, token, rejoined: true }, 200);
     }
 
     async leave(req) {
