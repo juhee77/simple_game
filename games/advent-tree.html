@@ -1365,6 +1365,83 @@
             margin: 0 auto;
         }
 
+        /* 크게 보기 (#146) */
+        .zoom-fab {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            z-index: 3;
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            border: 1px solid rgba(255, 247, 237, .3);
+            border-radius: 50%;
+            background: rgba(20, 10, 8, .45);
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        .duo-col {
+            position: relative;
+        }
+
+        .tree-box.duo .zoom-fab {
+            top: 0;
+            right: 0;
+            width: 32px;
+            height: 32px;
+            font-size: .85rem;
+        }
+
+        .big-box {
+            position: relative;
+            max-width: 360px;
+            margin: 0 auto;
+            overflow: hidden;
+            border-radius: var(--r-md);
+            background:
+                radial-gradient(ellipse 70% 45% at 50% 62%, rgba(255, 196, 120, .2), transparent 70%),
+                linear-gradient(180deg, #3a2224, #55302c);
+        }
+
+        .tree-cv.zoomable {
+            max-width: none;
+            touch-action: none;
+        }
+
+        .zoom-ctl {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            padding: 3px;
+            border-radius: var(--r-pill);
+            background: rgba(20, 10, 8, .55);
+            color: #fff7ed;
+        }
+
+        .zoom-ctl button {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 1.1rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .zoom-ctl span {
+            min-width: 38px;
+            font-size: .78rem;
+            font-weight: 800;
+            text-align: center;
+        }
+
         /* ── 시트·덮개 ── */
         .backdrop {
             position: fixed;
@@ -1763,6 +1840,7 @@
   "우리 숲은 단톡방에 트리 소식 링크를 올려요. 모두 합쳐 물을 많이 주면 숲에 눈이 내려요.",
   "트리 하나로 숲 5개까지 들어가고 짝꿍도 맺을 수 있어요. 트리 위 탭(🎄 내 트리 · 💑 짝꿍 · 🌲 숲)으로 모임을 오가고, ＋ 모임에서 참여 ID(6글자)로 숲에 들어가거나 새 숲을 만들어요.",
   "숲 탭에서는 멤버 트리가 한 장면에 모여 서요. 트리를 누르면 크게 돌려 볼 수 있어요.",
+  "🔍를 누르면 트리를 크게 봐요. 두 손가락으로 벌리거나 두 번 탭하면 3배까지 커지고, 커진 상태에서 끌면 화면이 옮겨져요.",
   "25일에 산타가 다녀가면 별에 불이 켜지고 받은 편지를 열어요. 트리 카드도 저장할 수 있어요."
  ],
  "tips": [
@@ -2795,11 +2873,13 @@
             Tree3D.onLoad = () => requestAnimationFrame(redrawAll);
             document.addEventListener('visibilitychange', () => { if (!document.hidden) live.forEach((V) => V.kick?.()); });
 
-            // o = { view(), rot, interactive, onTap(orn|null, pos|null), onRot(rot), onDrop(orn, ok, orig), moving(), hint(), intro }
+            // o = { view(), rot, interactive, onTap(orn|null, pos|null), onRot(rot), onDrop(orn, ok, orig), moving(), hint(), intro, zoom }
+            // zoom: 크게 보기 전용. 두 손가락 벌리기·두 번 탭·휠·+/- 키로 1~3배, 확대한 상태에서 한 손가락으로 끌면 화면을 옮긴다(돌리지 않음)
+            const ZMAX = 3;
             function mount(cv, o) {
                 if (!cv) return null;
                 const ctx = cv.getContext('2d');
-                const V = { cv, rot: o.rot || 0, scene: null, raf: 0, vel: 0 };
+                const V = { cv, rot: o.rot || 0, scene: null, raf: 0, vel: 0, z: 1, px: 0, py: 0 };
                 // 장식 흔들림: 돌리는 속도에 끌려 뒤로 기울었다가 용수철처럼 천천히 멈춘다
                 const SW = { s: 0, v: 0, rot: V.rot, t: 0 };
                 const swing = (now) => {
@@ -2823,7 +2903,8 @@
                     const k = cv.width / 300;
                     ctx.setTransform(1, 0, 0, 1, 0, 0);
                     ctx.clearRect(0, 0, cv.width, cv.height);
-                    ctx.setTransform(k, 0, 0, k, 0, 0);
+                    // 확대: 트리 좌표 (x, y) → 화면 (x·z + 150(1−z) + px, y·z + 200(1−z) + py)
+                    ctx.setTransform(k * V.z, 0, 0, k * V.z, k * (150 * (1 - V.z) + V.px), k * (200 * (1 - V.z) + V.py));
                     const now = performance.now();
                     V.scene = Tree3D.paint(ctx, o.view(), V.rot, { moving: o.moving?.(), hint: o.hint?.(), snow: true, t: reduce() ? null : now, swing: swing(now) });
                 };
@@ -2855,7 +2936,32 @@
                 V.kick();
 
                 const commit = () => o.onRot?.(Tree3D.norm(V.rot));
-                const toTree = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 300, ((e.clientY - r.top) / r.height) * 400]; };
+                const toView = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 300, ((e.clientY - r.top) / r.height) * 400]; };
+                const toTree = (e) => { const [sx, sy] = toView(e); return [(sx - 150 * (1 - V.z) - V.px) / V.z, (sy - 200 * (1 - V.z) - V.py) / V.z]; };
+                // 확대·옮기기: 가장자리 밖으로 나가지 않게 묶는다
+                const clampPan = () => {
+                    const mx = 150 * (V.z - 1);
+                    const my = 200 * (V.z - 1);
+                    V.px = Math.max(-mx, Math.min(mx, V.px));
+                    V.py = Math.max(-my, Math.min(my, V.py));
+                };
+                // (sx, sy) 화면 점 아래의 트리 점이 그 자리에 머물도록 배율을 바꾼다
+                V.zoomTo = (z, sx = 150, sy = 200) => {
+                    const nz = Math.max(1, Math.min(ZMAX, z));
+                    const tx = (sx - 150 * (1 - V.z) - V.px) / V.z;
+                    const ty = (sy - 200 * (1 - V.z) - V.py) / V.z;
+                    V.z = nz;
+                    V.px = sx - tx * nz - 150 * (1 - nz);
+                    V.py = sy - ty * nz - 200 * (1 - nz);
+                    clampPan();
+                    V.draw();
+                    o.onZoom?.(V.z);
+                };
+                V.zoomBy = (f) => V.zoomTo(V.z * f);
+                V.reset = () => { V.z = 1; V.px = 0; V.py = 0; V.draw(); o.onZoom?.(1); };
+                const pts = new Map();   // 지금 화면에 닿은 손가락들 (zoom일 때만)
+                let pinch = null;
+                let lastTap = null;
                 const hit = ([x, y]) => {
                     const list = V.scene?.items || [];
                     for (let i = list.length - 1; i >= 0; i--) {
@@ -2879,6 +2985,20 @@
                     if (o.interactive && t && (o.hint?.() || hit(toTree(t)))) e.preventDefault();
                 }, { passive: false });
                 cv.addEventListener('pointerdown', (e) => {
+                    if (o.zoom) {
+                        pts.set(e.pointerId, [e.clientX, e.clientY]);
+                        if (pts.size === 2) {
+                            // 두 손가락: 돌리기·누르기를 멈추고 확대로
+                            try { cv.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+                            const [a, b] = [...pts.values()];
+                            const r = cv.getBoundingClientRect();
+                            pinch = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0: V.z, r };
+                            G = null;
+                            stopSpin();
+                            cv.classList.remove('grabbing');
+                            return;
+                        }
+                    }
                     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
                     stopSpin();
                     const p = toTree(e);
@@ -2888,13 +3008,28 @@
                     try { cv.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
                 });
                 cv.addEventListener('pointermove', (e) => {
+                    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+                    if (pinch && pts.size >= 2) {
+                        const [a, b] = [...pts.values()];
+                        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+                        const r = pinch.r;
+                        V.zoomTo(pinch.z0 * (d / pinch.d0), (((a[0] + b[0]) / 2 - r.left) / r.width) * 300, (((a[1] + b[1]) / 2 - r.top) / r.height) * 400);
+                        return;
+                    }
                     if (!G || e.pointerId !== G.id) return;
                     if (!G.mode) {
                         if (Math.hypot(e.clientX - G.x0, e.clientY - G.y0) < 7) return;
-                        G.mode = G.orn && !o.hint?.() ? 'orn' : 'spin';
+                        G.mode = G.orn && !o.hint?.() ? 'orn' : o.zoom && V.z > 1.02 ? 'pan' : 'spin';
                         cv.classList.add('grabbing');
                     }
-                    if (G.mode === 'spin') {
+                    if (G.mode === 'pan') {
+                        const r = cv.getBoundingClientRect();
+                        V.px += ((e.clientX - G.lx) / r.width) * 300;
+                        V.py += ((e.clientY - (G.ly ?? G.y0)) / r.height) * 400;
+                        G.lx = e.clientX;
+                        G.ly = e.clientY;
+                        clampPan();
+                    } else if (G.mode === 'spin') {
                         const dt = Math.max(1, e.timeStamp - G.lt);
                         const dr = -(e.clientX - G.lx) * (300 / Math.max(W, 1)) * 0.55;
                         V.rot += dr;
@@ -2909,6 +3044,8 @@
                     V.draw();
                 });
                 const end = (e, cancel) => {
+                    pts.delete(e.pointerId);
+                    if (pinch) { if (pts.size < 2) pinch = null; return; }
                     if (!G || e.pointerId !== G.id) return;
                     const g = G;
                     G = null;
@@ -2921,13 +3058,36 @@
                         if (!ok) Object.assign(g.orn, g.orig);
                         o.onDrop?.(g.orn, ok);
                         V.draw();
+                    } else if (g.mode === 'pan') {
+                        V.draw();
                     } else if (!cancel) {
+                        // 두 번 탭: 1배 ↔ 2배 (누른 곳을 기준으로)
+                        if (o.zoom && lastTap && e.timeStamp - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+                            lastTap = null;
+                            const [sx, sy] = toView(e);
+                            if (V.z > 1.02) V.reset(); else V.zoomTo(2, sx, sy);
+                            return;
+                        }
+                        lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
                         o.onTap?.(g.orn || hit(g.p), Tree3D.pickAt(o.view(), V.rot, ...g.p));
                     }
                 };
                 cv.addEventListener('pointerup', (e) => end(e, false));
                 cv.addEventListener('pointercancel', (e) => end(e, true));
+                if (o.zoom) {
+                    // 컴퓨터: 휠로 확대·축소
+                    cv.addEventListener('wheel', (e) => {
+                        e.preventDefault();
+                        const [sx, sy] = toView(e);
+                        V.zoomTo(V.z * Math.exp(-e.deltaY * 0.0015), sx, sy);
+                    }, { passive: false });
+                }
                 cv.addEventListener('keydown', (e) => {
+                    if (o.zoom && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
+                        e.preventDefault();
+                        if (e.key === '0') V.reset(); else V.zoomBy(e.key === '-' ? 1 / 1.5 : 1.5);
+                        return;
+                    }
                     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
                     e.preventDefault();
                     V.rot += e.key === 'ArrowLeft' ? 20 : -20;
@@ -3711,8 +3871,8 @@
                 const p = S.couple?.id ? unsnap(S.couple.snap) : null;
                 if (p) title = `${esc(S.owner)} 💗 ${esc(S.couple.name)}`;
                 stageHtml = `<div class="tree-box duo">${ROOM}
-                    <div>${mine}<div class="tree-name">${esc(S.owner)}<small>나</small></div></div>
-                    <div>${p ? `<canvas class="tree-cv" id="partner-tree" tabindex="0" role="img" aria-label="${esc(S.couple.name)}의 트리 (좌우로 밀면 돌아가요)"></canvas><div class="tree-name">${esc(S.couple.name)}<small>${agoText(S.couple.at)}</small></div>`
+                    <div class="duo-col">${mine}<button class="zoom-fab" data-act="big-me" type="button" aria-label="내 트리 크게 보기">🔍</button><div class="tree-name">${esc(S.owner)}<small>나</small></div></div>
+                    <div class="duo-col">${p ? `<canvas class="tree-cv" id="partner-tree" tabindex="0" role="img" aria-label="${esc(S.couple.name)}의 트리 (좌우로 밀면 돌아가요)"></canvas><button class="zoom-fab" data-act="big-partner" type="button" aria-label="${esc(S.couple.name)}의 트리 크게 보기">🔍</button><div class="tree-name">${esc(S.couple.name)}<small>${agoText(S.couple.at)}</small></div>`
                         : '<div class="partner-wait"><span style="font-size:2rem">💌</span>짝꿍을 기다리는 중<br>아래에서 초대 링크를 보내 주세요</div>'}</div>
                 </div>${S.couple?.id ? `<div class="heart-line">💗 둘 다 물 준 날 ${S.couple.heartDays.length}일</div>` : ''}`;
             } else if (tab === 'forest') {
@@ -3722,7 +3882,7 @@
                 meta = `${count}그루 · 모두 합쳐 💧 ${total}번${f.goalDone ? ' · ❄️ 목표 달성' : ''}`;
                 stageHtml = groveHtml(f);
             } else {
-                stageHtml = `<div class="tree-box">${ROOM}${linked() && !old ? FEET(visitStats(S).today) : ''}${mine}</div>`;
+                stageHtml = `<div class="tree-box">${ROOM}${linked() && !old ? FEET(visitStats(S).today) : ''}${mine}<button class="zoom-fab" data-act="big-me" type="button" aria-label="내 트리 크게 보기">🔍</button></div>`;
             }
 
             const xmasReady = !old && (se.phase === 'xmas' || se.phase === 'after') && !S.opened;
@@ -3829,6 +3989,25 @@
                 rot: v.face || 0,
                 interactive: false,
                 onTap(orn) { if (orn) toast(`${ornDef(orn.type).name}${orn.from ? ` · ${orn.from}` : ''}`); }
+            });
+        }
+
+        // 크게 보기 (#146): 시트 안의 큰 캔버스에서 돌리기 + 확대(두 손가락·두 번 탭·＋/－ 버튼·휠·+/- 키)
+        function openBig(v, name, { title, sub = '', extra = '', rot, mine = false } = {}) {
+            openSheet(`<h2 class="center">${title}</h2>
+                <div class="big-box"><canvas class="tree-cv zoomable" id="big-tree" tabindex="0" role="img" aria-label="${esc(name)}의 트리 크게 보기 (좌우로 밀면 돌아가요, + - 키로 확대)"></canvas>
+                    <div class="zoom-ctl" role="group" aria-label="확대">
+                        <button data-act="zoom-out" type="button" aria-label="축소">－</button><span id="zoom-n" aria-live="polite">1.0×</span><button data-act="zoom-in" type="button" aria-label="확대">＋</button><button data-act="zoom-reset" type="button" aria-label="원래 크기">⟲</button>
+                    </div></div>
+                <p class="center hint" style="margin:8px 0 10px">${sub ? `${sub}<br>` : ''}좌우로 밀면 돌아가요 · 두 손가락으로 벌리거나 두 번 탭하면 커져요</p>
+                <div class="btn-row">${extra}<button class="btn btn-ghost" data-act="sheet-close" type="button">닫기</button></div>`);
+            UI.big = Views.mount($('big-tree'), {
+                view: () => (mine ? viewOf(S) : v),
+                rot: rot ?? v.face ?? 0,
+                interactive: false,
+                zoom: true,
+                onZoom(z) { const el = $('zoom-n'); if (el) el.textContent = `${z.toFixed(1)}×`; },
+                onTap(orn) { if (orn) toast(`${ornDef(orn.type)?.name || '장식'}${orn.from ? ` · ${orn.from}` : ''}`); }
             });
         }
 
@@ -4033,11 +4212,12 @@
                     giftTarget.name = v.owner;
                     const view = unsnap(snapFromView(v));
                     box.innerHTML = `<div class="sky-head"><div><b>${esc(v.owner)}의 트리</b><div class="meta">💧 ${v.waters.length}번 · ${STAGE_NAME[view.stage]} · 장식 ${v.hung.length}개</div></div><span class="mode-tag">👀 지금 모습</span></div>
-                        <div class="tree-box view-box">${ROOM}${FEET(v.visitsToday || 0)}<canvas class="tree-cv" id="gift-tree" tabindex="0" role="img" aria-label="${esc(v.owner)}의 트리 (좌우로 밀면 돌아가요)"></canvas></div>
+                        <div class="tree-box view-box">${ROOM}${FEET(v.visitsToday || 0)}<canvas class="tree-cv" id="gift-tree" tabindex="0" role="img" aria-label="${esc(v.owner)}의 트리 (좌우로 밀면 돌아가요)"></canvas><button class="zoom-fab" data-act="big-other" type="button" aria-label="크게 보기">🔍</button></div>
                         ${S?.id === target.id ? '' : `<div class="inbox-call visit-row"><span id="visit-n">👣 오늘 ${Number(v.visitsToday) || 0}명이 다녀갔어요</span>${Store.get(`visited:${target.id}`) === Clock.today()
                             ? '<button class="inbox-btn" type="button" disabled>✓ 다녀갔어요</button>'
                             : '<button class="inbox-btn" data-act="visit" type="button">👣 다녀갔어요 남기기</button>'}</div>`}`;
                     box.hidden = false;
+                    UI.other = { v: view, name: v.owner };
                     mountViewer('gift-tree', view);
                 }).catch(() => {});
             }
@@ -4058,11 +4238,12 @@
             if (!v) { info('트리를 불러오지 못했어요', '링크가 잘렸거나 깨진 것 같아요. 다시 받아 주세요.'); return; }
             const isMe = S && S.id === p.i;
             $('v-view').innerHTML = `<div class="sky"><div class="sky-head"><div><b>${esc(p.n)}의 트리</b><div class="meta">${Number(p.y) || ''}년 · 💧 ${Number(p.w) || 0}번 · ${STAGE_NAME[v.stage]}</div></div><span class="mode-tag">👀 구경 중</span></div>
-                <div class="tree-box view-box">${ROOM}<canvas class="tree-cv" id="view-tree" tabindex="0" role="img" aria-label="${esc(p.n)}의 트리 (좌우로 밀면 돌아가요)"></canvas></div></div>
+                <div class="tree-box view-box">${ROOM}<canvas class="tree-cv" id="view-tree" tabindex="0" role="img" aria-label="${esc(p.n)}의 트리 (좌우로 밀면 돌아가요)"></canvas><button class="zoom-fab" data-act="big-other" type="button" aria-label="크게 보기">🔍</button></div></div>
                 <div class="panel" style="margin-top:12px"><p class="hint">구경 링크를 만든 순간의 모습이에요.</p><div class="btn-row">
                 ${isMe ? '' : `<button class="btn btn-festive" data-act="gift-to" data-id="${esc(p.i)}" data-name="${esc(p.n)}" type="button">🎁 장식 보내기</button>`}
                 <button class="btn btn-ghost" data-act="home" type="button">${S ? '내 트리로' : '🌱 나도 트리 심기'}</button></div></div>`;
             show('v-view');
+            UI.other = { v, name: p.n };
             mountViewer('view-tree', v);
         }
 
@@ -4898,11 +5079,21 @@
                 const m = curForest()?.members[el.dataset.id];
                 if (!m) return;
                 const v = unsnap(m.snap) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' };
-                openSheet(`<h2 class="center">🌲 ${esc(m.name)}의 트리</h2><div class="view-box sheet-tree"><canvas class="tree-cv" id="member-tree" tabindex="0" role="img" aria-label="${esc(m.name)}의 트리 (좌우로 밀면 돌아가요)"></canvas></div>
-                    <p class="center hint">💧 ${Number(m.w) || 0}번 · ${agoText(m.at)}</p>
-                    <div class="btn-row"><button class="btn btn-festive" data-act="gift-to" data-id="${esc(el.dataset.id)}" data-name="${esc(m.name)}" type="button">🎁 장식 보내기</button><button class="btn btn-ghost" data-act="sheet-close" type="button">닫기</button></div>`);
-                mountViewer('member-tree', v);
+                openBig(v, m.name, {
+                    title: `🌲 ${esc(m.name)}의 트리`,
+                    sub: `💧 ${Number(m.w) || 0}번 · ${agoText(m.at)}`,
+                    extra: `<button class="btn btn-festive" data-act="gift-to" data-id="${esc(el.dataset.id)}" data-name="${esc(m.name)}" type="button">🎁 장식 보내기</button>`
+                });
             },
+            'big-me'() { openBig(viewOf(S), S.owner, { title: `🎄 ${esc(S.owner)}의 트리`, rot: UI.rot, mine: true }); },
+            'big-partner'() {
+                const pv = S.couple?.id && unsnap(S.couple.snap);
+                if (pv) openBig(pv, S.couple.name, { title: `💑 ${esc(S.couple.name)}의 트리`, sub: agoText(S.couple.at) });
+            },
+            'big-other'() { if (UI.other) openBig(UI.other.v, UI.other.name, { title: `👀 ${esc(UI.other.name)}의 트리` }); },
+            'zoom-in'() { UI.big?.zoomBy(1.5); },
+            'zoom-out'() { UI.big?.zoomBy(1 / 1.5); },
+            'zoom-reset'() { UI.big?.reset(); },
             'forest-add'() { openForestAdd(); },
             'group-add'() { openForestAdd(); },
             'tab-me'() { closeSheet(); setTab('me'); renderTree(); },
