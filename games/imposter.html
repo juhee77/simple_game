@@ -25,8 +25,37 @@ h1{font-size:1.8rem;margin:40px 0 5px;background:linear-gradient(135deg,#6366f1,
 .vote-btn:hover{border-color:#8b5cf6;background:rgba(139,92,246,.1)}
 .result-screen{display:none;text-align:center}
 .result-screen .big{font-size:2.5rem;font-weight:900;margin:20px 0}
+/* 각자 폰으로 하기 (방 서버) */
+.btn-sub{background:var(--surface);color:var(--accent-ink);border:2px solid var(--accent);font-size:1.05rem;padding:12px 32px}
+.btn-sm{font-size:1rem;padding:10px 24px;margin:6px 4px}
+.btn:disabled{opacity:.45;cursor:default}
+.link-btn{background:none;border:none;color:var(--muted);font-size:.95rem;text-decoration:underline;cursor:pointer;padding:8px;font-family:inherit}
+.online-entry{display:none;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.online-hint{color:var(--muted);font-size:.9rem;line-height:1.5}
+.online-message{color:var(--bad);font-size:.95rem;margin-top:10px;min-height:1.2em}
+.online{display:none;width:90%;max-width:420px;text-align:center;margin-top:16px}
+.ol-view{display:none}
+.ol-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px;margin:12px 0;box-shadow:var(--shadow-sm)}
+.ol-card h3{font-size:1.05rem;margin-bottom:10px}
+.ol-card input{width:100%;padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md);color:var(--text);font-size:1rem;font-family:inherit;margin:8px 0}
+.ol-status{min-height:1.4em;font-size:.9rem;color:var(--warn)}
+.ol-error{color:var(--bad);font-size:.9rem;min-height:1.2em;margin-top:6px}
+.ol-qr{display:flex;justify-content:center;margin:6px 0 10px}
+.ol-qr img,.ol-qr canvas{width:168px;height:168px;border-radius:var(--r-sm);border:6px solid #fff}
+.ol-link{font-size:.8rem;color:var(--muted);word-break:break-all;margin-bottom:6px}
+.ol-members{list-style:none;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ol-members li{background:var(--surface-2);border-radius:var(--r-pill);padding:6px 12px;font-size:.95rem;display:flex;align-items:center;gap:6px}
+.ol-members li.me{outline:2px solid var(--accent)}
+.ol-dot{width:8px;height:8px;border-radius:50%;background:var(--line-strong)}
+.ol-dot.on{background:var(--ok)}
+.ol-hint{color:var(--muted);font-size:.9rem;margin:8px 0;line-height:1.5}
+.ol-reveal{cursor:pointer;user-select:none}
+.ol-order{color:var(--text-2);font-size:.95rem;line-height:1.7}
+.ol-progress{font-weight:700;color:var(--accent-ink);margin:8px 0}
 </style>
     <script src="../scripts/game-common.js?v=a92208f4"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 <a href="../index.html" class="back back-button">← 메인</a>
@@ -42,6 +71,73 @@ h1{font-size:1.8rem;margin:40px 0 5px;background:linear-gradient(135deg,#6366f1,
   </select>
 </div>
 <br><button class="btn" onclick="startGame()">시작!</button>
+<div class="online-entry" id="online-entry">
+<button class="btn btn-sub" onclick="OnlineGhost.openCreate()">👥 각자 폰으로 하기</button>
+<p class="online-hint">방을 만들어 링크나 QR을 보내면, 폰을 돌리지 않고<br>각자 자기 폰으로 제시어를 받고 투표해요. (3~20명)</p>
+</div>
+<p class="online-message" id="online-message"></p>
+</div>
+
+<div class="online" id="online">
+<div class="ol-view" id="ol-join">
+<div class="ol-card">
+<h3 id="ol-join-title">방에 들어가기</h3>
+<input id="ol-nickname" maxlength="20" placeholder="닉네임 (1~20자)" autocomplete="nickname">
+<button class="btn" id="ol-join-btn">들어가기</button>
+<p class="ol-error" id="ol-join-error"></p>
+</div>
+<button class="link-btn" onclick="OnlineGhost.cancel()">폰 한 대로 하기</button>
+</div>
+
+<div class="ol-view" id="ol-room">
+<p class="ol-status" id="ol-status"></p>
+
+<div class="ol-view" id="ol-lobby">
+<div class="ol-card">
+<h3>📨 친구 부르기</h3>
+<div class="ol-qr" id="ol-qr"></div>
+<p class="ol-link" id="ol-link"></p>
+<button class="btn btn-sm" onclick="OnlineGhost.copyLink()">링크 복사</button>
+<button class="btn btn-sm" id="ol-share-btn" onclick="OnlineGhost.shareLink()">공유하기</button>
+</div>
+<div class="ol-card">
+<h3>참가자 <span id="ol-count"></span></h3>
+<ul class="ol-members" id="ol-members"></ul>
+</div>
+<div id="ol-host-controls">
+<div id="ol-ghost-area" style="margin:8px 0;display:none">
+<label style="color:var(--text-2);font-size:.9rem;margin-right:8px">고스트 인원:</label>
+<select id="ol-ghost-count" style="padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-family:inherit"><option value="1">1명</option><option value="2">2명</option></select>
+</div>
+<button class="btn" id="ol-start-btn" onclick="OnlineGhost.hostStart()">시작!</button>
+</div>
+<p class="ol-hint" id="ol-lobby-hint"></p>
+</div>
+
+<div class="ol-view" id="ol-word">
+<div class="word-card ol-reveal" id="ol-word-card" onclick="OnlineGhost.toggleCard()"><div class="word-text" id="ol-word-text"></div></div>
+<p class="ol-hint" id="ol-word-hint"></p>
+<div class="ol-card"><h3>🗣️ 설명 순서</h3><div class="ol-order" id="ol-order"></div></div>
+<button class="btn" id="ol-vote-start-btn" onclick="OnlineGhost.hostStartVote()">투표 시작</button>
+</div>
+
+<div class="ol-view" id="ol-vote">
+<h2 style="font-size:1.6rem;margin:16px 0 4px">🗳️ 고스트는 누구?</h2>
+<p class="ol-progress" id="ol-progress"></p>
+<p class="ol-hint" id="ol-vote-hint"></p>
+<div class="vote-grid" id="ol-vote-grid"></div>
+<button class="btn btn-sm" id="ol-finish-btn" onclick="OnlineGhost.hostFinish()">지금 개표하기</button>
+</div>
+
+<div class="ol-view result-screen" id="ol-result">
+<div class="big" id="ol-result-text"></div>
+<p id="ol-answer-text" style="color:var(--muted);font-size:1.1rem;line-height:1.6"></p>
+<button class="btn" id="ol-again-btn" onclick="OnlineGhost.hostNextRound()">한 판 더</button>
+<p class="ol-hint" id="ol-result-hint"></p>
+</div>
+
+<button class="link-btn" id="ol-leave-btn" onclick="OnlineGhost.leave()">방 나가기</button>
+</div>
 </div>
 
 <div class="pass-overlay" id="pass-overlay">
@@ -204,21 +300,425 @@ document.getElementById('answer-text').innerHTML=
 `고스트: ${ghostLabel} · 제시어: ${theWord} (${theCategory})<br><span style="font-size:.95rem;opacity:.8">개표 — ${voteCounts.map((c,i)=>`P${i+1}:${c}표`).join(' · ')}</span>`;
 }
 </script>
+<script>
+// ── 각자 폰으로 하기 (방 서버, #49) ─────────────────────────────
+// 방장 폰이 진행자 역할을 한다. 제시어·고스트·누가 누구에게 투표했는지는 방장 폰에만 있고,
+// 각자에게는 자기 카드만 귓속말(sendTo)로 보낸다. 모두가 보는 공유 상태에는 단계·참가자·
+// 투표한 사람 목록만 올린다 (공유 상태는 방의 누구나 받으므로 비밀을 넣으면 안 된다).
+// 방 서버 주소가 없으면 입구가 보이지 않고, 기존의 폰 한 대로 하는 방식만 남는다.
+const OnlineGhost = (() => {
+    const GAME = 'imposter';
+    const $ = (id) => document.getElementById(id);
+    const KEY = { secret: 'imposter-host:', state: 'imposter-state:', card: 'imposter-card:', vote: 'imposter-vote:', nickname: 'imposter-nickname' };
+
+    let roomId = null, conn = null, me = null, members = [], state = null, card = null, myVote = null, secret = null;
+    let cardOpen = false, qrFor = null;
+
+    // 새로고침해도 이어지도록 이 기기에 보관한다. 막힌 브라우저에서는 그냥 메모리로만 진행한다.
+    const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 무시 */ } };
+    const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+    const drop = (k) => { try { localStorage.removeItem(k); } catch { /* 무시 */ } };
+
+    const isHost = () => Boolean(me?.host);
+    const hostId = () => members.find((m) => m.host)?.id;
+    const phase = () => state?.phase || 'lobby';
+    const players = () => state?.players || [];
+    const isPlayer = () => players().some((p) => p.id === me?.id);
+    const nameOf = (id) => players().find((p) => p.id === id)?.nickname || members.find((m) => m.id === id)?.nickname || '?';
+
+    function init() {
+        if (typeof RoomClient === 'undefined' || !RoomClient.isAvailable()) return;
+        $('online-entry').style.display = 'block';
+        $('ol-nickname').value = load(KEY.nickname) || '';
+        $('ol-nickname').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('ol-join-btn').click(); });
+        if (!navigator.share) $('ol-share-btn').style.display = 'none';
+        const id = RoomClient.roomIdFromHash();
+        if (id) enter(id);
+    }
+
+    function showOnline(view) {
+        $('setup').style.display = 'none';
+        $('online').style.display = 'block';
+        $('ol-join').style.display = view === 'join' ? 'block' : 'none';
+        $('ol-room').style.display = view === 'room' ? 'block' : 'none';
+    }
+
+    function openCreate() {
+        roomId = null;
+        openJoinForm('방 만들기', '방 만들기', true);
+    }
+
+    function enter(id) {
+        roomId = id;
+        if (RoomClient.hasJoined(id)) connect();
+        else openJoinForm('👻 네온 고스트 방에 초대받았어요', '들어가기', false);
+    }
+
+    function openJoinForm(title, button, create) {
+        showOnline('join');
+        $('ol-join-title').textContent = title;
+        $('ol-join-error').textContent = '';
+        const btn = $('ol-join-btn');
+        btn.textContent = button;
+        btn.disabled = false;
+        btn.onclick = () => submitJoin(create);
+        $('ol-nickname').focus();
+    }
+
+    async function submitJoin(create) {
+        const nickname = $('ol-nickname').value.trim();
+        if (!nickname) { $('ol-join-error').textContent = '닉네임을 적어 주세요.'; return; }
+        const btn = $('ol-join-btn');
+        btn.disabled = true;
+        try {
+            const res = create ? await RoomClient.create(GAME, nickname) : await RoomClient.join(roomId, nickname);
+            roomId = res.room.id;
+            store(KEY.nickname, nickname);
+            history.replaceState(null, '', `#room=${roomId}`);
+            connect();
+        } catch (e) {
+            $('ol-join-error').textContent = e.message;
+            btn.disabled = false;
+        }
+    }
+
+    function cancel() {
+        roomId = null;
+        history.replaceState(null, '', location.pathname);
+        $('online').style.display = 'none';
+        $('setup').style.display = 'block';
+    }
+
+    function connect() {
+        showOnline('room');
+        card = load(KEY.card + roomId);
+        myVote = load(KEY.vote + roomId);
+        secret = load(KEY.secret + roomId);
+        conn = RoomClient.connect(roomId, { onWelcome, onState, onMessage, onMembers, onStatus, onError });
+    }
+
+    // ── 서버에서 온 것 ──────────────────────────────────────
+    function onWelcome(msg) {
+        me = msg.you;
+        members = msg.room.members;
+        state = msg.state;
+        // 서버를 다시 띄우면 공유 상태가 사라진다. 방장이 보관해 둔 마지막 상태로 되살린다.
+        if (!state && isHost()) {
+            const saved = load(KEY.state + roomId);
+            if (saved) publish(saved);
+        }
+        ensureCard();
+        render();
+    }
+
+    function onState(next) {
+        state = next;
+        ensureCard();
+        render();
+    }
+
+    function onMembers(msg) {
+        if (msg.type === 'member_joined') members = [...members.filter((m) => m.id !== msg.member.id), msg.member];
+        if (msg.type === 'member_left') members = members.filter((m) => m.id !== msg.memberId);
+        if (msg.type === 'presence') {
+            members = members.map((m) => (m.id === msg.memberId ? { ...m, online: msg.online } : m));
+            // 방장이 다시 접속하면 못 받은 카드를 다시 달라고 한다
+            if (msg.online && msg.memberId === hostId()) ensureCard();
+        }
+        if (isHost() && phase() === 'vote') finishIfAllVoted();
+        render();
+    }
+
+    function onMessage(data, from) {
+        if (!data || typeof data !== 'object') return;
+        if (data.kind === 'card' && from === hostId()) receiveCard(data);
+        if (!isHost()) return;
+        if (data.kind === 'need-card') sendCard(from);
+        if (data.kind === 'vote') recordVote(from, data);
+    }
+
+    const STATUS = { connecting: '연결하는 중…', offline: '연결이 끊겼어요. 다시 연결하는 중…', online: '' };
+    const ENDED = {
+        replaced: '다른 화면에서 이 방에 다시 들어와서 여기는 연결을 끊었어요.',
+        left: '방에서 나왔어요.',
+        unauthorized: '방 정보가 맞지 않아요. 링크로 다시 들어와 주세요.',
+        room_closed: '방이 닫혔어요.'
+    };
+
+    function onStatus(status, reason) {
+        if (status !== 'ended') { $('ol-status').textContent = STATUS[status] ?? ''; return; }
+        [KEY.secret, KEY.state, KEY.card, KEY.vote].forEach((k) => drop(k + roomId));
+        conn = null; me = null; members = []; state = null; card = null; myVote = null; secret = null; qrFor = null;
+        cancel();
+        $('online-message').textContent = ENDED[reason] || '방 연결이 끝났어요.';
+    }
+
+    // 잠깐 보여 주고 지우는 안내 (서버가 보낸 오류 안내도 여기로 온다)
+    function flash(message) {
+        $('ol-status').textContent = message;
+        setTimeout(() => { if ($('ol-status').textContent === message) $('ol-status').textContent = ''; }, 3000);
+    }
+    const onError = flash;
+
+    // ── 카드 ────────────────────────────────────────────────
+    function receiveCard(data) {
+        if (data.round !== state?.round) return;
+        card = data;
+        store(KEY.card + roomId, card);
+        render();
+    }
+
+    function ensureCard() {
+        if (!state || !['word', 'vote'].includes(phase()) || !isPlayer()) return;
+        if (card?.round === state.round) return;
+        if (isHost()) sendCard(me.id);
+        else if (hostId()) conn?.sendTo(hostId(), { kind: 'need-card', round: state.round });
+    }
+
+    function toggleCard() {
+        cardOpen = !cardOpen;
+        render();
+    }
+
+    // ── 방장 진행 ───────────────────────────────────────────
+    function publish(next) {
+        state = next;
+        store(KEY.state + roomId, next);
+        conn?.setState(next);
+        render();
+    }
+
+    function shuffle(list) {
+        const a = [...list];
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function hostStart() {
+        if (!isHost()) return;
+        const online = members.filter((m) => m.online);
+        if (online.length < 3) return;
+        // 설명 순서도 겸하도록 섞어 둔다
+        const roster = shuffle(online).map((m) => ({ id: m.id, nickname: m.nickname }));
+        const numGhosts = roster.length >= 6 ? Math.min(Math.floor(roster.length / 3), +$('ol-ghost-count').value || 1) : 1;
+        const pick = wordPool[Math.floor(Math.random() * wordPool.length)];
+        const round = (state?.round || 0) + 1;
+        secret = { round, word: pick.w, category: pick.cat, ghosts: shuffle(roster).slice(0, numGhosts).map((p) => p.id), votes: {} };
+        store(KEY.secret + roomId, secret);
+        cardOpen = false;
+        myVote = null;
+        drop(KEY.vote + roomId);
+        publish({ phase: 'word', round, players: roster, ghostCount: numGhosts, voted: [] });
+        roster.forEach((p) => sendCard(p.id));
+    }
+
+    function sendCard(memberId) {
+        if (!secret || secret.round !== state?.round || !players().some((p) => p.id === memberId)) return;
+        const ghost = secret.ghosts.includes(memberId);
+        const data = { kind: 'card', round: secret.round, ghost, word: ghost ? null : secret.word, category: secret.category };
+        if (memberId === me.id) receiveCard(data);
+        else conn?.sendTo(memberId, data);
+    }
+
+    function hostStartVote() {
+        if (isHost() && phase() === 'word') publish({ ...state, phase: 'vote', voted: [] });
+    }
+
+    function recordVote(voterId, data) {
+        if (phase() !== 'vote' || !secret || data.round !== state.round) return;
+        const ids = players().map((p) => p.id);
+        if (!ids.includes(voterId) || !ids.includes(data.target) || data.target === voterId) return;
+        secret.votes[voterId] = data.target;
+        store(KEY.secret + roomId, secret);
+        publish({ ...state, voted: Object.keys(secret.votes) });
+        finishIfAllVoted();
+    }
+
+    // 판 도중 방을 나간 사람은 기다리지 않는다
+    function finishIfAllVoted() {
+        const remaining = players().filter((p) => members.some((m) => m.id === p.id));
+        if (secret && remaining.length && remaining.every((p) => p.id in secret.votes)) hostFinish();
+    }
+
+    function hostFinish() {
+        if (!isHost() || phase() !== 'vote' || !secret) return;
+        const counts = Object.fromEntries(players().map((p) => [p.id, 0]));
+        Object.values(secret.votes).forEach((target) => { if (target in counts) counts[target]++; });
+        publish({ ...state, phase: 'result', result: { ghosts: secret.ghosts, word: secret.word, category: secret.category, counts } });
+    }
+
+    function hostNextRound() {
+        if (!isHost()) return;
+        secret = null;
+        drop(KEY.secret + roomId);
+        publish({ phase: 'lobby', round: state?.round || 0 });
+    }
+
+    // ── 참가자 ──────────────────────────────────────────────
+    function vote(target) {
+        if (phase() !== 'vote' || !isPlayer() || myVote?.round === state.round) return;
+        myVote = { round: state.round, target };
+        store(KEY.vote + roomId, myVote);
+        if (isHost()) recordVote(me.id, myVote);
+        else if (!conn?.sendTo(hostId(), { kind: 'vote', ...myVote })) {
+            myVote = null;
+            drop(KEY.vote + roomId);
+            flash('연결이 끊겨 투표를 보내지 못했어요. 다시 눌러 주세요.');
+        }
+        render();
+    }
+
+    async function leave() {
+        if (!roomId) return;
+        try {
+            if (isHost()) {
+                if (!confirm('방을 닫을까요? 모두의 연결이 끊겨요.')) return;
+                await RoomClient.closeRoom(roomId);
+            } else {
+                await RoomClient.leave(roomId);
+            }
+        } catch (e) {
+            flash(e.message);
+        }
+    }
+
+    function copyLink() {
+        const url = RoomClient.shareUrl(roomId);
+        navigator.clipboard?.writeText(url)
+            .then(() => flash('링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'))
+            .catch(() => prompt('이 링크를 복사해 주세요', url));
+    }
+
+    function shareLink() {
+        navigator.share?.({ title: '네온 고스트', text: '👻 네온 고스트 같이 해요! 링크를 열고 닉네임을 적으면 들어와요.', url: RoomClient.shareUrl(roomId) }).catch(() => {});
+    }
+
+    // ── 화면 ────────────────────────────────────────────────
+    function render() {
+        if (!me) return;
+        const current = phase();
+        ['lobby', 'word', 'vote', 'result'].forEach((v) => { $(`ol-${v}`).style.display = v === current ? 'block' : 'none'; });
+        $('ol-leave-btn').textContent = isHost() ? '방 닫기' : '방 나가기';
+        if (current === 'lobby') renderLobby();
+        if (current === 'word') renderWord();
+        if (current === 'vote') renderVote();
+        if (current === 'result') renderResult();
+    }
+
+    function renderLobby() {
+        const url = RoomClient.shareUrl(roomId);
+        $('ol-link').textContent = url;
+        if (qrFor !== url && typeof QRCode !== 'undefined') {
+            $('ol-qr').innerHTML = '';
+            new QRCode($('ol-qr'), { text: url, width: 336, height: 336, correctLevel: QRCode.CorrectLevel.M });
+            qrFor = url;
+        }
+        const online = members.filter((m) => m.online).length;
+        $('ol-count').textContent = `(${online}/${members.length}명 접속 · 최대 20명)`;
+        $('ol-members').innerHTML = members.map((m) =>
+            `<li class="${m.id === me.id ? 'me' : ''}"><span class="ol-dot ${m.online ? 'on' : ''}"></span>${m.host ? '👑 ' : ''}${escapeHtml(m.nickname)}</li>`
+        ).join('');
+
+        $('ol-host-controls').style.display = isHost() ? 'block' : 'none';
+        $('ol-ghost-area').style.display = online >= 6 ? 'block' : 'none';
+        $('ol-start-btn').disabled = online < 3;
+        $('ol-lobby-hint').textContent = isHost()
+            ? (online < 3 ? '3명 이상 접속하면 시작할 수 있어요. 시작할 때 접속해 있는 사람만 참여해요.' : '모두 들어왔으면 시작하세요!')
+            : '방장이 시작하기를 기다리고 있어요.';
+    }
+
+    function renderWord() {
+        const text = $('ol-word-text');
+        if (!isPlayer()) {
+            text.className = 'word-text';
+            text.innerHTML = '<span style="font-size:1.3rem">👀 이번 판은 구경 중</span>';
+            $('ol-word-hint').textContent = '다음 판부터 함께해요.';
+        } else if (card?.round !== state.round) {
+            text.className = 'word-text';
+            text.innerHTML = '<span style="font-size:1.3rem">제시어를 받는 중…</span>';
+            $('ol-word-hint').textContent = '방장 폰이 연결되어 있어야 받을 수 있어요.';
+        } else if (!cardOpen) {
+            text.className = 'word-text';
+            text.innerHTML = '<span style="font-size:1.5rem">🙈 눌러서 확인</span>';
+            $('ol-word-hint').textContent = '옆 사람에게 보이지 않게 확인하세요. 다시 누르면 가려져요.';
+        } else {
+            text.className = card.ghost ? 'word-text ghost-text' : 'word-text';
+            text.innerHTML = card.ghost
+                ? `당신은 고스트!<br><span style="font-size:1.1rem;font-weight:600;opacity:.85">카테고리: ${escapeHtml(card.category)}</span>`
+                : `${escapeHtml(card.word)}<br><span style="font-size:1.1rem;font-weight:600;opacity:.6">카테고리: ${escapeHtml(card.category)}</span>`;
+            $('ol-word-hint').textContent = '확인했으면 다시 눌러 가려 두세요.';
+        }
+        $('ol-order').innerHTML = players().map((p, i) => `${i + 1}. ${escapeHtml(p.nickname)}${p.id === me.id ? ' (나)' : ''}`).join('<br>');
+        $('ol-vote-start-btn').style.display = isHost() ? 'inline-block' : 'none';
+    }
+
+    function renderVote() {
+        const voted = state.voted || [];
+        $('ol-progress').textContent = `${voted.length} / ${players().length}명 투표`;
+        const done = voted.includes(me.id) || myVote?.round === state.round;
+        const grid = $('ol-vote-grid');
+        grid.innerHTML = '';
+        if (!isPlayer()) {
+            $('ol-vote-hint').textContent = '👀 이번 판은 구경 중이에요.';
+        } else if (done) {
+            const target = myVote?.round === state.round ? `${nameOf(myVote.target)}에게 ` : '';
+            $('ol-vote-hint').textContent = `✅ ${target}투표했어요. 다른 사람을 기다리는 중…`;
+        } else {
+            $('ol-vote-hint').textContent = '고스트라고 생각하는 사람을 고르세요. 누가 누구를 골랐는지는 공개되지 않아요.';
+            players().filter((p) => p.id !== me.id).forEach((p) => {
+                const btn = document.createElement('button');
+                btn.className = 'vote-btn';
+                btn.textContent = p.nickname;
+                btn.onclick = () => vote(p.id);
+                grid.appendChild(btn);
+            });
+        }
+        $('ol-finish-btn').style.display = isHost() ? 'inline-block' : 'none';
+        $('ol-finish-btn').disabled = voted.length === 0;
+    }
+
+    function renderResult() {
+        const { ghosts, word, category, counts } = state.result;
+        const max = Math.max(...Object.values(counts));
+        const top = Object.keys(counts).filter((id) => counts[id] === max);
+        const caught = top.filter((id) => ghosts.includes(id));
+        // 폰 한 대 모드(showResult)와 같은 판정: 최다 득표자가 혼자이고 고스트여야 찾은 것
+        let html;
+        if (top.length === 1 && caught.length === 1) html = '<span style="color:#17723c">🎉 고스트를 찾았습니다!</span>';
+        else if (top.length > 1 && caught.length > 0) html = '<span style="color:#82590e">🤝 동표 발생! 고스트 생존</span>';
+        else html = '<span style="color:#c01524">😈 고스트가 생존했습니다!</span>';
+        $('ol-result-text').innerHTML = html;
+        const tally = players().map((p) => `${escapeHtml(p.nickname)}:${counts[p.id] || 0}표`).join(' · ');
+        $('ol-answer-text').innerHTML =
+            `고스트: ${ghosts.map((id) => escapeHtml(nameOf(id))).join(', ')} · 제시어: ${escapeHtml(word)} (${escapeHtml(category)})<br><span style="font-size:.95rem;opacity:.8">개표 — ${tally}</span>`;
+        $('ol-again-btn').style.display = isHost() ? 'inline-block' : 'none';
+        $('ol-result-hint').textContent = isHost() ? '' : '방장이 다음 판을 시작하면 이어서 해요.';
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+
+    return { openCreate, cancel, hostStart, hostStartVote, hostFinish, hostNextRound, toggleCard, copyLink, shareLink, leave };
+})();
+</script>
     <script type="application/json" id="game-rules">
 {
  "title": "네온 고스트",
- "players": "3~30인",
+ "players": "3~30인 (각자 폰으로는 3~20인)",
  "time": "약 10분",
  "goal": "제시어를 모르는 고스트를 찾아내세요.",
  "steps": [
-  "참가자 수를 정하고 폰을 돌려가며 제시어(또는 고스트 카테고리)를 확인합니다.",
+  "참가자 수를 정하고 폰을 돌려가며 제시어(또는 고스트 카테고리)를 확인합니다. '각자 폰으로 하기'를 고르면 방 링크로 모여 각자 자기 폰으로 받습니다.",
   "돌아가며 제시어를 직접 말하지 않고 한 마디씩 설명합니다.",
   "토론 후 한 명씩 폰을 넘겨가며 비밀 투표를 진행합니다.",
   "최다 득표자가 고스트면 승리, 아니거나 동표면 고스트가 살아남습니다."
  ],
  "tips": [
   "고스트는 카테고리를 단서로 아는 척 섞여 들어가야 합니다.",
-  "비밀 투표 시 폰을 넘겨 혼자 화면을 보고 투표하세요!"
+  "비밀 투표 시 폰을 넘겨 혼자 화면을 보고 투표하세요!",
+  "각자 폰으로 할 때는 방장 폰이 진행을 맡으니, 방장은 게임이 끝날 때까지 화면을 닫지 마세요."
  ]
 }
 </script>
