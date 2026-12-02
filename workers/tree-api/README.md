@@ -10,7 +10,7 @@
 | 테이블 | 내용 |
 |---|---|
 | `trees` | 트리 상태(장식·물 준 날), 주인 이름, 모드, 짝꿍 연결. 주인 토큰은 SHA-256 해시만 |
-| `gifts` | 친구가 단 장식과 메시지. 메시지는 **그해 12/25 0시(KST) 전에는 주인에게도 내려주지 않음** |
+| `gifts` | 친구가 단 장식과 메시지, 편지 스티커(`sticker` 0~11), 손그림(`art`). 메시지는 **그해 12/25 0시(KST) 전에는 주인에게도 내려주지 않음** (스티커·그림은 그 전에도 내려줌) |
 | `forests` | 숲 이름·연도·참여 ID(`code`, 6글자, 0·O·1·I·L 없음) |
 | `forest_members` | 트리–숲 연결. 트리 하나로 숲 5개까지, 숲 하나에 12그루까지 (#147) |
 | `limits` | IP 해시 기준 하루 횟수 제한 (트리 20, 선물 30, 숲 10, 짝꿍 코드 20, 참여 ID로 찾기 30) |
@@ -24,7 +24,7 @@
 | `GET /trees/:id` | — | 공개 보기 (+ `partnerName`) |
 | `GET /trees/:id/private` | 토큰 | 전체 상태 + 선물(25일 이후 메시지) + 짝꿍 공개 보기 + 내 숲 목록 `forests: [{id, name, year, code, count}]` |
 | `PUT /trees/:id` `{state, rev, owner?, mode?}` | 토큰 | 저장. `rev`가 낡으면 409 + 최신 상태 |
-| `POST /trees/:id/gifts` `{type, sender, message}` | — | 친구가 장식 달기 (선물용 12종, 메시지 80자) |
+| `POST /trees/:id/gifts` `{type, sender, message, sticker?, art?}` | — | 친구가 장식 달기 (선물용 12종·이모지·손그림 `a.…`+`art` 1300자 이하, 메시지 80자, 스티커 0~11) |
 | `POST /trees/:id/pair-code` | 토큰 | 커플 초대 코드 (7일) |
 | `POST /trees/:id/pair` `{partnerId, code}` 또는 `{partnerId, legacy:true}` | 토큰 | 짝 맺기 (숲에 있는 트리도 돼요) |
 | `POST /forests` `{treeId, name, year, id?}` | 트리 토큰 | 숲 만들고 합류 → `{id, name, year, code}`. 숲 이름은 겹쳐도 돼요 |

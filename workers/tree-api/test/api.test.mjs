@@ -84,7 +84,7 @@ test('트리 만들기·토큰 인증·저장 충돌', async () => {
     const gifts = Array.from({ length: 200 }, (_, i) => ({ uid: `u${String(i).padStart(5, '0')}`, type: 'e.6🐶', src: 'gift', from: '친구이름열자까지다', gid: `g${String(i).padStart(11, '0')}`, sv: 1, hasMsg: true }));
     const full = await call('PUT', `/trees/${t.id}`, { token: t.token, body: { state: state({ tray: gifts, gifts: gifts.map((g) => g.gid) }), rev: 2 } });
     assert.equal(full.status, 200);
-    const big = await call('PUT', `/trees/${t.id}`, { token: t.token, body: { state: state({ pad: 'x'.repeat(70000) }), rev: 3 } });
+    const big = await call('PUT', `/trees/${t.id}`, { token: t.token, body: { state: state({ pad: 'x'.repeat(170000) }), rev: 3 } });
     assert.equal(big.status, 413);
     const dup = await call('POST', '/trees', { body: { id: t.id, owner: '누구', mode: 'solo', year: 2026, state: state() }, now: NOV });
     assert.equal(dup.status, 409);
@@ -132,6 +132,40 @@ test('선물: 이모지 장식은 이모지 한 글자만 받음', async () => {
     }
     const priv = await call('GET', `/trees/${t.id}/private`, { token: t.token, now: XMAS_EVE });
     assert.deepEqual(priv.data.gifts.map((g) => g.type), okTypes);
+});
+
+test('선물: 편지 스티커와 손그림 장식 (스티커·그림은 25일 전에도, 메시지는 잠김)', async () => {
+    const t = await makeTree('스티커');
+    const art = '3' + 'a5b6c7d8e9' + 'z' + '6' + '0a0b0c';
+    const ok = await call('POST', `/trees/${t.id}/gifts`, { body: { type: 'a.k3x9', art, sticker: 4, sender: '지은', message: '메리!' }, now: NOV });
+    assert.equal(ok.status, 201, JSON.stringify(ok.data));
+    const plain = await call('POST', `/trees/${t.id}/gifts`, { body: { type: 'g-cat', sender: '현우', message: '' }, now: NOV });
+    assert.equal(plain.status, 201);
+    const noArt = await call('POST', `/trees/${t.id}/gifts`, { body: { type: 'a.k3x9', sender: '지은' }, now: NOV });
+    assert.equal(noArt.status, 400, '그림 없는 손그림 장식은 안 됨');
+    const badArt = await call('POST', `/trees/${t.id}/gifts`, { body: { type: 'a.k3x9', art: 'A<B>', sender: '지은' }, now: NOV });
+    assert.equal(badArt.status, 400);
+    const bigArt = await call('POST', `/trees/${t.id}/gifts`, { body: { type: 'a.k3x9', art: 'a'.repeat(1301), sender: '지은' }, now: NOV });
+    assert.equal(bigArt.status, 400);
+    const badSticker = await call('POST', `/trees/${t.id}/gifts`, { body: { type: 'g-cat', sticker: 12, sender: '지은' }, now: NOV });
+    assert.equal(badSticker.status, 400);
+
+    const before = await call('GET', `/trees/${t.id}/private`, { token: t.token, now: XMAS_EVE });
+    const g = before.data.gifts.find((x) => x.type === 'a.k3x9');
+    assert.equal(g.sticker, 4);
+    assert.equal(g.art, art);
+    assert.equal(g.message, undefined, '메시지는 25일 전엔 잠김');
+    const p2 = before.data.gifts.find((x) => x.type === 'g-cat');
+    assert.equal(p2.sticker, undefined);
+    assert.equal(p2.art, undefined);
+
+    // 주인이 단 손그림 장식은 공개 보기에도 그림이 같이 나간다 (다른 장식엔 art가 없다)
+    const st = state({ hung: [{ uid: 'd1', type: 'a.k3x9', art, src: 'gift', from: '지은', a: 10, h: 300 }, { uid: 'd2', type: 'ball-red', art, src: 'self', a: 40, h: 400 }] });
+    const put = await call('PUT', `/trees/${t.id}`, { token: t.token, body: { state: st, rev: 1 } });
+    assert.equal(put.status, 200, JSON.stringify(put.data));
+    const pub = await call('GET', `/trees/${t.id}`);
+    assert.equal(pub.data.hung[0].art, art);
+    assert.equal(pub.data.hung[1].art, undefined);
 });
 
 test('선물 하루 제한 (같은 IP 30개)', async () => {

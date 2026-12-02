@@ -12,7 +12,7 @@
 
 const KST = 9 * 3600 * 1000;
 const DAY = 24 * 3600 * 1000;
-const MAX_STATE = 64 * 1024;   // 선물 200개(장식 하나 약 120자)도 들어가게
+const MAX_STATE = 160 * 1024;  // 선물 200개(장식 하나 약 120자) + 손그림 장식(하나 1300자 이하)도 들어가게
 const MAX_FOREST = 12;          // 숲 하나에 트리
 const MAX_TREE_FORESTS = 5;     // 트리 하나가 들어갈 수 있는 숲
 const MAX_GIFTS = 200;
@@ -23,6 +23,10 @@ const GIFT_TYPES = new Set(['g-present', 'g-letter', 'g-cocoa', 'g-cupcake', 'g-
 // 이모지 장식: "e." + 꾸밈 번호(0~b) + 이모지 한 글자. 이모지 문자만 받는다(글자·기호·공백 X).
 const EMO_OK = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f|[\u{e0020}-\u{e007f}])+$/u;
 const PICTO = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+// 손그림 장식: 종류 "a." + 그림 해시(36진수), 획 문자열은 art 칸에 따로 (36진수 글자만: 획 머리 1글자 + 점마다 2글자, 획 사이 'z')
+const ART_TYPE = /^a\.[0-9a-z]{1,8}$/;
+const ART_RE = /^[0-9a-z]{3,1300}$/;
+const N_STICKERS = 12;
 function isGiftType(t) {
     if (GIFT_TYPES.has(t)) return true;
     const m = typeof t === 'string' && t.length <= 24 && /^e\.[0-9ab](.+)$/u.exec(t);
@@ -162,7 +166,8 @@ function publicOrn(o) {
     } else if (isInt(o.slot, 0, 29)) {
         pos = { slot: o.slot };
     } else return null;
-    return { ...pos, type: o.type, src: SRC.has(o.src) ? o.src : 'self', ...(o.src === 'gift' && typeof o.from === 'string' ? { from: o.from.slice(0, 10) } : {}) };
+    const art = ART_TYPE.test(o.type) && typeof o.art === 'string' && ART_RE.test(o.art) ? { art: o.art } : {};
+    return { ...pos, type: o.type, src: SRC.has(o.src) ? o.src : 'self', ...(o.src === 'gift' && typeof o.from === 'string' ? { from: o.from.slice(0, 10) } : {}), ...art };
 }
 
 // 공개 보기: 주인 state에서 그림에 필요한 것만 골라낸다. 메시지·선물ID·바구니는 빼고, 선물 보낸 사람 닉네임만 남긴다.
@@ -221,8 +226,9 @@ async function getPrivate(req, env, id) {
     const now = nowOf(req, env);
     const row = await authTree(env, req, id);
     const open = now >= unlockAt(row.year);
-    const gifts = (await env.DB.prepare('SELECT id, type, sender, message, created_at FROM gifts WHERE tree_id = ?1 ORDER BY created_at').bind(id).all()).results
-        .map((g) => ({ id: g.id, type: g.type, sender: g.sender, hasMessage: Boolean(g.message), createdAt: g.created_at, ...(open && g.message ? { message: g.message } : {}) }));
+    // 스티커와 그림은 25일 전에도 내려준다 (메시지만 잠김)
+    const gifts = (await env.DB.prepare('SELECT id, type, sender, message, created_at, sticker, art FROM gifts WHERE tree_id = ?1 ORDER BY created_at').bind(id).all()).results
+        .map((g) => ({ id: g.id, type: g.type, sender: g.sender, hasMessage: Boolean(g.message), createdAt: g.created_at, ...(g.sticker != null ? { sticker: g.sticker } : {}), ...(g.art ? { art: g.art } : {}), ...(open && g.message ? { message: g.message } : {}) }));
     const visits = (await env.DB.prepare('SELECT day, nick FROM visits WHERE tree_id = ?1 ORDER BY created_at, rowid LIMIT ?2').bind(id, MAX_VISITS).all()).results
         .map((v) => [v.day, v.nick]);
     const out = { tree: { id: row.id, owner: row.owner, mode: row.mode, year: row.year, rev: row.rev, state: JSON.parse(row.state), partnerId: row.partner_id }, forests: await forestsOf(env, id), gifts, visits, unlockAt: unlockAt(row.year), now };
@@ -259,15 +265,19 @@ async function addGift(req, env, id) {
     const now = nowOf(req, env);
     const row = await loadTree(env, id);
     const b = await body(req);
-    if (!isGiftType(b.type)) throw new HttpError(400, '보낼 수 없는 장식이에요.');
+    const drawn = typeof b.type === 'string' && ART_TYPE.test(b.type);
+    if (!drawn && !isGiftType(b.type)) throw new HttpError(400, '보낼 수 없는 장식이에요.');
+    if (drawn && !(typeof b.art === 'string' && ART_RE.test(b.art))) throw new HttpError(400, '그림이 비었거나 너무 커요.');
+    const art = drawn ? b.art : '';
+    const sticker = b.sticker == null ? null : isInt(b.sticker, 0, N_STICKERS - 1) ? b.sticker : (() => { throw new HttpError(400, '없는 스티커예요.'); })();
     const sender = str(b.sender, 10, '보내는 사람');
     const message = str(b.message, 80, '메시지', { required: false });
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM gifts WHERE tree_id = ?1').bind(id).first();
     if (n >= MAX_GIFTS) throw new HttpError(409, '이 트리는 장식을 더 받을 수 없어요.');
     await limit(env, req, 'gift', now);
     const gid = rid(12);
-    await env.DB.prepare('INSERT INTO gifts (id, tree_id, type, sender, message, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
-        .bind(gid, row.id, b.type, sender, message, now).run();
+    await env.DB.prepare('INSERT INTO gifts (id, tree_id, type, sender, message, created_at, sticker, art) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
+        .bind(gid, row.id, b.type, sender, message, now, sticker, art).run();
     return json({ id: gid }, 201);
 }
 
