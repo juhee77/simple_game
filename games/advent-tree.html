@@ -1472,6 +1472,103 @@
             font-weight: 700;
         }
 
+        /* 손그림 장식 그리기 (#101) */
+        .draw-wrap {
+            display: grid;
+            place-items: center;
+            padding: 14px;
+            border-radius: var(--r-md);
+            background: radial-gradient(circle at 50% 40%, #1d4a35, #0d2a1e);
+        }
+
+        .draw-cv {
+            width: min(240px, 70vw);
+            aspect-ratio: 1;
+            border-radius: 50%;
+            touch-action: none;
+            cursor: crosshair;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+        }
+
+        .draw-tools {
+            display: grid;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .draw-colors {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .draw-col {
+            width: 34px;
+            height: 34px;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            background: var(--c);
+            box-shadow: 0 0 0 1px var(--border);
+            cursor: pointer;
+        }
+
+        .draw-col[aria-pressed="true"] {
+            box-shadow: 0 0 0 3px var(--accent);
+        }
+
+        /* 편지 스티커 (#91) */
+        .stk-pick {
+            clear: both;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .stk-opt {
+            min-width: 40px;
+            height: 40px;
+            padding: 0 8px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--r-md);
+            background: var(--surface);
+            font: inherit;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .stk-opt[data-i="-1"] {
+            font-size: .8rem;
+            font-weight: 700;
+            color: var(--text-2);
+        }
+
+        .stk-opt[aria-pressed="true"] {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .ib-paper,
+        .lt-paper {
+            position: relative;
+        }
+
+        .stk {
+            position: absolute;
+            top: -10px;
+            right: -6px;
+            font-size: 1.6rem;
+            transform: rotate(14deg);
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25));
+            pointer-events: none;
+        }
+
+        .stk.big {
+            top: -16px;
+            right: -10px;
+            font-size: 2.4rem;
+        }
+
         .emo-make {
             display: flex;
             gap: 14px;
@@ -1998,7 +2095,7 @@
   "이름을 적고 키우는 방식(나만의 · 커플 · 우리 숲)을 골라 트리를 심어요. 시즌 전에 미리 심어 둘 수 있어요.",
   "11월 27일부터 크리스마스까지 하루 한 번 💧 물을 주고, 🎁 오늘의 캡슐을 열어 장식을 뽑아요. 매일 오면 희귀·전설 장식이 잘 나와요.",
   "바구니의 장식을 누른 뒤 트리에서 달 곳을 누르면 달려요. 트리를 좌우로 밀면 빙글 돌아가고, 달린 장식은 끌어서 옮기거나 눌러서 크기·기울기를 바꿀 수 있어요. 물을 줄수록 트리가 자라고 달 수 있는 장식이 늘어나요.",
-  "🎁 장식 받기 링크를 친구에게 보내면, 친구가 장식과 메시지를 골라 다시 보내 줘요. 준비된 장식 말고 😀 이모지로 직접 만들어 보낼 수도 있어요. 메시지는 12월 25일에 열려요.",
+  "🎁 장식 받기 링크를 친구에게 보내면, 친구가 장식과 메시지를 골라 다시 보내 줘요. 준비된 장식 말고 😀 이모지나 ✏️ 손그림으로 직접 만들어 보낼 수도 있어요. 편지 스티커를 하나 붙이면 25일 전에도 스티커는 보여요. 메시지는 12월 25일에 열려요.",
   "커플 트리는 서로 물방울 링크를 보내요. 같은 날 둘 다 물을 주면 하트 장식이 생겨요.",
   "우리 숲은 단톡방에 트리 소식 링크를 올려요. 모두 합쳐 물을 많이 주면 숲에 눈이 내려요.",
   "트리 하나로 숲 5개까지 들어가고 짝꿍도 맺을 수 있어요. 트리 위 탭(🎄 내 트리 · 💑 짝꿍 · 🌲 숲)으로 모임을 오가고, ＋ 모임에서 참여 ID(6글자)로 숲에 들어가거나 새 숲을 만들어요.",
@@ -2402,10 +2499,53 @@
             return m && isEmoji(m[2]) ? { style: parseInt(m[1], 36), e: m[2] } : null;
         }
         const emoType = (style, e) => `e.${style.toString(36)}${e}`;
+
+        // ── 손그림 장식 (#101) ── 종류 "a." + 그림 해시, 획 문자열은 장식의 art 칸에 둔다.
+        // art = 획들을 'z'로 이음. 획 = 머리 1글자(색×2+굵기, 36진수) + 점마다 2글자(x, y: 0~34를 36진수)
+        const ART_COLORS = ['#1f2937', '#dc2626', '#16a34a', '#2563eb', '#f59e0b', '#ec4899'];
+        const ART_WIDTH = [1.1, 2.1];
+        const ART_N = 35;   // 격자 0~34
+        const ART_MAX = 1300;
+        const ART_RE = /^[0-9a-z]{3,1300}$/;
+        const ART_TYPE = /^a\.[0-9a-z]{1,8}$/;
+        const ART = new Map();   // 종류 → 획 문자열
+        const artType = (art) => `a.${hash32(art).toString(36)}`;
+        // 장식에 그림이 있으면 등록해 둔다 (그림 그리기·캐시 이미지가 종류로 찾아 쓴다)
+        function regArt(o) {
+            if (o && typeof o.art === 'string' && ART_RE.test(o.art) && ART_TYPE.test(o.type || '')) {
+                if (artType(o.art) !== o.type) o.type = artType(o.art);
+                ART.set(o.type, o.art);
+            }
+            return o;
+        }
+        function artStrokes(art) {
+            return (art || '').split('z').filter((x) => x.length >= 3 && x.length % 2 === 1).map((x) => {
+                const h = parseInt(x[0], 36);
+                const pts = [];
+                for (let i = 1; i + 1 < x.length; i += 2) pts.push([Math.min(34, parseInt(x[i], 36)), Math.min(34, parseInt(x[i + 1], 36))]);
+                return { c: ART_COLORS[Math.floor(h / 2)] || ART_COLORS[0], w: ART_WIDTH[h % 2] || ART_WIDTH[0], pts };
+            });
+        }
+        // 그림 획 → SVG 경로 (중심 0,0 / 반지름 r 안쪽 네모에 맞춘다)
+        function artPathsSvg(art, r = 6.8) {
+            const k = (2 * r) / (ART_N - 1);
+            const P = ([x, y]) => `${(x * k - r).toFixed(2)} ${(y * k - r).toFixed(2)}`;
+            return artStrokes(art).map((st) => `<path d="M${P(st.pts[0])}${st.pts.length > 1 ? st.pts.slice(1).map((q) => `L${P(q)}`).join('') : 'l.01 0'}" stroke="${st.c}" stroke-width="${(st.w * r / 6.8).toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+        }
+        const drawnBall = (art) => `${hook(-13)}${CAP}<circle r="9.6" fill="#fffaf0" stroke="#e8c76a" stroke-width=".9"/>${art ? artPathsSvg(art) : emoT('✏️', 9, 0.8)}<circle r="9.6" fill="none" stroke="#fff" stroke-width=".6" opacity=".6"/>${SHINE}`;
+
         const ORN_CACHE = new Map();
         // 장식 정보 (기본 장식이든 이모지 장식이든). 모르는 종류면 null
         function ornDef(type) {
             if (BY_ID[type]) return BY_ID[type];
+            if (typeof type === 'string' && ART_TYPE.test(type)) {
+                const art = ART.get(type);
+                // 그림을 아직 모르면 연필 볼로 (캐시에 넣지 않아서 그림이 오면 바로 바뀐다)
+                if (!art) return { id: type, name: '✏️ 손그림 장식', tier: 'gift', svg: ornamentize(drawnBall(''), -13, false) };
+                let a = ORN_CACHE.get(type);
+                if (!a) { a = { id: type, name: '✏️ 손그림 장식', tier: 'gift', svg: ornamentize(drawnBall(art), -13, false), art }; ORN_CACHE.set(type, a); }
+                return a;
+            }
             let d = ORN_CACHE.get(type);
             if (d === undefined) {
                 const m = emoOf(type);
@@ -2414,7 +2554,12 @@
             }
             return d;
         }
-        const isGiftType = (t) => GIFT_TYPES.includes(t) || Boolean(emoOf(t));
+        const isGiftType = (t) => GIFT_TYPES.includes(t) || Boolean(emoOf(t)) || (ART_TYPE.test(t || '') && ART.has(t));
+
+        // ── 편지 스티커 (#91) ── 메시지 칸 아래에서 하나 고르면 편지지 귀퉁이에 붙는다. 25일 전에도 스티커는 보인다.
+        const STICKERS = ['🍪', '⛄', '🧤', '🎀', '🦌', '☕', '🕯️', '🐻', '🍬', '⭐', '🔔', '🧦'];
+        const stkOf = (o) => (Number.isInteger(o?.stk) && STICKERS[o.stk] ? STICKERS[o.stk] : '');
+        const stkHtml = (o, cls = 'stk') => (stkOf(o) ? `<span class="${cls}" aria-label="스티커 ${stkOf(o)}">${stkOf(o)}</span>` : '');
         // 입력한 글에서 마지막 이모지 한 글자 (피부색·국기·ZWJ 묶음도 한 글자로)
         const SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
         function lastEmoji(text) {
@@ -3321,6 +3466,7 @@
 
         // 불러온 트리를 지금 형식으로: 달린 장식은 위치를 맞추고, 위치를 모르는 장식은 바구니로
         function fixTree(st) {
+            [...(st.hung || []), ...(st.tray || [])].forEach(regArt);
             const hung = [];
             st.hung.forEach((o) => { if (fixOrn(o)) hung.push(o); else if (o && typeof o === 'object') { delete o.a; delete o.h; st.tray.push(o); } });
             st.hung = hung;
@@ -3344,13 +3490,20 @@
         function snapOf(st) {
             let body = '';
             let emo = false;
+            let artLeft = 4000;   // 링크가 너무 길어지지 않게 그림은 합쳐서 4000자까지
             st.hung.slice(0, 40).forEach((o) => {
                 const ix = BY_ID[o.type]?.ix;
                 const m = ix == null ? emoOf(o.type) : null;
-                if ((ix == null && !m) || !Number.isInteger(o.h)) return;
+                const art = ix == null && !m && ART_TYPE.test(o.type || '') && typeof o.art === 'string' && ART_RE.test(o.art) && o.art.length <= artLeft ? o.art : '';
+                if ((ix == null && !m && !art) || !Number.isInteger(o.h)) return;
                 const zr = (o.z ?? 1) * 11 + Math.max(-5, Math.min(5, Math.round((o.r || 0) / 6))) + 5;
                 body += b36(Tree3D.norm(o.a), 2) + b36(Math.min(1000, o.h), 2);
-                if (m) {
+                if (art) {
+                    // 손그림: "y0" + 크기·기울기(1) + 그림 길이(3) + 그림
+                    body += `y0${zr.toString(36)}${b36(art.length, 3)}${art}`;
+                    artLeft -= art.length;
+                    emo = true;
+                } else if (m) {
                     const cps = Array.from(m.e).map((ch) => ch.codePointAt(0));
                     body += `z${m.style.toString(36)}${zr.toString(36)}${cps.length.toString(36)}${cps.map((c) => b36(c, 4)).join('')}`;
                     emo = true;
@@ -3364,7 +3517,7 @@
             const orns = [];
             const src = (c) => (c.tier === 'gift' ? 'gift' : 'self');
             if (s[0] === 'b' || s[0] === 'c') {
-                if (s.length > 1200 || !/^[bc][0-5][01][0-2][0-9a-z]{2}[0-3][0-9a-z]*$/.test(s)) return null;
+                if (s.length > (s[0] === 'c' ? 6000 : 1200) || !/^[bc][0-5][01][0-2][0-9a-z]{2}[0-3][0-9a-z]*$/.test(s)) return null;
                 if (s[0] === 'b' && !/^b.{6}(?:[0-9a-z]{7}){0,40}$/.test(s)) return null;
                 let i = 7;
                 while (i < s.length && orns.length < 40) {
@@ -3374,7 +3527,15 @@
                     const zr = parseInt(s[i + 6], 36);
                     const z = Math.floor(zr / 11);
                     let type = '';
-                    if (s[0] === 'c' && s[i + 4] === 'z') {
+                    let art = '';
+                    if (s[0] === 'c' && s[i + 4] === 'y') {
+                        const n = parseInt(s.slice(i + 7, i + 10), 36);
+                        art = s.slice(i + 10, i + 10 + n);
+                        if (!(n >= 3) || art.length !== n || !ART_RE.test(art)) return null;
+                        type = artType(art);
+                        ART.set(type, art);
+                        i += 10 + n;
+                    } else if (s[0] === 'c' && s[i + 4] === 'z') {
                         const n = parseInt(s[i + 7], 36);
                         if (!(n >= 1 && n <= 8) || i + 8 + n * 4 > s.length) return null;
                         let e = '';
@@ -3386,7 +3547,7 @@
                         i += 7;
                     }
                     const c = ornDef(type);
-                    if (c && a < 360 && h <= 1000 && z <= 2) orns.push({ a, h, z, r: ((zr % 11) - 5) * 6, type, src: src(c) });
+                    if (c && a < 360 && h <= 1000 && z <= 2) orns.push({ a, h, z, r: ((zr % 11) - 5) * 6, type, src: src(c), ...(art ? { art } : {}) });
                 }
                 return { stage: Number(s[1]), lights: s[2] === '1', star: Number(s[3]), face: Math.min(359, parseInt(s.slice(4, 6), 36)), theme: THEME_KEYS[Number(s[6])], orns, boxes: orns.filter((o) => o.src === 'gift').length, mood: 'normal' };
             }
@@ -3569,6 +3730,7 @@
             const withMsg = (o) => (keepMsg.has(o.uid) ? { ...o, msg: keepMsg.get(o.uid) } : o);
             const svHung = Array.isArray(sv.hung) ? sv.hung : [];
             const svTray = Array.isArray(sv.tray) ? sv.tray : [];
+            [...svHung, ...svTray].forEach(regArt);
             const known = new Set([...svHung, ...svTray].map((o) => o.uid));
             const hung = [];
             const tray = [...svTray];
@@ -3645,7 +3807,7 @@
 
         // 공개 보기(서버) → 지금 그림 코드가 쓰는 스냅샷 문자열
         function snapFromView(v) {
-            const hung = (v.hung || []).map((o) => fixOrn({ ...o })).filter(Boolean);
+            const hung = (v.hung || []).map((o) => fixOrn(regArt({ ...o }))).filter(Boolean);
             return snapOf({ waters: v.waters || [], hung, face: Number(v.face) || 0, theme: THEMES[v.theme] ? v.theme : 'green', opened: Boolean(v.opened), forests: [{ id: 'x', goalDone: Boolean(v.lights) }] });
         }
 
@@ -3729,7 +3891,11 @@
                         if (g.message) S.msgs[g.id] = g.message;
                         if (S.gifts.includes(g.id)) return;
                         S.gifts.push(g.id);
-                        addOrn(S, g.type, 'gift', { from: g.sender, gid: g.id, sv: 1, hasMsg: g.hasMessage }, true);
+                        const extra = { from: g.sender, gid: g.id, sv: 1, hasMsg: g.hasMessage };
+                        if (Number.isInteger(g.sticker)) extra.stk = g.sticker;
+                        let gt = g.type;
+                        if (ART_TYPE.test(gt) && typeof g.art === 'string' && ART_RE.test(g.art)) { extra.art = g.art; gt = artType(g.art); ART.set(gt, g.art); }
+                        addOrn(S, gt, 'gift', extra, true);
                         fresh++;
                         changed = true;
                     });
@@ -4541,16 +4707,94 @@
             }
         }
 
+        // ── 손그림 그리기 (#101) ── 동그란 캔버스에 손가락으로. 점은 35×35 격자로 줄이고 가까운 점은 건너뛰어 1300자 안에 담는다.
+        const Draw = (() => {
+            let cv = null;
+            let strokes = [];   // [{h, pts:[[x,y]]}]
+            let col = 0;
+            let wid = 0;
+            let cur = null;
+            const len = () => strokes.reduce((a, st) => a + 1 + st.pts.length * 2, 0) + Math.max(0, strokes.length - 1);
+            const enc = (st) => st.h.toString(36) + st.pts.map(([x, y]) => x.toString(36) + y.toString(36)).join('');
+            function paint() {
+                if (!cv) return;
+                const g = cv.getContext('2d');
+                const W = cv.width;
+                g.clearRect(0, 0, W, W);
+                g.save();
+                g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); g.clip();
+                g.fillStyle = '#fffaf0'; g.fillRect(0, 0, W, W);
+                const k = (W * 0.72) / (ART_N - 1);
+                const o = W * 0.14;
+                g.lineCap = 'round'; g.lineJoin = 'round';
+                strokes.forEach((st) => {
+                    g.strokeStyle = ART_COLORS[Math.floor(st.h / 2)];
+                    g.lineWidth = ART_WIDTH[st.h % 2] * (W / 13.6) * 0.5;
+                    g.beginPath();
+                    st.pts.forEach(([x, y], i) => (i ? g.lineTo(o + x * k, o + y * k) : g.moveTo(o + x * k, o + y * k)));
+                    if (st.pts.length === 1) g.lineTo(o + st.pts[0][0] * k + 0.1, o + st.pts[0][1] * k);
+                    g.stroke();
+                });
+                g.restore();
+                g.strokeStyle = '#e8c76a'; g.lineWidth = 3;
+                g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); g.stroke();
+                const hint = $('draw-hint');
+                if (hint) hint.textContent = len() > ART_MAX * 0.85 ? `그림이 거의 꽉 찼어요 (${Math.round((len() / ART_MAX) * 100)}%)` : '동그란 장식 안에 손가락으로 그려요. 서툴러도 귀여워요!';
+            }
+            function at(e) {
+                const r = cv.getBoundingClientRect();
+                const W = r.width;
+                const g = (v) => Math.max(0, Math.min(ART_N - 1, Math.round(((v / W) - 0.14) / 0.72 * (ART_N - 1))));
+                return [g(e.clientX - r.left), g(e.clientY - r.top)];
+            }
+            function mount(el) {
+                if (!el || el === cv) { paint(); return; }
+                cv = el;
+                const W = Math.round(Math.min(260, el.parentElement.clientWidth || 240) * Math.min(2, window.devicePixelRatio || 1));
+                cv.width = W; cv.height = W;
+                cv.addEventListener('pointerdown', (e) => {
+                    if (len() >= ART_MAX - 8) { toast('그림이 꽉 찼어요. 되돌리기로 지우고 그려 주세요'); return; }
+                    try { cv.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+                    cur = { h: col * 2 + wid, pts: [at(e)] };
+                    strokes.push(cur);
+                    paint();
+                });
+                cv.addEventListener('pointermove', (e) => {
+                    if (!cur) return;
+                    const p = at(e);
+                    const q = cur.pts[cur.pts.length - 1];
+                    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1) return;
+                    if (len() + 2 > ART_MAX) { cur = null; toast('그림이 꽉 찼어요'); return; }
+                    cur.pts.push(p);
+                    paint();
+                });
+                const end = () => { cur = null; };
+                cv.addEventListener('pointerup', end);
+                cv.addEventListener('pointercancel', end);
+                paint();
+            }
+            return {
+                mount,
+                color(i) { col = Math.max(0, Math.min(ART_COLORS.length - 1, i)); },
+                width(w) { wid = w ? 1 : 0; },
+                undo() { strokes.pop(); paint(); },
+                clear() { strokes = []; paint(); },
+                reset() { strokes = []; cur = null; cv = null; col = 0; wid = 0; },
+                art() { return strokes.length ? strokes.map(enc).join('z').slice(0, ART_MAX) : ''; }
+            };
+        })();
+
         // ── 장식 보내기 (방문자) ──
         let giftTarget = null;
         function renderGift(target) {
-            giftTarget = { ...target, type: '', tab: 'cat', emo: { e: '🎅', style: 0 } };
+            giftTarget = { ...target, type: '', tab: 'cat', emo: { e: '🎅', style: 0 }, stk: -1 };
+            Draw.reset();
             const nick = Store.get('nick') || (S?.owner ?? '');
             const live = Api.on();
             $('v-gift').innerHTML = `${live ? '<div class="sky" id="gift-preview" hidden></div><div style="height:12px"></div>' : ''}<div class="panel">
                 <h2>🎁 ${esc(target.name)}님 트리에 장식 ${live ? '달기' : '보내기'}</h2>
                 <p class="hint">${live ? `장식을 고르고 한마디를 남기면 ${esc(target.name)}님 트리에 바로 달려요.` : `장식을 고르고 한마디를 남기면 링크가 만들어져요. ${esc(target.name)}님에게 보내면 트리에 달리고,`} 메시지는 <b>12월 25일</b>에 열려요.</p>
-                <div class="seg gift-tabs"><button class="seg-btn" data-act="gift-tab" data-tab="cat" aria-pressed="true" type="button">🎁 준비된 장식</button><button class="seg-btn" data-act="gift-tab" data-tab="emo" aria-pressed="false" type="button">😀 이모지로 만들기</button></div>
+                <div class="seg gift-tabs"><button class="seg-btn" data-act="gift-tab" data-tab="cat" aria-pressed="true" type="button">🎁 준비된 장식</button><button class="seg-btn" data-act="gift-tab" data-tab="emo" aria-pressed="false" type="button">😀 이모지</button><button class="seg-btn" data-act="gift-tab" data-tab="draw" aria-pressed="false" type="button">✏️ 그리기</button></div>
                 <div id="gift-cat"><div class="gift-grid">${GIFT_TYPES.map((t) => `<button class="gift-opt" data-act="gift-pick" data-type="${t}" aria-pressed="false" type="button">${ornSvg(t, 44)}<span>${esc(BY_ID[t].name)}</span></button>`).join('')}</div></div>
                 <div id="gift-emo" hidden>
                     <div class="emo-make"><div class="emo-preview" id="emo-preview"></div>
@@ -4560,10 +4804,21 @@
                     <label class="field">꾸밈</label>
                     <div class="gift-grid" id="emo-styles"></div>
                 </div>
+                <div id="gift-draw" hidden>
+                    <div class="draw-wrap"><canvas class="draw-cv" id="draw-cv" role="img" aria-label="장식에 그림 그리기 (손가락으로 그려요)"></canvas></div>
+                    <div class="draw-tools">
+                        <div class="draw-colors" role="group" aria-label="색">${ART_COLORS.map((c, i) => `<button class="draw-col" data-act="draw-color" data-i="${i}" style="--c:${c}" aria-pressed="${i === 0}" type="button" aria-label="색 ${i + 1}"></button>`).join('')}</div>
+                        <div class="seg"><button class="seg-btn" data-act="draw-width" data-w="0" aria-pressed="true" type="button">가늘게</button><button class="seg-btn" data-act="draw-width" data-w="1" aria-pressed="false" type="button">굵게</button></div>
+                        <div class="btn-row"><button class="btn btn-ghost" data-act="draw-undo" type="button">↩️ 되돌리기</button><button class="btn btn-ghost" data-act="draw-clear" type="button">🧽 다 지우기</button></div>
+                    </div>
+                    <p class="hint" id="draw-hint">동그란 장식 안에 손가락으로 그려요. 서툴러도 귀여워요!</p>
+                </div>
                 <label class="field" for="gift-from">보내는 사람</label>
                 <input class="txt" id="gift-from" maxlength="${MAX_NAME}" value="${esc(nick)}" placeholder="내 이름" autocomplete="off">
                 <label class="field" for="gift-msg">메시지 <span class="count" id="gift-count">0/${MAX_MSG}</span></label>
                 <textarea class="txt" id="gift-msg" maxlength="${MAX_MSG}" placeholder="크리스마스에 열어 볼 한마디 (비워도 돼요)"></textarea>
+                <label class="field">편지 스티커</label><p class="hint" style="margin:0 0 6px">편지지 귀퉁이에 붙어요. 25일 전에도 스티커는 보여요.</p>
+                <div class="stk-pick" role="group" aria-label="편지 스티커"><button class="stk-opt" data-act="stk-pick" data-i="-1" aria-pressed="true" type="button">없음</button>${STICKERS.map((e, i) => `<button class="stk-opt" data-act="stk-pick" data-i="${i}" aria-pressed="false" type="button" aria-label="스티커 ${e}">${e}</button>`).join('')}</div>
                 <p class="error" id="gift-error"></p>
                 <button class="btn btn-festive btn-block" data-act="gift-make" type="button">${live ? '🎁 트리에 달아 주기' : '🎁 장식 링크 만들어 보내기'}</button>
                 <div class="btn-row" style="margin-top:10px"><button class="btn btn-ghost" data-act="home" type="button">${S ? '내 트리로' : '🌱 나도 트리 심기'}</button></div>
@@ -4603,7 +4858,17 @@
             $('emo-preview').innerHTML = ornSvg(emoType(style, e), 92);
             $('emo-styles').innerHTML = EMO_STYLES.map((st, i) => `<button class="gift-opt" data-act="emo-style" data-i="${i}" aria-pressed="${i === style}" type="button">${ornSvg(emoType(i, e), 44)}<span>${esc(st.name)}</span></button>`).join('');
         }
-        const giftType = () => (giftTarget.tab === 'emo' ? emoType(giftTarget.emo.style, giftTarget.emo.e) : giftTarget.type);
+        const giftType = () => {
+            if (giftTarget.tab === 'emo') return emoType(giftTarget.emo.style, giftTarget.emo.e);
+            if (giftTarget.tab === 'draw') {
+                const art = Draw.art();
+                if (!art) return '';
+                const t = artType(art);
+                ART.set(t, art);
+                return t;
+            }
+            return giftTarget.type;
+        };
 
         // ── 구경 ──
         function renderViewSnap(p) {
@@ -4646,6 +4911,8 @@
             },
             // 장식 도착
             g(p) {
+                // 손그림 장식은 그림(p.a)을 같이 싣는다
+                if (typeof p.a === 'string' && ART_RE.test(p.a) && ART_TYPE.test(p.o || '')) { p.o = artType(p.a); ART.set(p.o, p.a); }
                 if (!isId(p.i) || !isGiftType(p.o) || typeof p.g !== 'string') throw new Error('bad');
                 const from = str(p.f, MAX_NAME) || '익명의 산타';
                 if (!S) { needTree(`<b>${esc(from)}</b>님이 <b>${esc(str(p.n, MAX_NAME))}</b>님에게 보낸 장식이에요.`); return; }
@@ -4656,7 +4923,7 @@
                 }
                 if (S.gifts.includes(p.g)) { renderTree(); toast('이미 달린 장식이에요'); return; }
                 S.gifts.push(p.g);
-                const o = addOrn(S, p.o, 'gift', { from, gid: p.g, msg: str(p.x, 400) }, true);
+                const o = addOrn(S, p.o, 'gift', { from, gid: p.g, msg: str(p.x, 400), ...(ART.has(p.o) && ART_TYPE.test(p.o) ? { art: ART.get(p.o) } : {}), ...(Number.isInteger(p.k) && STICKERS[p.k] ? { stk: p.k } : {}) }, true);
                 save();
                 renderTree();
                 Sound.sparkle();
@@ -4881,7 +5148,7 @@
             let body = '';
             if (o.src === 'gift') {
                 const left = Clock.daysUntil(S.year, 12, 25);
-                body += `<p class="center hint">보낸 사람: <b>${esc(o.from || '익명의 산타')}</b></p>`;
+                body += `<p class="center hint">보낸 사람: <b>${esc(o.from || '익명의 산타')}</b>${stkOf(o) ? ` · 스티커 ${stkOf(o)}` : ''}</p>`;
                 const text = giftMessage(o);
                 if (!o.msg && !o.hasMsg) body += '<div class="lock">메시지 없이 장식만 보냈어요</div>';
                 else if (!unlocked()) body += `<div class="lock">🔒 메시지는 12월 25일에 열려요 (D-${left})</div>`;
@@ -4988,7 +5255,7 @@
                 else { body = '<span class="ib-lock">💌 불러오는 중…</span>'; waiting = true; }
                 return `<li class="ib-item">
                     <button class="ib-orn" data-act="inbox-orn" data-uid="${esc(o.uid)}" type="button" aria-label="${esc(c?.name || '장식')} 자세히 보기">${ornSvg(o.type, 52)}</button>
-                    <div class="letter ib-paper"><div class="ib-from">From. ${esc(o.from || '익명의 산타')}</div>${body}</div>
+                    <div class="letter ib-paper">${stkHtml(o)}<div class="ib-from">From. ${esc(o.from || '익명의 산타')}</div>${body}</div>
                 </li>`;
             }).join('');
             const head = !list.length ? '아직 받은 선물이 없어요. 내 트리 링크를 친구에게 보내 보세요.'
@@ -5051,7 +5318,7 @@
             el.innerHTML = `<p class="lt-count">${letterAt + 1} / ${letters.length}</p>
                 <div class="lt">
                     <svg class="lt-orn solo" viewBox="-16 -17 32 32" aria-hidden="true">${c?.svg || ''}</svg>
-                    <div class="lt-paper">
+                    <div class="lt-paper">${stkHtml(o, 'stk big')}
                         <div class="lt-to">To. ${esc(S.owner || '나')}</div>
                         <div class="lt-body">${msg ? esc(msg) : '메시지 없이 장식만 보냈어요 🎁'}</div>
                         <div class="lt-from">From. ${esc(o.from || '익명의 산타')}</div>
@@ -5431,7 +5698,23 @@
                 document.querySelectorAll('.gift-tabs .seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
                 $('gift-cat').hidden = giftTarget.tab !== 'cat';
                 $('gift-emo').hidden = giftTarget.tab !== 'emo';
+                $('gift-draw').hidden = giftTarget.tab !== 'draw';
+                if (giftTarget.tab === 'draw') Draw.mount($('draw-cv'));
             },
+            'stk-pick'(el) {
+                giftTarget.stk = Number(el.dataset.i);
+                document.querySelectorAll('.stk-opt').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+            },
+            'draw-color'(el) {
+                Draw.color(Number(el.dataset.i) || 0);
+                document.querySelectorAll('.draw-col').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+            },
+            'draw-width'(el) {
+                Draw.width(Number(el.dataset.w) || 0);
+                el.parentElement.querySelectorAll('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+            },
+            'draw-undo'() { Draw.undo(); },
+            'draw-clear'() { Draw.clear(); },
             'emo-pick'(el) {
                 if (!isEmoji(el.dataset.e)) return;
                 giftTarget.emo.e = el.dataset.e;
@@ -5448,7 +5731,9 @@
                 const msg = $('gift-msg').value.trim().slice(0, MAX_MSG);
                 const err = (m) => { $('gift-error').textContent = m; };
                 const type = giftType();
-                if (!type || !isGiftType(type)) return err(giftTarget.tab === 'emo' ? '이모지를 하나 넣어 주세요.' : '장식을 하나 골라 주세요.');
+                if (!type || !isGiftType(type)) return err(giftTarget.tab === 'emo' ? '이모지를 하나 넣어 주세요.' : giftTarget.tab === 'draw' ? '장식에 그림을 그려 주세요.' : '장식을 하나 골라 주세요.');
+                const art = ART_TYPE.test(type) ? ART.get(type) : '';
+                const stk = giftTarget.stk >= 0 ? giftTarget.stk : null;
                 if (!from) return err('보내는 사람 이름을 적어 주세요.');
                 err('');
                 Store.set('nick', from);
@@ -5457,7 +5742,7 @@
                     const btn = document.querySelector('[data-act="gift-make"]');
                     if (btn) btn.disabled = true;
                     try {
-                        await Api.call('POST', `/trees/${giftTarget.id}/gifts`, { type, sender: from, message: msg });
+                        await Api.call('POST', `/trees/${giftTarget.id}/gifts`, { type, sender: from, message: msg, ...(art ? { art } : {}), ...(stk != null ? { sticker: stk } : {}) });
                         Sound.sparkle();
                         info('🎁 장식을 달았어요!', `<b>${esc(giftTarget.name)}</b>님 트리에 바로 달렸어요. 메시지는 12월 25일에 열려요.`,
                             [{ label: '🎁 하나 더 달기', act: 'gift-again', primary: true }, { label: S ? '내 트리로' : '🌱 나도 트리 심기', act: 'home' }]);
@@ -5467,7 +5752,7 @@
                         if (e.status !== 404 && e.status !== 0) return err(e.message);
                     }
                 }
-                const url = linkFor('g', { i: giftTarget.id, n: giftTarget.name, g: rid(8), o: type, f: from, x: Codec.hide(msg, giftTarget.id) });
+                const url = linkFor('g', { i: giftTarget.id, n: giftTarget.name, g: rid(8), o: type, f: from, x: Codec.hide(msg, giftTarget.id), ...(art ? { a: art } : {}), ...(stk != null ? { k: stk } : {}) });
                 const r = await share(url, `🎁 ${giftTarget.name}님, ${from}님이 트리 장식을 보냈어요! 링크를 열면 트리에 달려요.`);
                 if (r === 'cancel') return;
                 info('🎁 장식을 보냈어요!', `<b>${esc(giftTarget.name)}</b>님이 링크를 열면 트리에 달려요. 메시지는 12월 25일에 열려요.`,
