@@ -26,7 +26,7 @@
 //   });
 //   map.start(); map.destroy();
 //   map.me / map.cam / map.collide(p, r) / map.walkTo(x, y) / map.place(x, y)
-//   map.setSpots(list) / map.setSolids(list) / map.setPeople([{ id, x, y, el, ax, ay }])
+//   map.setSpots(list) / map.setSolids(list) / map.setPeople([{ id, x, y, el, ax, ay }]) / map.person(id)
 const WalkMap = (() => {
     const KEY = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -272,6 +272,8 @@ const WalkMap = (() => {
             place(x, y) { me.x = x; me.y = y; collide(me); input.target = null; render(); },
             setSpots(list) { spots = list || []; near = -2; render(); },
             setSolids(list) { solids = list || []; },
+            /** 다른 사람 하나의 지금 상태 {x, y, tx, ty, moving, face} (그림을 바꿀 때 읽는다) */
+            person: (id) => people.get(id) || null,
             /** 다른 사람 캐릭터. 없어진 id는 요소를 지운다 */
             setPeople(list) {
                 const seen = new Set();

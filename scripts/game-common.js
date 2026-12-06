@@ -664,10 +664,51 @@ const Plaza = (() => {
         });
     }
 
+    // 친구들과 광장 방에 있으면, 게임 페이지에서도 광장 방에 붙어 있는다 (#170).
+    // 광장 친구들 화면에는 이 건물 문 앞에 '🎮 게임 중'으로 서 있고,
+    // 이 게임 방에 들어가면(#room=) 그 방을 알려서 친구들 화면의 건물에 깃발이 선다.
+    // 광장 페이지(games/play-plaza.html)와 같은 메시지(away·pose·open)를 쓴다.
+    function linkPlazaRoom() {
+        if (typeof RoomClient === 'undefined') return;
+        let pid = '';
+        let av = null;
+        try {
+            pid = localStorage.getItem('play-plaza:room') || '';
+            av = JSON.parse(localStorage.getItem('new-year-bell:avatar') || 'null');
+        } catch { return; }
+        if (!/^[A-Za-z0-9_-]{22}$/.test(pid) || !RoomClient.hasJoined(pid)) return;
+        const OPEN_KEY = 'play-plaza:open';
+        let open = null;
+        const save = () => { try { if (open) localStorage.setItem(OPEN_KEY, JSON.stringify({ ...open, at: Date.now() })); else localStorage.removeItem(OPEN_KEY); } catch { /* 무시 */ } };
+        let conn = null;
+        const mine = () => ({ away: slug, g: slug, av, o: open });
+        try {
+            conn = RoomClient.connect(pid, {
+                onWelcome() { conn.broadcast({ t: 'away', ...mine() }); },
+                onMessage(d, who) { if (d && d.t === 'hi') conn.sendTo(who, { t: 'pose', ...mine() }); },
+                onStatus(st, reason) {
+                    if (st === 'ended' && reason !== 'replaced') { try { localStorage.removeItem('play-plaza:room'); } catch { /* 무시 */ } }
+                }
+            });
+        } catch { return; }
+        const check = () => {
+            const r = RoomClient.roomIdFromHash();
+            if (r === (open && open.r)) return;
+            open = r ? { g: slug, r } : null;
+            save();
+            conn.broadcast({ t: 'open', g: slug, r: r || null });
+        };
+        // 게임들은 방에 들어가면 history.replaceState로 #room=을 붙여서 hashchange가 안 온다. 1초마다 본다.
+        window.addEventListener('hashchange', check);
+        setInterval(check, 1000);
+        check();
+    }
+
     if (from) {
         document.addEventListener('DOMContentLoaded', () => {
             addBackLink();
             fillNick();
+            linkPlazaRoom();
             // 게임이 첫 화면을 다 그린 뒤에 (고르기 버튼을 누르면 새로 열린 이름 칸도 채운다)
             setTimeout(() => { follow(); fillNick(); }, 60);
         });

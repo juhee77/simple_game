@@ -10,9 +10,10 @@
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
-    <script src="../scripts/game-common.js?v=d9be133d"></script>
+    <script src="../scripts/game-common.js?v=6ae26142"></script>
     <script src="../scripts/room-client.js?v=96b5c02a"></script>
-    <script src="../scripts/walk-map.js?v=81f36ce1"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="../scripts/walk-map.js?v=b7cc7a51"></script>
     <style>
         [hidden] { display: none !important; }
 
@@ -211,6 +212,55 @@
             font-size: .66rem;
             white-space: nowrap;
         }
+
+        /* 같은 광장 방 친구 */
+        .pz-person.away canvas { opacity: .5; }
+        .pz-person.off canvas { opacity: .4; filter: grayscale(.6); }
+        .pz-person.other b { background: #3f5a2e; }
+
+        .pz-say {
+            position: absolute;
+            left: 50%;
+            bottom: 74px;
+            transform: translateX(-50%);
+            padding: 3px 8px;
+            border-radius: 12px;
+            background: #fff;
+            font-size: 1.15rem;
+            line-height: 1.2;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
+            animation: pz-pop .25s ease-out;
+        }
+
+        @keyframes pz-pop { from { transform: translate(-50%, 6px) scale(.6); opacity: 0; } }
+
+        .pz-emo {
+            display: flex;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .pz-emo button {
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(31, 42, 28, .15);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .92);
+            font-size: 1.15rem;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(31, 42, 28, .15);
+        }
+
+        .pz-chip.live { background: #dcfce7; border-color: #86efac; }
+
+        .mem-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; padding: 0; list-style: none; }
+        .mem-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #f1f5ec; font-size: .9rem; }
+        .mem-list i { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
+        .mem-list i.on { background: #22c55e; }
+        .mem-list small { margin-left: auto; color: #5b6852; font-size: .78rem; }
+        #qr-box { display: flex; justify-content: center; margin: 10px 0; }
+        #qr-box img, #qr-box canvas { width: 168px; height: 168px; }
 
         .pz-joy {
             position: absolute;
@@ -470,11 +520,19 @@
         <div class="pz-top">
             <a class="pz-chip" href="../index.html" aria-label="메인으로">←</a>
             <div class="pz-title"><b>🎪 놀이 광장</b><small id="pz-sub">화면을 끌거나 눌러서 걸어요</small></div>
+            <button class="pz-chip" id="room-open" type="button" aria-label="친구랑 같이 걷기">👥</button>
             <button class="pz-chip" id="list-open" type="button" aria-label="게임 목록으로 보기">📋 목록</button>
             <button class="pz-chip" id="me-open" type="button" aria-label="내 캐릭터 꾸미기">🧥</button>
         </div>
         <div class="pz-bottom">
             <p class="pz-hint" id="pz-hint">게임 건물 문 앞에 서면 들어갈 수 있어요</p>
+            <div class="pz-emo" id="pz-emo" hidden>
+                <button type="button" data-emo="0" aria-label="손 흔들기">👋</button>
+                <button type="button" data-emo="1" aria-label="신나요">🎉</button>
+                <button type="button" data-emo="2" aria-label="웃겨요">😂</button>
+                <button type="button" data-emo="3" aria-label="좋아요">❤️</button>
+                <button type="button" data-emo="4" aria-label="여기로 와요">🙋</button>
+            </div>
             <button class="btn btn-main" id="act" type="button" disabled>🚪 건물 문 앞에 서 보세요</button>
         </div>
     </div>
@@ -984,7 +1042,9 @@
                     Me.step = moving && !reduceMotion() ? [1, 0, 2, 0][Math.floor(performance.now() / 150) % 4] : 0;
                     drawMe();
                     if (moving) $('pz-hint').hidden = true;
-                }
+                    Together.moved();
+                },
+                onFrame: (dt) => Together.frame(dt)
             });
             last = { x: map.me.x, y: map.me.y };
             drawMe(true);
@@ -1001,6 +1061,7 @@
         function openSheet(html, after) {
             lastFocus = document.activeElement;
             parkPicker();
+            delete $('sheet').dataset.kind;
             $('sheet').innerHTML = html;
             $('sheet-bg').hidden = false;
             after?.();
@@ -1044,11 +1105,13 @@
                 return;
             }
             const rj = Rejoin.of(g.slug);
+            const friends = Together.roomsAt(g.slug).filter((f) => f.r !== rj?.id);
             const soloLabel = g.solo === 'bot' ? '🤖 봇과 연습' : '⏱ 혼자 해 보기';
             openSheet(`<h2 id="sheet-title"><em>${g.e}</em>${esc(g.name)}</h2>
                 <p class="desc">${esc(g.desc)}</p>
                 <p class="meta">👥 ${g.players} · ⏱ ${g.time}</p>
                 ${rj ? `<div class="rejoin">↩︎ 참여 중인 방이 있어요<button class="btn btn-main" data-rejoin type="button">다시 들어가기</button></div>` : ''}
+                ${friends.map((f, k) => `<div class="rejoin">🔔 ${esc(f.names.join(', '))}님이 있는 방<button class="btn btn-main" data-friend="${k}" type="button">같이 하기</button></div>`).join('')}
                 <div class="stack">
                     <button class="btn btn-main btn-block" data-make data-first type="button">🏠 방 만들기</button>
                     ${g.solo ? `<button class="btn btn-ghost btn-block" data-solo type="button">${soloLabel}</button>` : ''}
@@ -1062,6 +1125,7 @@
                 sh.querySelector('[data-make]').onclick = () => goGame(g, { go: 'make' });
                 sh.querySelector('[data-solo]')?.addEventListener('click', () => goGame(g, { go: 'solo' }));
                 sh.querySelector('[data-rejoin]')?.addEventListener('click', () => goGame(g, { room: rj.id }));
+                sh.querySelectorAll('[data-friend]').forEach((b) => { b.onclick = () => goGame(g, { room: friends[Number(b.dataset.friend)].r }); });
                 sh.querySelector('[data-page]').onclick = () => goGame(g);
                 const tryLink = () => enterLink(g, $('link-in').value);
                 sh.querySelector('[data-link]').onclick = tryLink;
@@ -1095,7 +1159,7 @@
         }
 
         function openList() {
-            const items = ZONES.map((z) => `<p class="list-zone">${z.name}</p>` + GAMES.map((g, i) => (g.zone !== z.id ? '' : `<button class="list-item" data-i="${i}" type="button"><em>${g.e}</em><span><b>${esc(g.name)}</b><small>${g.players} · ${g.time}${closed(g) ? ' · 잠시 문 닫음' : ''}</small></span>${Rejoin.of(g.slug) ? '<span class="tag">🔔 참여 중</span>' : ''}</button>`)).join('')).join('');
+            const items = ZONES.map((z) => `<p class="list-zone">${z.name}</p>` + GAMES.map((g, i) => (g.zone !== z.id ? '' : `<button class="list-item" data-i="${i}" type="button"><em>${g.e}</em><span><b>${esc(g.name)}</b><small>${g.players} · ${g.time}${closed(g) ? ' · 잠시 문 닫음' : ''}</small></span>${Together.roomsAt(g.slug).length ? '<span class="tag">🔔 친구 방</span>' : Rejoin.of(g.slug) ? '<span class="tag">🔔 참여 중</span>' : ''}</button>`)).join('')).join('');
             openSheet(`<h2 id="sheet-title">📋 게임 목록</h2>
                 <p class="desc">고르면 그 건물 문 앞으로 옮겨 드려요.</p>
                 ${items}
@@ -1108,6 +1172,7 @@
                         map.place(d.x, d.y + 14);
                         Me.face = 1;
                         drawMe();
+                        Together.moved();
                         openDoor(i);
                     };
                 });
@@ -1133,6 +1198,7 @@
                     saveAvatar(Me.av);
                     drawMe(true);
                     closeSheet();
+                    Together.profileSaved();
                 };
                 $('me-save').onclick = save;
                 $('nick-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
@@ -1169,13 +1235,399 @@
                         found[room.game] = { id, name: room.name || '' };
                     } catch { /* 사라진 방·서버 꺼짐은 조용히 넘긴다 */ }
                 }));
-                Object.keys(found).forEach((slug) => {
-                    const f = $(`bd-${slug}`)?.querySelector('.bd-flag');
-                    if (f) { f.hidden = false; f.textContent = '🔔 참여 중'; }
-                });
+                refreshFlags();
             }
             return { scan, of: (slug) => found[slug] || null };
         })();
+
+
+        // 건물 깃발: 친구가 있는 방이 먼저, 없으면 내가 참여 중인 방
+        function refreshFlags() {
+            GAMES.forEach((g) => {
+                const f = $(`bd-${g.slug}`)?.querySelector('.bd-flag');
+                if (!f) return;
+                const rooms = Together.roomsAt(g.slug);
+                const names = rooms.flatMap((r) => r.names);
+                f.hidden = !names.length && !Rejoin.of(g.slug);
+                f.textContent = names.length ? `🔔 ${names[0]}${names.length > 1 ? ` 외 ${names.length - 1}명` : ''}` : '🔔 참여 중';
+            });
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  친구와 같이 걷기 (#170)
+        //  링크로 모인 사람끼리 같은 광장 방(RoomClient, 게임 이름 play-plaza)에 들어간다.
+        //  위치는 지나가는 메시지(broadcast)로만 보내고 공유 상태에 넣지 않는다 (서버에 쌓이지 않는다).
+        //  보내는 것
+        //    hi    {x, y, f, av, o}  들어오거나 다시 붙을 때 모두에게. 받은 사람은 pose로 자기 모습을 귓속말
+        //    pose  {x, y, f, av, o, away}
+        //    mv    {x, y}            걸을 때 0.26초에 한 번까지 (멈추면 마지막 자리 한 번)
+        //    emo   {e}               1.5초에 한 번까지
+        //    away  {g, av, o}        게임하러 감 (게임 페이지가 game-common.js에서 보낸다)
+        //    open  {g, r}            그 게임 방에 들어가 있음 (r이 null이면 나옴)
+        //  방 서버 도배 제한(RATE)은 10초에 60개. 걷기 최대 38개 + 이모지 7개로 45개를 넘지 않는다.
+        //  "열린 방"은 방장이 모아 두지 않고 각자 자기 것을 들고 있다가, 새로 온 사람의 hi에 pose로 알려 준다.
+        // ════════════════════════════════════════════════════════════
+        const ROOM_KEY = 'play-plaza:room';
+        const OPEN_KEY = 'play-plaza:open';
+        const OPEN_TTL = 2 * 3600e3;
+        const MV_MS = 260;
+        const EMO_MS = 1500;
+        const EMOTES = ['👋', '🎉', '😂', '❤️', '🙋'];
+        const ID_RE = /^[A-Za-z0-9_-]{22}$/;
+
+        const Together = (() => {
+            const R = { id: '', conn: null, me: '', host: false, status: '', pending: '' };
+            const people = new Map();   // id → {id, nick, online, x, y, f, av, away, o: {g, r, at}, el, drawn, say}
+            const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(Math.round(v), lo, hi) : null);
+            const cleanOpen = (o) => (o && bySlug[o.g] && ID_RE.test(o.r || '') ? { g: o.g, r: o.r, at: Date.now() } : null);
+
+            function myOpen() {
+                try {
+                    const o = JSON.parse(store.get(OPEN_KEY) || 'null');
+                    if (o && bySlug[o.g] && ID_RE.test(o.r || '') && Date.now() - (o.at || 0) < OPEN_TTL) return { g: o.g, r: o.r };
+                } catch { /* 무시 */ }
+                return null;
+            }
+            const myPose = () => ({ x: Math.round(map.me.x), y: Math.round(map.me.y), f: Me.face, av: Me.av, o: myOpen() });
+
+            // ── 보내기 ──
+            let mvTimer = 0;
+            let mvLast = 0;
+            function moved() {
+                if (!R.conn || mvTimer) return;
+                mvTimer = setTimeout(() => {
+                    mvTimer = 0;
+                    mvLast = Date.now();
+                    R.conn?.broadcast({ t: 'mv', x: Math.round(map.me.x), y: Math.round(map.me.y) });
+                }, Math.max(0, MV_MS - (Date.now() - mvLast)));
+            }
+            let emoLast = 0;
+            function emote(i) {
+                if (!R.conn || Date.now() - emoLast < EMO_MS) return;
+                emoLast = Date.now();
+                R.conn.broadcast({ t: 'emo', e: i });
+                say($('pz-me'), EMOTES[i]);
+            }
+            function say(el, text) {
+                let b = el.querySelector('.pz-say');
+                if (!b) { b = document.createElement('span'); b.className = 'pz-say'; el.appendChild(b); }
+                b.textContent = text;
+                b.hidden = false;
+                clearTimeout(b.t);
+                b.t = setTimeout(() => { b.hidden = true; }, 2500);
+            }
+
+            // ── 다른 사람 ──
+            function ensure(id, nick) {
+                let p = people.get(id);
+                if (!p) {
+                    const h = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+                    p = { id, nick: nick || '', online: true, x: FOUNTAIN.x - 120 + (h % 240), y: FOUNTAIN.y + 200 + (h % 50), f: 0, av: null, away: '', o: null, drawn: '' };
+                    p.el = document.createElement('div');
+                    p.el.className = 'pz-person other';
+                    p.el.innerHTML = '<canvas width="16" height="26"></canvas><b></b>';
+                    people.set(id, p);
+                }
+                if (nick) p.nick = nick;
+                return p;
+            }
+            // 게임하러 간 사람은 그 건물 문 앞에 흐리게
+            function parkAt(p, slug) {
+                const g = bySlug[slug];
+                if (!g) return;
+                const d = doorOf(g);
+                const h = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 3);
+                // 문 발판 양옆에 선다 (문 앞은 들어가려는 사람 자리)
+                p.x = d.x + (h % 2 ? 1 : -1) * (62 + (h % 3) * 24);
+                p.y = d.y + 6 + (h % 4) * 6;
+            }
+            function paint(p, face, step) {
+                const key = `${face}|${step}|${JSON.stringify(p.av)}|${p.nick}|${p.away}|${p.online}`;
+                if (key === p.drawn) return;
+                p.drawn = key;
+                const cv = p.el.querySelector('canvas');
+                const g = cv.getContext('2d');
+                g.clearRect(0, 0, cv.width, cv.height);
+                drawAvatar(g, p.av || avatarOf(p.id), 8, 24, face, step);
+                p.el.querySelector('b').textContent = `${p.away ? '🎮 ' : !p.online ? '💤 ' : ''}${p.nick || '친구'}`;
+                p.el.classList.toggle('away', Boolean(p.away));
+                p.el.classList.toggle('off', !p.away && !p.online);
+            }
+            function avatarOf(id) {
+                let h = [...id].reduce((a, c) => (a * 16777619 ^ c.charCodeAt(0)) >>> 0, 2166136261);
+                const out = {};
+                Object.entries(AV_KEYS).forEach(([k, n]) => { out[k] = h % n; h = Math.floor(h / n) + 7; });
+                return out;
+            }
+            // 접속이 끊긴 사람은 지도에서 뺀다 (목록에는 '자리 비움'으로 남는다).
+            // 게임하러 간 사람은 게임 페이지가 광장 방에 붙어 있어서 접속 중으로 보인다.
+            function sync() {
+                const list = [];
+                people.forEach((p) => {
+                    if (!p.online) return;
+                    list.push({ id: p.id, x: p.x, y: p.y, el: p.el, ax: 24, ay: 72 });
+                    paint(p, p.f, 0);
+                });
+                map.setPeople(list);
+                refreshFlags();
+                ui();
+            }
+            // 걷는 모습: 따라가는 방향으로 얼굴, 걸음 그림
+            function frame() {
+                const t = performance.now();
+                people.forEach((p) => {
+                    const q = map.person(p.id);
+                    if (!q) return;
+                    if (q.moving) {
+                        const dx = q.tx - q.x;
+                        const dy = q.ty - q.y;
+                        p.f = Math.abs(dx) > Math.abs(dy) * 0.8 ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+                    }
+                    paint(p, p.f, q.moving && !reduceMotion() ? [1, 0, 2, 0][Math.floor(t / 150) % 4] : 0);
+                });
+                return false;
+            }
+
+            // ── 받기 ──
+            function pose(p, d) {
+                const x = num(d.x, 0, W);
+                const y = num(d.y, 0, H);
+                if (x != null && y != null) { p.x = x; p.y = y; }
+                if (Number.isInteger(d.f) && d.f >= 0 && d.f <= 3) p.f = d.f;
+                if (d.av && typeof d.av === 'object') p.av = cleanAvatar(d.av);
+                if ('o' in d) p.o = cleanOpen(d.o);
+                p.away = bySlug[d.away] ? d.away : '';
+                if (p.away) parkAt(p, p.away);
+            }
+            function onMessage(d, from) {
+                if (!d || typeof d !== 'object' || from === R.me) return;
+                const p = ensure(from);
+                p.online = true;
+                switch (d.t) {
+                    case 'hi':
+                        pose(p, d);
+                        R.conn?.sendTo(from, { t: 'pose', ...myPose() });
+                        break;
+                    case 'pose': pose(p, d); break;
+                    case 'mv': {
+                        const x = num(d.x, 0, W);
+                        const y = num(d.y, 0, H);
+                        if (x == null || y == null) return;
+                        p.away = '';
+                        p.x = x;
+                        p.y = y;
+                        break;
+                    }
+                    case 'away':
+                        if (!bySlug[d.g]) return;
+                        p.away = d.g;
+                        if (d.av && typeof d.av === 'object') p.av = cleanAvatar(d.av);
+                        if ('o' in d) p.o = cleanOpen(d.o);
+                        parkAt(p, d.g);
+                        break;
+                    case 'open':
+                        p.o = d.r ? cleanOpen({ g: d.g, r: d.r }) : null;
+                        if (p.o && p.nick) toast(`🔔 ${p.nick}님이 ${bySlug[p.o.g].name}에 있어요`);
+                        break;
+                    case 'emo':
+                        if (Number.isInteger(d.e) && EMOTES[d.e]) say(p.el, EMOTES[d.e]);
+                        return;
+                    default: return;
+                }
+                sync();
+            }
+            function setMembers(list) {
+                const ids = new Set();
+                (list || []).forEach((m) => {
+                    if (m.id === R.me) return;
+                    ids.add(m.id);
+                    const p = ensure(m.id, m.nickname);
+                    p.online = m.online !== false;
+                });
+                [...people.keys()].forEach((id) => { if (!ids.has(id)) drop(id); });
+                sync();
+            }
+            function drop(id) {
+                const p = people.get(id);
+                if (!p) return;
+                p.el.remove();
+                people.delete(id);
+            }
+
+            // ── 들어가기·나가기 ──
+            async function enter(id) {
+                if (!RoomClient.hasJoined(id)) {
+                    if (!Me.nick) { R.pending = id; return; }   // 이름을 고르면(profileSaved) 이어서 들어간다
+                    try {
+                        const info = await RoomClient.get(id);
+                        if (info.game !== 'play-plaza') { toast('놀이 광장 방 링크가 아니에요'); return; }
+                        await RoomClient.join(id, Me.nick);
+                    } catch (e) {
+                        toast(e.message);
+                        if (/닉네임/.test(e.message)) { R.pending = id; openMe(false); }
+                        else forget();
+                        return;
+                    }
+                }
+                connect(id);
+            }
+            async function create() {
+                if (!Me.nick) { openMe(true); return; }
+                try {
+                    const { room } = await RoomClient.create('play-plaza', Me.nick);
+                    connect(room.id);
+                    openRoomSheet();
+                } catch (e) {
+                    toast(e.message);
+                }
+            }
+            function connect(id) {
+                R.conn?.close();
+                R.id = id;
+                store.set(ROOM_KEY, id);
+                history.replaceState(null, '', `${location.pathname}#room=${id}`);
+                R.conn = RoomClient.connect(id, {
+                    onWelcome(msg) {
+                        R.me = msg.you.id;
+                        R.host = Boolean(msg.you.host);
+                        setMembers(msg.room.members);
+                        R.conn.broadcast({ t: 'hi', ...myPose() });
+                    },
+                    onMembers(msg) {
+                        if (msg.type === 'member_joined' && msg.member?.id !== R.me) {
+                            const p = ensure(msg.member.id, msg.member.nickname);
+                            p.online = msg.member.online !== false;
+                            toast(`👋 ${p.nick}님이 광장에 왔어요`);
+                        } else if (msg.type === 'member_left') drop(msg.memberId);
+                        else if (msg.type === 'presence' && msg.memberId !== R.me) {
+                            const p = ensure(msg.memberId);
+                            p.online = Boolean(msg.online);
+                        }
+                        sync();
+                    },
+                    onMessage,
+                    onHostChanged(msg) { R.host = msg.to === R.me; ui(); },
+                    onError(m) { toast(m); },
+                    onStatus(st, reason) {
+                        R.status = st;
+                        if (st === 'ended') ended(reason);
+                        ui();
+                    }
+                });
+                ui();
+            }
+            function ended(reason) {
+                R.conn = null;
+                toast(reason === 'room_closed' ? '광장 방이 닫혔어요' : reason === 'replaced' ? '다른 화면에서 이 광장에 들어갔어요' : reason === 'left' ? '광장 방에서 나왔어요' : '광장 방 정보가 맞지 않아 혼자 걷기로 돌아왔어요');
+                if (reason !== 'replaced') forget();
+                clear();
+            }
+            function clear() {
+                [...people.keys()].forEach(drop);
+                map.setPeople([]);
+                refreshFlags();
+                ui();
+            }
+            function forget() {
+                try { localStorage.removeItem(ROOM_KEY); } catch { /* 무시 */ }
+                R.id = '';
+                if (/^#room=/.test(location.hash)) history.replaceState(null, '', location.pathname);
+            }
+            async function leave() {
+                const id = R.id;
+                const host = R.host;
+                R.conn?.close();
+                R.conn = null;
+                try { if (host) await RoomClient.closeRoom(id); else await RoomClient.leave(id); } catch (e) { toast(e.message); }
+                forget();
+                clear();
+                closeSheet();
+                toast(host ? '광장 방을 닫았어요' : '광장 방에서 나왔어요');
+            }
+
+            // ── 화면 ──
+            function ui() {
+                const on = Boolean(R.conn);
+                $('pz-emo').hidden = !on || R.status !== 'online';
+                $('room-open').classList.toggle('live', on);
+                const online = [...people.values()].filter((p) => p.online).length;
+                $('pz-sub').textContent = !on ? '화면을 끌거나 눌러서 걸어요'
+                    : R.status === 'online' ? (online ? `👥 ${online + 1}명이 같이 걷는 중` : '👥 친구를 기다리는 중 · 초대 링크를 보내요')
+                        : R.status === 'connecting' ? '광장 방에 연결하는 중…' : '연결이 끊겨 다시 붙는 중…';
+                if (!$('sheet-bg').hidden && $('sheet').dataset.kind === 'room') fillMembers();
+            }
+            const shareUrl = () => `${location.origin}${location.pathname}#room=${R.id}`;
+            function fillMembers() {
+                const ul = $('mem-list');
+                if (!ul) return;
+                const rows = [`<li><i class="on"></i><b>${esc(Me.nick)} (나)</b>${R.host ? '<small>👑 방장</small>' : ''}</li>`];
+                people.forEach((p) => rows.push(`<li><i class="${p.online ? 'on' : ''}"></i><b>${esc(p.nick || '친구')}</b><small>${p.away ? `🎮 ${esc(bySlug[p.away].name)}` : p.online ? '광장' : '자리 비움'}</small></li>`));
+                ul.innerHTML = rows.join('');
+                const lv = $('room-leave');
+                if (lv) lv.textContent = R.host ? '광장 방 닫기 (모두 혼자 걷기로)' : '광장 방 나가기';
+            }
+            function openRoomSheet() {
+                if (!R.conn) {
+                    openSheet(`<h2 id="sheet-title">👥 친구랑 같이 걷기</h2>
+                        <p class="desc">광장 방을 만들고 링크를 보내면, 친구들 캐릭터가 이 광장에 같이 보여요. 누가 게임 건물에 들어가면 그 건물에 🔔 깃발이 서고, 따라 들어가면 같은 방에서 만나요.</p>
+                        <div class="stack"><button class="btn btn-main btn-block" id="room-make" data-first type="button">👥 광장 방 만들기</button></div>
+                        <p class="note">링크를 받은 사람끼리만 보여요. 이름과 캐릭터만 보이고, 걷는 자리는 서버에 남지 않아요. 방은 7일 뒤 사라져요.</p>
+                        <div class="close-row"><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`, () => {
+                        $('room-make').onclick = create;
+                    });
+                    return;
+                }
+                openSheet(`<h2 id="sheet-title">👥 같이 걷는 광장</h2>
+                    <ul class="mem-list" id="mem-list"></ul>
+                    <div class="row"><button class="btn btn-main btn-block" id="room-copy" data-first type="button">🔗 초대 링크</button><button class="btn btn-ghost btn-block" id="room-qr" type="button">QR 보기</button></div>
+                    <div id="qr-box" hidden></div>
+                    <div class="close-row stack"><button class="btn btn-ghost btn-block" id="room-leave" type="button">${R.host ? '광장 방 닫기 (모두 혼자 걷기로)' : '광장 방 나가기'}</button>
+                    <button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`, () => {
+                    $('sheet').dataset.kind = 'room';
+                    fillMembers();
+                    $('room-copy').onclick = async () => {
+                        const url = shareUrl();
+                        if (navigator.share) { try { await navigator.share({ title: '놀이 광장', text: '광장에서 같이 놀아요!', url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+                        try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요. 단톡방에 붙여 넣어 주세요'); } catch { prompt('이 링크를 복사해 주세요', url); }
+                    };
+                    $('room-qr').onclick = () => {
+                        const box = $('qr-box');
+                        box.hidden = !box.hidden;
+                        if (!box.hidden && !box.childElementCount) {
+                            if (typeof QRCode === 'function') new QRCode(box, { text: shareUrl(), width: 168, height: 168 });
+                            else box.textContent = shareUrl();
+                        }
+                    };
+                    $('room-leave').onclick = leave;
+                });
+            }
+
+            // 처음: 링크(#room=)로 왔거나, 게임하고 돌아왔으면 그 광장 방으로
+            function boot() {
+                const fromHash = RoomClient.roomIdFromHash();
+                const saved = store.get(ROOM_KEY);
+                const id = fromHash || (saved && ID_RE.test(saved) && RoomClient.hasJoined(saved) ? saved : '');
+                if (id) enter(id);
+            }
+            function profileSaved() {
+                if (R.pending) { const id = R.pending; R.pending = ''; enter(id); }
+                else if (R.conn) R.conn.broadcast({ t: 'pose', ...myPose() });
+            }
+            // 이 건물에서 친구가 들어가 있는 방들 (같은 방이면 이름을 묶는다)
+            function roomsAt(slug) {
+                const by = new Map();
+                people.forEach((p) => {
+                    if (!p.o || p.o.g !== slug || !p.online || Date.now() - p.o.at > OPEN_TTL) return;
+                    if (!by.has(p.o.r)) by.set(p.o.r, { r: p.o.r, names: [] });
+                    by.get(p.o.r).names.push(p.nick || '친구');
+                });
+                return [...by.values()];
+            }
+            return { boot, moved, frame, emote, roomsAt, openRoomSheet, profileSaved, get on() { return Boolean(R.conn); } };
+        })();
+
+        $('room-open').addEventListener('click', () => Together.openRoomSheet());
+        $('pz-emo').addEventListener('click', (e) => { const b = e.target.closest('[data-emo]'); if (b) Together.emote(Number(b.dataset.emo)); });
 
         // ── 시작 ──
         // 게임 페이지의 ← 광장은 광장에서 들어간 탭에서만 보인다. 광장으로 돌아오면 지운다.
@@ -1184,6 +1636,7 @@
         if (!Me.nick) openMe(true);
         if (!loadAvatar()) saveAvatar(Me.av);
         Rejoin.scan();
+        Together.boot();
     </script>
 
     <script type="application/json" id="game-rules">
@@ -1196,12 +1649,15 @@
   "🏠 방 만들기를 누르면 그 게임으로 가서 방 만들기 화면이 열려요. 이름은 미리 채워져 있어요.",
   "친구에게 받은 링크가 있으면 🔗 받은 링크로 들어가기에 붙여 넣어요. 다른 게임의 링크면 그쪽으로 가는 버튼이 나와요.",
   "참여 중인 방이 남아 있는 건물에는 🔔 깃발이 서요. 문 앞에서 다시 들어갈 수 있어요.",
-  "게임 화면의 ← 광장을 누르면 그 건물 문 앞으로 돌아와요."
+  "게임 화면의 ← 광장을 누르면 그 건물 문 앞으로 돌아와요.",
+  "👥를 누르면 친구랑 같이 걷는 광장 방을 만들어요. 초대 링크로 들어온 친구들 캐릭터가 같이 보이고, 👋🎉 이모지로 인사해요.",
+  "같이 걷는 친구가 게임 건물에서 방을 만들면 그 건물에 🔔 이름 깃발이 서요. 문 앞에서 '같이 하기'를 누르면 같은 방으로 들어가요."
  ],
  "tips": [
   "📋 목록을 누르면 지도 없이 게임 목록에서 바로 골라요.",
   "🧥를 누르면 이름과 캐릭터를 바꿔요. 제야의 종 광장과 같은 캐릭터를 써요.",
-  "게임 페이지로 바로 들어가는 길과 초대 링크·QR은 예전 그대로예요."
+  "게임 페이지로 바로 들어가는 길과 초대 링크·QR은 예전 그대로예요.",
+  "같이 걷기는 링크를 받은 사람끼리만 보여요. 걷는 자리는 서버에 남지 않아요."
  ],
  "players": "15개 게임의 앞문 (각자 폰으로 1~20명)",
  "time": "1분"
