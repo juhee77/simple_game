@@ -142,6 +142,28 @@
             text-shadow: 0 1px 3px #000;
             pointer-events: none;
         }
+        /* 끌기 조이스틱 (놀이 광장과 같은 모양) */
+        .plaza-joy {
+            position: absolute;
+            z-index: 2;
+            width: 96px;
+            height: 96px;
+            margin: -48px 0 0 -48px;
+            border: 2px solid rgba(255, 255, 255, .35);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .14);
+            pointer-events: none;
+        }
+        .plaza-joy i {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 40px;
+            height: 40px;
+            margin: -20px 0 0 -20px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .45);
+        }
         .countdown {
             position: absolute;
             inset: 0;
@@ -286,8 +308,9 @@
                 <p class="status" id="status"></p>
             </div>
             <div class="plaza" id="plaza">
-                <canvas id="world" tabindex="0" aria-label="종각 광장. 눌러서 걷고, 종각 앞에서 종을 쳐요. 키보드는 방향키로 걷고 스페이스로 종을 쳐요."></canvas>
+                <canvas id="world" tabindex="0" aria-label="종각 광장. 톡하거나 끌어서 걷고, 종각 앞에서 종을 쳐요. 키보드는 방향키로 걷고 스페이스로 종을 쳐요."></canvas>
                 <p class="plaza-hint" id="plaza-hint"></p>
+                <i class="plaza-joy" id="plaza-joy" hidden><i></i></i>
                 <div class="countdown" id="countdown" hidden></div>
             </div>
             <button class="ring-btn" id="ring-btn" type="button" disabled>🚶 종각 앞 돌바닥에 서면 칠 수 있어요</button>
@@ -1072,13 +1095,52 @@
                     hooks.move(dest.x, dest.y);
                 }
             }
+            // 톡하면 그 칸까지 걸어가고, 누른 채 끌면 조이스틱처럼 끄는 쪽으로 걷는다 (놀이 광장·숲 산책과 같은 손맛)
+            let down = null;
+            let joy = null;   // {dx, dy} 끄는 방향 (-1~1)
+            const joyEl = $('plaza-joy');
             cv.addEventListener('pointerdown', (e) => {
                 hooks.touch();
+                if (down && down.id !== e.pointerId) return;   // 두 번째 손가락은 무시
+                down = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+                try { cv.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+            });
+            cv.addEventListener('pointermove', (e) => {
+                if (!down || e.pointerId !== down.id) return;
+                const dx = e.clientX - down.x;
+                const dy = e.clientY - down.y;
+                const d = Math.hypot(dx, dy);
+                if (!down.moved && d < 10) return;
+                if (!down.moved) {
+                    down.moved = true;
+                    // 톡해서 가던 길은 지금 칸까지만
+                    const p = me();
+                    if (p) p.path = p.path.slice(0, 1);
+                }
+                joy = d < 14 ? null : { dx: dx / d, dy: dy / d };
+                const rect = cv.getBoundingClientRect();
+                joyEl.hidden = false;
+                joyEl.style.left = `${down.x - rect.left}px`;
+                joyEl.style.top = `${down.y - rect.top}px`;
+                joyEl.firstElementChild.style.transform = `translate(${(dx / Math.max(d, 1)) * Math.min(d, 40)}px, ${(dy / Math.max(d, 1)) * Math.min(d, 40)}px)`;
+            });
+            const lift = (e) => {
+                if (!down || e.pointerId !== down.id) return;
+                const g = down;
+                down = null;
+                joy = null;
+                joyEl.hidden = true;
+                if (!g.moved && e.type === 'pointerup') tapAt(g.x, g.y);
+            };
+            cv.addEventListener('pointerup', lift);
+            cv.addEventListener('pointercancel', lift);
+            document.addEventListener('visibilitychange', () => { if (document.hidden) { down = null; joy = null; joyEl.hidden = true; } });
+            function tapAt(clientX, clientY) {
                 const p = me();
                 if (!p || !lo.width) return;
                 const rect = cv.getBoundingClientRect();
-                const wx = (e.clientX - rect.left) * dpr / S + camX;
-                const wy = (e.clientY - rect.top) * dpr / S + camY;
+                const wx = (clientX - rect.left) * dpr / S + camX;
+                const wy = (clientY - rect.top) * dpr / S + camY;
                 const tx = Math.floor(wx / TILE), ty = Math.floor(wy / TILE);
                 // 종각을 누르면: 앞에 서 있으면 종을 치고, 아니면 가장 가까운 돌바닥으로 걸어간다
                 if (tx >= PAVILION.x0 && tx <= PAVILION.x1 && ty >= PAVILION.y0 && ty <= PAVILION.y1) {
@@ -1093,7 +1155,7 @@
                     return;
                 }
                 walkMe(tx, ty);
-            });
+            }
             const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
             const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
             addEventListener('keydown', (e) => {
@@ -1126,10 +1188,23 @@
             }
             function update(dt) {
                 const p = me();
-                if (p && !p.path.length && held.length) {
-                    const [dx, dy] = DIRS[held[held.length - 1]];
-                    p.face = dy < 0 ? 1 : dy > 0 ? 0 : dx < 0 ? 2 : 3;
-                    if (walkable(p.tx + dx, p.ty + dy)) {
+                if (p && !p.path.length && (held.length || joy)) {
+                    // 방향키는 그 쪽으로, 조이스틱은 많이 끈 쪽 먼저, 막히면 다른 쪽으로 비켜 간다
+                    const tries = [];
+                    if (held.length) tries.push(DIRS[held[held.length - 1]]);
+                    else {
+                        const hx = [Math.sign(joy.dx), 0];
+                        const vy = [0, Math.sign(joy.dy)];
+                        const big = Math.abs(joy.dx) >= Math.abs(joy.dy);
+                        tries.push(big ? hx : vy);
+                        if (Math.min(Math.abs(joy.dx), Math.abs(joy.dy)) > 0.35) tries.push(big ? vy : hx);
+                    }
+                    const [fx, fy] = tries[0];
+                    p.face = fy < 0 ? 1 : fy > 0 ? 0 : fx < 0 ? 2 : 3;
+                    const ok = tries.find(([dx, dy]) => (dx || dy) && walkable(p.tx + dx, p.ty + dy));
+                    if (ok) {
+                        const [dx, dy] = ok;
+                        p.face = dy < 0 ? 1 : dy > 0 ? 0 : dx < 0 ? 2 : 3;
                         p.path = [{ x: p.tx + dx, y: p.ty + dy }];
                         hooks.move(p.tx + dx, p.ty + dy);
                     }
@@ -1451,7 +1526,7 @@
             $('ring-btn').textContent = !near ? '🚶 종각 앞 돌바닥에 서면 칠 수 있어요' : ph === 'ring' ? '🔔 종 치기' : '🔔 종 쳐 보기';
             $('plaza-hint').textContent = ph === 'count' && !near ? '🔔 곧 자정! 종각 앞으로 모여요'
                 : ph === 'ring' && !near ? '🔔 종각 앞 돌바닥으로 가서 종을 쳐요!'
-                : !R.moved ? '👆 화면을 눌러 걸어요 · 종각 앞에 서면 종을 칠 수 있어요' : '';
+                : !R.moved ? '👆 톡하면 거기로, 끌면 끄는 쪽으로 걸어요 · 종각 앞에서 종을 쳐요' : '';
             const total = totalOf(round);
             $('total').textContent = total;
             $('mine').textContent = countsOf(round)[R.me] || 0;
@@ -1869,7 +1944,7 @@
  "steps": [
   "이름을 적고 내 캐릭터를 골라요. 모습(사람·토끼·곰·고양이), 머리색, 외투, 소품을 바꿀 수 있어요.",
   "한 명이 광장(방)을 만들고 링크나 QR을 보내요. 친구들도 캐릭터를 골라 들어와요. (최대 20명)",
-  "화면을 누르면 그 자리로 걸어가요. 컴퓨터에서는 방향키나 WASD로 걸어요. 친구들 캐릭터도 실시간으로 움직여요.",
+  "한 곳을 톡 누르면 거기까지 걸어가요. 누른 채 끌면 조이스틱처럼 끄는 쪽으로 걸어요. PC에서는 방향키나 WASD로도 걸어요. 친구들 캐릭터도 실시간으로 움직여요.",
   "아래 이모티콘이나 💬 한마디로 머리 위에 인사를 띄울 수 있어요.",
   "자정 1분 전부터 카운트다운이 나오고, 0시가 되면 모두의 폰에서 종이 울리고 불꽃이 터져요. 폰 시계가 틀려도 서버 시각에 맞춰 같은 순간에 울려요.",
   "종각 앞 돌바닥에 서면 🔔 종 치기 버튼이 나와요. 자정부터 5분 동안 친 횟수가 합쳐지고, 33번을 채우면 한 번 더 축하해요.",
