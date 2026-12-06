@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
     <script src="../scripts/game-common.js?v=a92208f4"></script>
+    <script src="../scripts/walk-map.js?v=ae96f453"></script>
     <!-- 어드벤트 트리 서버(Cloudflare Worker, workers/tree-api) 주소. 비워 두면 서버 없이 링크로만 주고받는다. -->
     <meta name="tree-api" content="https://advent-tree-api.lahezy.workers.dev">
     <style>
@@ -4974,15 +4975,9 @@
             let solids = [];     // 부딪히는 것들 {x, y, r}
             let me = null;       // 캐릭터 {x, y, face, moving}
             let pet = null;
-            let cam = { x: 0, y: 0 };
-            let input = { joy: null, target: null, keys: new Set() };
-            let raf = 0;
-            let last = 0;
-            let stepAcc = 0;
-            let stuck = 0;
+            let map = null;      // 걷기·카메라·부딪힘은 공용 모듈(scripts/walk-map.js)이 맡는다
             let focusI = -1;
             const el = () => $('walk');
-            const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
             const kidSvg = () => `<svg viewBox="0 0 48 64" aria-hidden="true">
                 <ellipse cx="24" cy="61" rx="13" ry="3.5" fill="#000" opacity=".18"/>
@@ -5059,123 +5054,61 @@
                     ${trees.length === 1 ? '<p class="walk-alone">아직 나 혼자인 숲이에요. 초대 링크나 참여 ID를 보내 친구들을 불러 보세요</p>' : ''}`;
                 box.hidden = false;
                 document.body.classList.add('walking');
-                input = { joy: null, target: null, keys: new Set() };
                 focusI = -1;
-                bind();
-                place();
+                map?.destroy();
+                map = WalkMap.create({
+                    input: box,
+                    view: $('walk-view'),
+                    world: $('walk-world'),
+                    me: { el: $('walk-kid'), ax: 30, ay: 80 },
+                    joy: $('walk-joy'),
+                    steps: $('walk-steps'),
+                    w: WW,
+                    h: WH,
+                    spawn: me,
+                    speed: SPEED,
+                    near: NEAR,
+                    solids,
+                    spots: trees.map((t) => ({ x: t.x, y: t.y + 20 })),
+                    onNear: focus,
+                    onAct: zoom,
+                    onEscape: close,
+                    keys: () => $('sheet-bg').hidden,
+                    // 트리를 톡하면 그 트리 앞까지 걸어간다
+                    tapTarget(target) {
+                        const i = target.closest?.('.walk-tree')?.dataset.i;
+                        if (i == null) return null;
+                        const t = trees[Number(i)];
+                        return { x: t.x, y: t.y + 70 };
+                    },
+                    onFrame: petStep
+                });
+                me = map.me;
+                placePet();
+                map.start();
                 box.querySelector('.walk-close').focus();
             }
 
             function close() {
-                cancelAnimationFrame(raf);
-                raf = 0;
+                map?.destroy();
+                map = null;
                 const box = el();
                 box.hidden = true;
                 box.innerHTML = '';
                 document.body.classList.remove('walking');
             }
 
-            const view = () => $('walk-view')?.getBoundingClientRect() || { width: 0, height: 0, left: 0, top: 0 };
-            // 캐릭터·동물·카메라·가까운 트리를 화면에 반영
-            function place() {
-                const kid = $('walk-kid');
+            function placePet() {
                 const pt = $('walk-pet');
-                const world = $('walk-world');
-                if (!kid || !world) return;
-                kid.style.transform = `translate(${(me.x - 30).toFixed(1)}px, ${(me.y - 80).toFixed(1)}px)`;
-                kid.style.zIndex = String(Math.round(me.y));
-                kid.classList.toggle('moving', me.moving);
-                kid.classList.toggle('flip', me.face < 0);
+                if (!pt) return;
                 pt.style.transform = `translate(${(pet.x - 26).toFixed(1)}px, ${(pet.y - 38).toFixed(1)}px)`;
                 pt.style.zIndex = String(Math.round(pet.y));
                 pt.classList.toggle('flip', pet.face > 0);
                 pt.classList.toggle('moving', pet.moving);
-                const v = view();
-                cam.x = Math.max(0, Math.min(WW - v.width, me.x - v.width / 2));
-                cam.y = Math.max(0, Math.min(WH - v.height, me.y - v.height * 0.58));
-                world.style.transform = `translate(${-cam.x.toFixed(1)}px, ${-cam.y.toFixed(1)}px)`;
-                // 가장 가까운 트리
-                let best = -1;
-                let bd = NEAR;
-                trees.forEach((t, i) => { const d = Math.hypot(t.x - me.x, (t.y + 20) - me.y); if (d < bd) { bd = d; best = i; } });
-                if (best !== focusI) {
-                    focusI = best;
-                    el().querySelectorAll('.walk-tree').forEach((nd) => nd.classList.toggle('focus', Number(nd.dataset.i) === best));
-                    const btn = $('walk-act');
-                    if (btn) {
-                        btn.disabled = best < 0;
-                        btn.dataset.i = String(best);
-                        btn.textContent = best < 0 ? '🌲 트리 가까이 가 보세요' : `🔍 ${trees[best].me ? '내' : `${trees[best].name}의`} 트리 자세히 보기`;
-                    }
-                    if (best >= 0) buzz(8);
-                }
             }
 
-            // 부딪힘: 나무 밑동 원 밖으로 밀어내고, 지도 밖으로 못 나가게
-            function collide(p, r = 14) {
-                solids.forEach((s) => {
-                    const dx = p.x - s.x;
-                    const dy = (p.y - s.y) * 1.6;
-                    const d = Math.hypot(dx, dy);
-                    const min = s.r + r;
-                    if (d < min && d > 0.01) { p.x = s.x + (dx / d) * min; p.y = s.y + (dy / d) * min / 1.6; }
-                });
-                p.x = Math.max(30, Math.min(WW - 30, p.x));
-                p.y = Math.max(80, Math.min(WH - 20, p.y));
-            }
-
-            function footstep() {
-                const box = $('walk-steps');
-                if (!box) return;
-                const s = document.createElement('i');
-                s.style.left = `${(me.x - 4 + (stepAcc % 2 ? 5 : -5)).toFixed(0)}px`;
-                s.style.top = `${(me.y - 3).toFixed(0)}px`;
-                box.appendChild(s);
-                if (box.children.length > 36) box.firstChild.remove();
-                setTimeout(() => s.remove(), 4000);
-            }
-
-            function tick(now) {
-                raf = 0;
-                if (el().hidden) return;
-                const dt = Math.min(0.05, (now - (last || now)) / 1000);
-                last = now;
-                let vx = 0;
-                let vy = 0;
-                const k = input.keys;
-                if (k.size) {
-                    vx = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0);
-                    vy = (k.has('down') ? 1 : 0) - (k.has('up') ? 1 : 0);
-                    input.target = null;
-                } else if (input.joy) {
-                    vx = input.joy.vx;
-                    vy = input.joy.vy;
-                } else if (input.target) {
-                    const dx = input.target.x - me.x;
-                    const dy = input.target.y - me.y;
-                    const d = Math.hypot(dx, dy);
-                    if (d < 6) input.target = null; else { vx = dx / d; vy = dy / d; }
-                }
-                const len = Math.hypot(vx, vy);
-                const moving = len > 0.05;
-                if (moving) {
-                    const sp = SPEED * Math.min(1, len) / Math.max(len, 1);
-                    const ox = me.x;
-                    const oy = me.y;
-                    me.x += vx * sp * dt;
-                    me.y += vy * sp * dt;
-                    collide(me);
-                    if (Math.abs(vx) > 0.15) me.face = vx > 0 ? 1 : -1;
-                    stepAcc += Math.hypot(me.x - ox, me.y - oy);
-                    if (stepAcc > 26) { stepAcc = stepAcc % 26; footstep(); }
-                    // 한동안 제자리걸음(나무에 막힘)이면 목표를 버린다
-                    if (input.target && dt > 0) {
-                        stuck = Math.hypot(me.x - ox, me.y - oy) < SPEED * dt * 0.15 ? stuck + 1 : 0;
-                        if (stuck > 12) { input.target = null; stuck = 0; }
-                    }
-                }
-                me.moving = moving;
-                // 동물 친구는 뒤에서 졸졸
+            // 동물 친구는 뒤에서 졸졸
+            function petStep(dt) {
                 const tx = me.x - me.face * 46;
                 const ty = me.y + 8;
                 const pd = Math.hypot(tx - pet.x, ty - pet.y);
@@ -5185,74 +5118,22 @@
                     if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1;
                     pet.x += (tx - pet.x) * a;
                     pet.y += (ty - pet.y) * a;
-                    collide(pet, 10);
+                    map.collide(pet, 10);
                 }
-                place();
-                if (moving || pet.moving || input.joy || input.target) raf = requestAnimationFrame(tick);
-                else last = 0;
+                placePet();
+                return pet.moving;
             }
-            const kick = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
 
-            let bound = false;
-            function bind() {
-                if (bound) return;
-                bound = true;
-                const box = el();
-                let down = null;
-                const joyEl = () => $('walk-joy');
-                box.addEventListener('pointerdown', (e) => {
-                    if (el().hidden || e.target.closest('button')) return;
-                    if (down && down.id !== e.pointerId) return;   // 두 번째 손가락은 무시
-                    down = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, tree: e.target.closest('.walk-tree')?.dataset.i };
-                    try { box.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
-                });
-                box.addEventListener('pointermove', (e) => {
-                    if (!down || e.pointerId !== down.id) return;
-                    const dx = e.clientX - down.x;
-                    const dy = e.clientY - down.y;
-                    const d = Math.hypot(dx, dy);
-                    if (!down.moved && d < 10) return;
-                    down.moved = true;
-                    // 조이스틱: 누른 곳이 가운데, 60px 끌면 최고 속도
-                    const s = Math.min(1, d / 60);
-                    input.joy = { vx: (dx / Math.max(d, 1)) * s, vy: (dy / Math.max(d, 1)) * s };
-                    input.target = null;
-                    const j = joyEl();
-                    if (j) {
-                        const v = view();
-                        j.hidden = false;
-                        j.style.left = `${down.x - v.left}px`;
-                        j.style.top = `${down.y - v.top}px`;
-                        j.firstChild.style.transform = `translate(${(dx / Math.max(d, 1)) * Math.min(d, 40)}px, ${(dy / Math.max(d, 1)) * Math.min(d, 40)}px)`;
-                    }
-                    kick();
-                });
-                const end = (e) => {
-                    if (!down || e.pointerId !== down.id) return;
-                    const g = down;
-                    down = null;
-                    input.joy = null;
-                    const j = joyEl();
-                    if (j) j.hidden = true;
-                    if (!g.moved) {
-                        // 톡: 그 자리(트리면 트리 앞)까지 걸어간다
-                        const v = view();
-                        if (g.tree != null) { const t = trees[Number(g.tree)]; input.target = { x: t.x, y: t.y + 70 }; } else input.target = { x: cam.x + (g.x - v.left), y: cam.y + (g.y - v.top) };
-                    }
-                    kick();
-                };
-                box.addEventListener('pointerup', end);
-                box.addEventListener('pointercancel', end);
-                const KEY = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down' };
-                document.addEventListener('keydown', (e) => {
-                    if (el().hidden || !$('sheet-bg').hidden) return;
-                    if (e.key === 'Escape') { close(); return; }
-                    if ((e.key === 'Enter' || e.key === ' ') && focusI >= 0 && !e.target.closest?.('button')) { e.preventDefault(); zoom(focusI); return; }
-                    const k = KEY[e.key];
-                    if (k) { e.preventDefault(); input.keys.add(k); kick(); }
-                });
-                document.addEventListener('keyup', (e) => { const k = KEY[e.key]; if (k) input.keys.delete(k); });
-                window.addEventListener('resize', () => { if (!el().hidden) place(); });
+            // 가장 가까운 트리가 바뀌면 이름표와 아래 버튼을 바꾼다
+            function focus(best) {
+                focusI = best;
+                el().querySelectorAll('.walk-tree').forEach((nd) => nd.classList.toggle('focus', Number(nd.dataset.i) === best));
+                const btn = $('walk-act');
+                if (btn) {
+                    btn.disabled = best < 0;
+                    btn.dataset.i = String(best);
+                    btn.textContent = best < 0 ? '🌲 트리 가까이 가 보세요' : `🔍 ${trees[best].me ? '내' : `${trees[best].name}의`} 트리 자세히 보기`;
+                }
             }
 
             function zoom(i) {
