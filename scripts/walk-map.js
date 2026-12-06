@@ -30,7 +30,11 @@
 const WalkMap = (() => {
     const KEY = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const buzz = (ms) => { if ('vibrate' in navigator) try { navigator.vibrate(ms); } catch { /* 무시 */ } };
+    // 아직 화면을 한 번도 안 눌렀으면(방향키만 썼거나 막 열었을 때) 브라우저가 막으므로 부르지 않는다
+    const buzz = (ms) => {
+        if (!('vibrate' in navigator) || navigator.userActivation?.hasBeenActive === false) return;
+        try { navigator.vibrate(ms); } catch { /* 무시 */ }
+    };
 
     function create(o) {
         const W = o.w;

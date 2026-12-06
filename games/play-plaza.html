@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>놀이 광장 - 미니게임 천국</title>
+    <meta name="description" content="내 캐릭터로 광장을 걸어 다니다가 게임 건물 문 앞에 서면 방을 만들거나 받은 링크로 들어가요. 각자 폰으로 같이하는 게임 15종의 앞문.">
+    <meta name="theme-color" content="#8fc97a">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <script src="../scripts/game-common.js?v=d9be133d"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="../scripts/walk-map.js?v=81f36ce1"></script>
+    <style>
+        [hidden] { display: none !important; }
+
+        html, body {
+            margin: 0;
+            height: 100%;
+            overflow: hidden;
+            background: #8fc97a;
+            color: #1f2a1c;
+            font-family: var(--font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ── 지도 ── */
+        .pz {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .pz-view {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+        }
+
+        .pz-world {
+            position: absolute;
+            left: 0;
+            top: 0;
+            transform-origin: 0 0;
+            will-change: transform;
+            background:
+                radial-gradient(3px 3px at 20% 30%, rgba(255, 255, 255, .25), transparent),
+                radial-gradient(2px 3px at 70% 65%, rgba(40, 90, 30, .22), transparent),
+                radial-gradient(2px 2px at 45% 85%, rgba(40, 90, 30, .18), transparent),
+                #8fc97a;
+            background-size: 64px 64px, 52px 52px, 38px 38px, auto;
+        }
+
+        .pz-ground {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .pz-steps i {
+            position: absolute;
+            width: 8px;
+            height: 5px;
+            border-radius: 50%;
+            background: rgba(60, 90, 45, .45);
+            animation: pz-step 4s linear forwards;
+        }
+
+        @keyframes pz-step { to { opacity: 0; } }
+
+        .pz-zone {
+            position: absolute;
+            transform: translateX(-50%);
+            padding: 4px 12px;
+            border-radius: var(--r-pill);
+            background: rgba(255, 255, 255, .7);
+            color: #3d4a35;
+            font-size: .82rem;
+            font-weight: 800;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .pz-obj {
+            position: absolute;
+            pointer-events: none;
+        }
+
+        .pz-obj svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+        /* 건물 */
+        .bd {
+            position: absolute;
+            cursor: pointer;
+        }
+
+        .bd svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+        .bd-sign {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            transform: translate(-50%, -60%);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            max-width: 200px;
+            padding: 5px 11px;
+            border: 2px solid rgba(31, 42, 28, .85);
+            border-radius: 10px;
+            background: #fffaf0;
+            color: #1f2a1c;
+            font-size: .8rem;
+            font-weight: 800;
+            line-height: 1.2;
+            white-space: nowrap;
+            box-shadow: 0 3px 0 rgba(31, 42, 28, .25);
+        }
+
+        .bd-sign span { overflow: hidden; text-overflow: ellipsis; }
+        .bd-sign em { font-style: normal; font-size: 1rem; }
+
+        .bd-cap {
+            position: absolute;
+            left: 50%;
+            top: 18px;
+            transform: translateX(-50%);
+            padding: 1px 8px;
+            border-radius: var(--r-pill);
+            background: rgba(31, 42, 28, .72);
+            color: #fff;
+            font-size: .68rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .bd-flag {
+            position: absolute;
+            right: 0;
+            top: -52px;
+            padding: 3px 8px;
+            border-radius: var(--r-pill);
+            background: #f43f5e;
+            color: #fff;
+            font-size: .7rem;
+            font-weight: 800;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+            animation: pz-bob 1.4s ease-in-out infinite;
+        }
+
+        .bd.closed svg { filter: grayscale(1) brightness(.9); }
+        .bd.closed .bd-cap { background: #6b7280; }
+
+        .bd.focus .bd-sign {
+            background: #fde047;
+            transform: translate(-50%, -70%) scale(1.08);
+        }
+
+        .bd.focus::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -46px;
+            width: 70px;
+            height: 22px;
+            margin-left: -35px;
+            border: 3px dashed rgba(253, 224, 71, .95);
+            border-radius: 50%;
+            animation: pz-pulse 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes pz-bob { 50% { transform: translateY(-4px); } }
+        @keyframes pz-pulse { to { opacity: .45; } }
+
+        /* 캐릭터 (제야의 종 광장과 같은 12×18 픽셀 그림) */
+        .pz-person {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 48px;
+            height: 78px;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .pz-person canvas {
+            display: block;
+            width: 48px;
+            height: 78px;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        .pz-person b {
+            position: absolute;
+            left: 50%;
+            top: 80px;
+            transform: translateX(-50%);
+            padding: 1px 7px;
+            border-radius: var(--r-pill);
+            background: #1f2a1c;
+            color: #fff;
+            font-size: .66rem;
+            white-space: nowrap;
+        }
+
+        .pz-joy {
+            position: absolute;
+            z-index: 30;
+            width: 96px;
+            height: 96px;
+            margin: -48px 0 0 -48px;
+            border: 2px solid rgba(31, 42, 28, .3);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .3);
+            pointer-events: none;
+        }
+
+        .pz-joy i {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 40px;
+            height: 40px;
+            margin: -20px 0 0 -20px;
+            border-radius: 50%;
+            background: rgba(31, 42, 28, .45);
+        }
+
+        /* ── 위·아래 막대 ── */
+        .pz-top,
+        .pz-bottom {
+            position: absolute;
+            left: 0;
+            right: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .pz-top {
+            top: 0;
+            padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 16px max(12px, env(safe-area-inset-left));
+            background: linear-gradient(180deg, rgba(240, 248, 232, .95), rgba(240, 248, 232, 0));
+        }
+
+        .pz-top > * { pointer-events: auto; }
+
+        .pz-title {
+            flex: 1;
+            min-width: 0;
+            pointer-events: none !important;
+        }
+
+        .pz-title b { display: block; font-size: 1.05rem; }
+        .pz-title small { display: block; font-size: .74rem; color: #4b5a43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .pz-chip {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-width: 44px;
+            height: 44px;
+            padding: 0 12px;
+            border: 1px solid rgba(31, 42, 28, .18);
+            border-radius: var(--r-pill);
+            background: #fff;
+            color: #1f2a1c;
+            font: inherit;
+            font-size: .85rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(31, 42, 28, .12);
+        }
+
+        .pz-bottom {
+            bottom: 0;
+            flex-direction: column;
+            padding: 10px max(70px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        }
+
+        .pz-hint {
+            margin: 0;
+            padding: 3px 10px;
+            border-radius: var(--r-pill);
+            background: rgba(255, 255, 255, .75);
+            font-size: .78rem;
+            color: #3d4a35;
+        }
+
+        /* ── 버튼·시트 ── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 48px;
+            padding: 0 18px;
+            border: none;
+            border-radius: var(--r-md);
+            font: inherit;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .btn-block { width: 100%; }
+        .btn-main { background: #f97316; color: #fff; box-shadow: 0 4px 0 #c2410c; }
+        .btn-main:active { transform: translateY(2px); box-shadow: 0 2px 0 #c2410c; }
+        .btn-ghost { background: #f1f5ec; color: #1f2a1c; border: 1px solid #d5ddcc; }
+        .btn:disabled { opacity: .9; background: #fff; color: #5b6852; box-shadow: none; cursor: default; }
+        .btn:focus-visible, .pz-chip:focus-visible, .bd:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+        .pz-bottom .btn {
+            pointer-events: auto;
+            width: min(420px, 100%);
+            box-shadow: 0 6px 16px rgba(31, 42, 28, .25), 0 4px 0 #c2410c;
+        }
+
+        .pz-bottom .btn:disabled { box-shadow: 0 6px 16px rgba(31, 42, 28, .18); }
+
+        .sheet-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            background: rgba(15, 25, 10, .45);
+        }
+
+        .sheet {
+            width: min(480px, 100%);
+            max-height: 86dvh;
+            overflow-y: auto;
+            padding: 20px 18px max(18px, env(safe-area-inset-bottom));
+            border-radius: 22px 22px 0 0;
+            background: #fffdf7;
+            color: #1f2a1c;
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, .2);
+            animation: pz-up .22s ease-out;
+        }
+
+        @keyframes pz-up { from { transform: translateY(30px); opacity: .4; } }
+
+        .sheet h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 1.25rem; }
+        .sheet h2 em { font-style: normal; font-size: 1.6rem; }
+        .sheet h3 { margin: 16px 0 6px; font-size: .95rem; }
+        .sheet .desc { margin: 0 0 6px; font-size: .92rem; line-height: 1.55; color: #3d4a35; }
+        .sheet .meta { margin: 0 0 14px; font-size: .82rem; color: #5b6852; }
+        .sheet .stack { display: flex; flex-direction: column; gap: 8px; }
+        .sheet .row { display: flex; gap: 8px; }
+        .sheet .row .txt { flex: 1; min-width: 0; }
+        .sheet .err { min-height: 1.2em; margin: 6px 0 0; font-size: .82rem; color: #dc2626; }
+        .sheet .ok { margin: 6px 0 0; font-size: .82rem; color: #15803d; }
+        .sheet .close-row { margin-top: 14px; }
+        .sheet .note { margin: 10px 0 0; font-size: .78rem; color: #5b6852; line-height: 1.5; }
+
+        .txt {
+            box-sizing: border-box;
+            width: 100%;
+            min-height: 46px;
+            padding: 0 12px;
+            border: 1px solid #cfd8c5;
+            border-radius: var(--r-md);
+            background: #fff;
+            color: #1f2a1c;
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .rejoin {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 10px;
+            padding: 10px 12px;
+            border-radius: var(--r-md);
+            background: #fff1f2;
+            color: #9f1239;
+            font-size: .88rem;
+            font-weight: 700;
+        }
+
+        .rejoin .btn { min-height: 40px; margin-left: auto; padding: 0 12px; font-size: .88rem; }
+
+        /* 목록 */
+        .list-zone { margin: 14px 0 4px; font-size: .85rem; color: #5b6852; }
+        .list-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            margin: 0 0 6px;
+            padding: 10px 12px;
+            border: 1px solid #e2e8da;
+            border-radius: var(--r-md);
+            background: #fff;
+            color: #1f2a1c;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .list-item em { font-style: normal; font-size: 1.4rem; }
+        .list-item b { display: block; font-size: .95rem; }
+        .list-item small { display: block; font-size: .78rem; color: #5b6852; }
+        .list-item .tag { margin-left: auto; font-size: .72rem; font-weight: 800; color: #be123c; white-space: nowrap; }
+
+        /* 캐릭터 고르기 */
+        .picker { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
+        .picker canvas { flex: none; width: 72px; height: 84px; border-radius: 14px; background: #e7f2dc; image-rendering: pixelated; image-rendering: crisp-edges; }
+        .pick-rows { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+        .pick-row { display: grid; grid-template-columns: 48px 36px 1fr 36px; align-items: center; gap: 4px; font-size: .82rem; }
+        .pick-row span { color: #5b6852; }
+        .pick-row b { text-align: center; }
+        .pick-row button { height: 32px; border: 1px solid #d5ddcc; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+        .pick-row.off { opacity: .35; pointer-events: none; }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            top: max(76px, calc(env(safe-area-inset-top) + 66px));
+            z-index: 200;
+            max-width: calc(100% - 32px);
+            padding: 9px 16px;
+            border-radius: var(--r-pill);
+            background: rgba(31, 42, 28, .9);
+            color: #fff;
+            font-size: .88rem;
+            transform: translate(-50%, -10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+        }
+
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bd-flag, .bd.focus::after, .sheet { animation: none !important; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="pz" id="pz">
+        <div class="pz-view" id="pz-view">
+            <div class="pz-world" id="pz-world">
+                <svg class="pz-ground" id="pz-ground" aria-hidden="true"></svg>
+                <div class="pz-steps" id="pz-steps"></div>
+                <div id="pz-things"></div>
+                <div class="pz-person" id="pz-me"><canvas width="16" height="26"></canvas><b id="pz-me-name"></b></div>
+            </div>
+        </div>
+        <i class="pz-joy" id="pz-joy" hidden><i></i></i>
+        <div class="pz-top">
+            <a class="pz-chip" href="../index.html" aria-label="메인으로">←</a>
+            <div class="pz-title"><b>🎪 놀이 광장</b><small id="pz-sub">화면을 끌거나 눌러서 걸어요</small></div>
+            <button class="pz-chip" id="list-open" type="button" aria-label="게임 목록으로 보기">📋 목록</button>
+            <button class="pz-chip" id="me-open" type="button" aria-label="내 캐릭터 꾸미기">🧥</button>
+        </div>
+        <div class="pz-bottom">
+            <p class="pz-hint" id="pz-hint">게임 건물 문 앞에 서면 들어갈 수 있어요</p>
+            <button class="btn btn-main" id="act" type="button" disabled>🚪 건물 문 앞에 서 보세요</button>
+        </div>
+    </div>
+
+    <!-- 문 앞 · 목록 · 꾸미기 시트 -->
+    <div class="sheet-bg" id="sheet-bg" hidden>
+        <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
+    </div>
+
+    <!-- 캐릭터 고르기는 꾸미기 시트로 옮겨 다닌다 -->
+    <div id="picker-home" hidden>
+        <div class="picker" id="picker">
+            <canvas id="pick-cv" width="24" height="28" aria-label="내 캐릭터 미리보기"></canvas>
+            <div class="pick-rows" id="pick-rows"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => escapeHtml(String(s ?? ''));
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const store = {
+            get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+            set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 걷기는 된다 */ } }
+        };
+        const NICK_KEY = 'play-plaza:nick';
+        const POS_KEY = 'play-plaza:at';
+
+        function toast(text) {
+            const t = $('toast');
+            t.textContent = text;
+            t.classList.add('show');
+            clearTimeout(toast.t);
+            toast.t = setTimeout(() => t.classList.remove('show'), 2400);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  게임 건물 (방 서버로 각자 폰에서 같이하는 게임)
+        //  x, y = 건물 앞면 가운데 아래 (발이 닿는 땅). 문은 그 바로 앞. st = 건물 앞을 지나는 거리의 y
+        //  solo: 'bot' 봇과 연습 · 'solo' 혼자 해 보기 · '' 없음
+        // ════════════════════════════════════════════════════════════
+        const ZONES = [
+            { id: 'party', name: '🎪 파티 홀 거리', x: 450, y: 190 },
+            { id: 'alley', name: '🃏 눈치 골목', x: 1350, y: 150 },
+            { id: 'park', name: '🧩 퍼즐 공원', x: 450, y: 900 },
+            { id: 'bell', name: '🔔 종각', x: 1350, y: 920 }
+        ];
+        const GAMES = [
+            { slug: 'year-end-kit', name: '송년회 진행 키트', e: '🎄', zone: 'party', kind: 'hall', color: '#dc2626', x: 280, y: 450, st: 520, w: 250, h: 200, players: '3~20명', time: '45분', solo: '', desc: '올해의 상 투표 · 올해의 검색어 · 누구의 다짐 맞히기 · 우리 모임 트리를 한 번에 진행해요.' },
+            { slug: 'fork-survival', name: '갈림길 서바이벌', e: '🔀', zone: 'party', kind: 'hall', color: '#7c3aed', x: 620, y: 450, st: 520, w: 230, h: 190, players: '2~16명', time: '40분', solo: '', desc: '갈림길 6번 + 미니게임 4개로 승점을 모아 살아남아요. 큰 화면에 순위판을 띄워요.' },
+            { slug: 'imposter', name: '네온 고스트', e: '👻', zone: 'party', kind: 'hall', color: '#0f766e', x: 450, y: 760, st: 820, w: 220, h: 180, players: '3~20명', time: '10분', solo: '', desc: '단어를 모르는 고스트를 찾아내요. 각자 폰으로 단어를 받아요.' },
+            { slug: 'gem-swap', name: '보석 바꿔치기', e: '💎', zone: 'alley', kind: 'tent', color: '#0891b2', x: 1090, y: 400, st: 470, w: 180, h: 160, players: '5~9명', time: '15분', solo: 'bot', desc: '뒤집힌 보석 카드를 몰래 바꿔서 손님 칸과 같은 보석을 들어요. 폭탄은 사람에게만!' },
+            { slug: 'coin-jar-bluff', name: '저금통 의심', e: '🐷', zone: 'alley', kind: 'tent', color: '#db2777', x: 1350, y: 400, st: 470, w: 180, h: 160, players: '3~5명', time: '10분', solo: 'bot', desc: '저금통에 넣은 동전을 기억해서 개수를 말하고, 틀린 말엔 의심 버저를 눌러요.' },
+            { slug: 'popper-wheel', name: '폭죽 회전판', e: '🎆', zone: 'alley', kind: 'tent', color: '#ea580c', x: 1610, y: 400, st: 470, w: 180, h: 160, players: '4~6명', time: '15분', solo: 'bot', desc: '회전판 두 칸에 숨은 폭죽. 크레딧으로 확인하고, 돌리고, 몰래 바꿔서 살아남아요.' },
+            { slug: 'scale-13', name: '열셋 저울', e: '⚖️', zone: 'alley', kind: 'tent', color: '#4f46e5', x: 1090, y: 720, st: 820, w: 180, h: 160, players: '3~7명', time: '20분', solo: 'bot', desc: '받침대를 13 이상 만들면 큐브를 몽땅 떠안는 눈치 싸움이에요.' },
+            { slug: 'secret-rule-stocks', name: '비밀 규칙 주식장', e: '📜', zone: 'alley', kind: 'tent', color: '#15803d', x: 1350, y: 720, st: 820, w: 180, h: 160, players: '4~12명', time: '25분', solo: 'bot', desc: '숨은 규칙대로 움직이는 주가. 규칙을 먼저 알아내는 사람이 부자가 돼요.' },
+            { slug: 'memory-holdem', name: '기억력 홀덤', e: '🃏', zone: 'alley', kind: 'tent', color: '#b91c1c', x: 1610, y: 720, st: 820, w: 180, h: 160, players: '1~16명', time: '10분', solo: 'solo', desc: '16장을 20초 외우고, 뒤집힌 2장으로 가장 센 패를 만들어요.' },
+            { slug: 'cube-count', name: '큐브 더미 세기', e: '🧊', zone: 'park', kind: 'pavilion', color: '#0284c7', x: 200, y: 1130, st: 1200, w: 170, h: 150, players: '1~20명', time: '3분', solo: 'solo', desc: '도는 더미를 보고 숨은 칸까지 몇 개인지 맞혀요.' },
+            { slug: 'sum-rect', name: '합 네모 찾기', e: '🔢', zone: 'park', kind: 'pavilion', color: '#9333ea', x: 450, y: 1130, st: 1200, w: 170, h: 150, players: '1~20명', time: '5분', solo: 'solo', desc: '합이 목표 수가 되는 네모를 세요. 각자 폰 버저 대결!' },
+            { slug: 'piece-puzzle', name: '조각 퍼즐 대결', e: '🧩', zone: 'park', kind: 'pavilion', color: '#ca8a04', x: 700, y: 1130, st: 1200, w: 170, h: 150, players: '2~8명', time: '5분', solo: 'solo', desc: '조각을 돌리고 끌어서 빈 틀을 채워요. 같은 퍼즐 먼저 풀기 대결.' },
+            { slug: 'spot-change', name: '달라진 곳 찾기', e: '🔍', zone: 'park', kind: 'pavilion', color: '#e11d48', x: 320, y: 1420, st: 1490, w: 170, h: 150, players: '2~8명', time: '5분', solo: 'solo', desc: '두 그림에서 달라진 곳을 찾아요. 같은 그림 먼저 다 찾기 대결.' },
+            { slug: 'park-grass', name: '공원 잔디 타일', e: '🌱', zone: 'park', kind: 'pavilion', color: '#16a34a', x: 580, y: 1420, st: 1490, w: 170, h: 150, players: '2~16명', time: '15분', solo: 'bot', desc: '좁은 공원에 잔디 타일을 깔아요. 몰래 고른 선택으로 점수를 겨뤄요.' },
+            { slug: 'new-year-bell', name: '제야의 종 광장', e: '🔔', zone: 'bell', kind: 'bell', color: '#9a3412', x: 1350, y: 1250, st: 1320, w: 260, h: 230, players: '1~20명', time: '5분', solo: 'solo', desc: '캐릭터로 종각 광장에 모여, 12월 31일 자정에 같이 종을 쳐서 33번을 채워요.' }
+        ];
+        const W = 1800;
+        const H = 1560;
+        const FOUNTAIN = { x: 900, y: 790 };
+        // 거리: 가운데 십자 큰길 + 건물 줄마다 그 앞을 지나는 골목 [x1, y1, x2, y2]
+        const STREETS = [
+            [900, 140, 900, 1500], [80, 820, 1720, 820],
+            [150, 520, 900, 520], [900, 470, 1700, 470],
+            [100, 1200, 900, 1200], [150, 1490, 900, 1490], [900, 1320, 1500, 1320]
+        ];
+        const doorOf = (g) => ({ x: g.x, y: g.y + 44 });
+        const bySlug = Object.fromEntries(GAMES.map((g) => [g.slug, g]));
+        const closed = (g) => typeof isGameBlocked === 'function' && isGameBlocked(g.slug);
+
+        // ════════════════════════════════════════════════════════════
+        //  캐릭터 (제야의 종 광장과 같은 그림·같은 저장값을 쓴다)
+        // ════════════════════════════════════════════════════════════
+        const KINDS = [
+            { n: '짧은 머리', t: 'human', hair: 'short' },
+            { n: '긴 머리', t: 'human', hair: 'long' },
+            { n: '똥머리', t: 'human', hair: 'bun' },
+            { n: '토끼', t: 'rabbit' },
+            { n: '곰', t: 'bear' },
+            { n: '고양이', t: 'cat' }
+        ];
+        const SKINS = [['밝은', '#f7d7b5', '#e6b893'], ['중간', '#e0ac7e', '#c98d5e'], ['어두운', '#a8704a', '#8a5636']];
+        const HAIRS = [['검정', '#2b2321', '#17110f'], ['갈색', '#7a4a2a', '#5c351c'], ['금색', '#e8c15a', '#c99a33'], ['분홍', '#f3a1c0', '#d97ba0'], ['하양', '#f4f4f7', '#cfd3de'], ['회색', '#8d93a1', '#6b7180']];
+        const COATS = [['빨강', '#e0453a', '#a92d25'], ['파랑', '#3b82f6', '#2559b8'], ['초록', '#2f9e5b', '#1f7341'], ['노랑', '#f5c542', '#c99a1e'], ['보라', '#8b5cf6', '#6638c9'], ['하양', '#eef1f6', '#bfc6d4'], ['검정', '#343a48', '#1d212b']];
+        const ACCS = [{ n: '없음', id: '' }, { n: '털모자', id: 'beanie' }, { n: '목도리', id: 'scarf' }, { n: '귀마개', id: 'muffs' }, { n: '산타 모자', id: 'santa' }];
+        const AV_KEYS = { k: KINDS.length, s: SKINS.length, h: HAIRS.length, c: COATS.length, a: ACCS.length };
+        const AV_STORE = 'new-year-bell:avatar';
+
+        function cleanAvatar(a) {
+            const out = {};
+            Object.entries(AV_KEYS).forEach(([k, n]) => { out[k] = Number.isInteger(a?.[k]) ? clamp(a[k], 0, n - 1) : 0; });
+            return out;
+        }
+        function randomAvatar() {
+            const out = {};
+            Object.entries(AV_KEYS).forEach(([k, n]) => { out[k] = Math.floor(Math.random() * n); });
+            return out;
+        }
+        function loadAvatar() {
+            try { const a = JSON.parse(store.get(AV_STORE) || 'null'); if (a) return cleanAvatar(a); } catch { /* 무시 */ }
+            return null;
+        }
+        const saveAvatar = (a) => store.set(AV_STORE, JSON.stringify(a));
+
+        // (fx, fy) = 발 가운데. face 0 앞 · 1 뒤 · 2 왼쪽 · 3 오른쪽. step 0 서 있기 · 1/2 걷기
+        function drawAvatar(g, av, fx, fy, face = 0, step = 0) {
+            const kind = KINDS[av.k] || KINDS[0];
+            const animal = kind.t !== 'human';
+            const hair = HAIRS[av.h] || HAIRS[0];
+            const coat = COATS[av.c] || COATS[0];
+            const skin = animal ? hair : (SKINS[av.s] || SKINS[0]);
+            const acc = (ACCS[av.a] || ACCS[0]).id;
+            const X = Math.round(fx) - 6;
+            const Y = Math.round(fy) - 18;
+            const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X + x, Y + y, w, h); };
+
+            g.fillStyle = 'rgba(20, 40, 10, .3)';
+            g.fillRect(X + 2, Y + 17, 8, 2);
+            const la = step === 1 ? 1 : 0;
+            const lb = step === 2 ? 1 : 0;
+            r(3, 15, 2, 3 - la, '#30344a'); r(7, 15, 2, 3 - lb, '#30344a');
+            r(3, 17 - la, 2, 1, '#191b27'); r(7, 17 - lb, 2, 1, '#191b27');
+            r(2, 9, 8, 7, coat[1]);
+            r(2, 9, 1, 7, coat[2]); r(9, 9, 1, 7, coat[2]); r(2, 15, 8, 1, coat[2]);
+            r(3, 12, 6, 1, coat[2]);
+            const sw = step === 1 ? 1 : step === 2 ? -1 : 0;
+            if (face < 2) {
+                if (face === 0) r(5, 10, 1, 5, coat[2]);
+                r(1, 10 + Math.max(0, sw), 1, 4, coat[1]); r(10, 10 + Math.max(0, -sw), 1, 4, coat[1]);
+                r(1, 14 + Math.max(0, sw), 1, 1, skin[1]); r(10, 14 + Math.max(0, -sw), 1, 1, skin[1]);
+            } else {
+                const ax = face === 2 ? 5 + sw : 5 - sw;
+                r(ax, 10, 2, 4, coat[2]); r(ax, 14, 2, 1, skin[1]);
+            }
+            r(2, 1, 8, 8, skin[1]); r(2, 8, 8, 1, skin[2]);
+            const eye = '#1d1d2b';
+            const blush = 'rgba(240, 110, 130, .85)';
+            if (face === 0) { r(4, 5, 1, 2, eye); r(7, 5, 1, 2, eye); r(3, 7, 1, 1, blush); r(8, 7, 1, 1, blush); }
+            if (face === 2) { r(3, 5, 1, 2, eye); r(2, 7, 1, 1, blush); }
+            if (face === 3) { r(8, 5, 1, 2, eye); r(9, 7, 1, 1, blush); }
+            if (animal && face !== 1) {
+                const nose = kind.t === 'bear' ? '#3b2a22' : '#f08aa0';
+                if (face === 0) {
+                    if (kind.t === 'bear') r(4, 7, 4, 2, 'rgba(255, 238, 214, .8)');
+                    r(5, 7, 2, 1, nose);
+                } else r(face === 2 ? 2 : 9, 6, 1, 1, nose);
+            }
+            if (!animal) {
+                const Hc = hair[1];
+                if (face === 1) {
+                    r(1, 1, 10, 7, Hc); r(1, 7, 10, 1, hair[2]);
+                    if (kind.hair === 'long') r(1, 8, 10, 4, Hc);
+                } else {
+                    r(2, 0, 8, 3, Hc);
+                    if (face === 0) { r(1, 1, 1, 5, Hc); r(10, 1, 1, 5, Hc); r(2, 3, 2, 1, Hc); r(8, 3, 2, 1, Hc); }
+                    else if (face === 2) { r(5, 0, 5, 6, Hc); r(10, 1, 1, 5, Hc); r(2, 3, 2, 1, Hc); }
+                    else { r(2, 0, 5, 6, Hc); r(1, 1, 1, 5, Hc); r(8, 3, 2, 1, Hc); }
+                    if (kind.hair === 'long') {
+                        if (face === 0) { r(1, 6, 2, 6, Hc); r(9, 6, 2, 6, Hc); }
+                        else if (face === 2) r(7, 6, 4, 6, Hc);
+                        else r(1, 6, 4, 6, Hc);
+                    }
+                }
+                if (kind.hair === 'bun') { r(4, -2, 4, 3, Hc); r(4, -2, 4, 1, hair[2]); }
+            }
+            if (acc === 'beanie') {
+                r(1, -1, 10, 4, '#c8423b'); r(1, 2, 10, 1, '#f3efe6');
+                r(3, 0, 1, 2, '#a3332d'); r(6, 0, 1, 2, '#a3332d'); r(9, 0, 1, 2, '#a3332d');
+                r(5, -3, 2, 2, '#f3efe6');
+            } else if (acc === 'santa') {
+                r(1, 0, 10, 2, '#d62828'); r(3, -2, 6, 2, '#d62828'); r(7, -3, 3, 1, '#d62828');
+                r(1, 2, 10, 1, '#ffffff'); r(10, -4, 2, 2, '#ffffff');
+            } else if (acc === 'muffs') {
+                r(2, 0, 8, 1, '#7c3aed');
+                if (face < 2) { r(1, 4, 2, 3, '#f9a8d4'); r(9, 4, 2, 3, '#f9a8d4'); }
+                else r(face === 2 ? 6 : 4, 4, 2, 3, '#f9a8d4');
+            } else if (acc === 'scarf') {
+                r(2, 8, 8, 2, '#f2c14e'); r(2, 9, 8, 1, '#d9a531');
+                if (face === 0) { r(7, 10, 2, 3, '#f2c14e'); r(7, 11, 2, 1, '#d84a3c'); }
+                else if (face !== 1) { r(face === 2 ? 7 : 3, 10, 2, 3, '#f2c14e'); }
+            }
+            if (animal) {
+                const F = hair[1];
+                const pink = '#f4a7bb';
+                if (kind.t === 'rabbit') {
+                    r(3, -5, 2, 6, F); r(7, -5, 2, 6, F);
+                    if (face !== 1) { r(4, -4, 1, 4, pink); r(7, -4, 1, 4, pink); }
+                } else if (kind.t === 'bear') {
+                    r(1, 0, 3, 3, F); r(8, 0, 3, 3, F); r(2, 1, 1, 1, hair[2]); r(9, 1, 1, 1, hair[2]);
+                } else if (kind.t === 'cat') {
+                    r(2, -1, 3, 2, F); r(2, -2, 1, 1, F); r(7, -1, 3, 2, F); r(9, -2, 1, 1, F);
+                    if (face !== 1) { r(3, -1, 1, 1, pink); r(8, -1, 1, 1, pink); }
+                }
+            }
+        }
+
+        // ── 나 ──
+        const Me = {
+            av: loadAvatar() || randomAvatar(),
+            nick: store.get(NICK_KEY) || store.get('new-year-bell:nick') || '',
+            face: 0,
+            step: 0,
+            drawn: ''
+        };
+        function drawMe(force) {
+            const key = `${Me.face}|${Me.step}|${JSON.stringify(Me.av)}`;
+            if (!force && key === Me.drawn) return;
+            Me.drawn = key;
+            const cv = $('pz-me').querySelector('canvas');
+            const g = cv.getContext('2d');
+            g.clearRect(0, 0, cv.width, cv.height);
+            drawAvatar(g, Me.av, 8, 24, Me.face, Me.step);
+            $('pz-me-name').textContent = Me.nick || '나';
+        }
+
+        // ── 캐릭터 고르기 ──
+        const Picker = (() => {
+            let av = { ...Me.av };
+            const cv = $('pick-cv');
+            const g = cv.getContext('2d');
+            const groups = [
+                { key: 'k', label: () => '모습', names: KINDS.map((k) => k.n) },
+                { key: 's', label: () => '피부', names: SKINS.map((s) => s[0]), off: () => KINDS[av.k].t !== 'human' },
+                { key: 'h', label: () => (KINDS[av.k].t === 'human' ? '머리색' : '털색'), names: HAIRS.map((h) => h[0]) },
+                { key: 'c', label: () => '외투', names: COATS.map((c) => c[0]) },
+                { key: 'a', label: () => '소품', names: ACCS.map((a) => a.n) }
+            ];
+            const rows = $('pick-rows');
+            rows.innerHTML = groups.map((gr) => `<div class="pick-row" data-k="${gr.key}"><span></span><button type="button" data-d="-1" aria-label="이전">◀</button><b></b><button type="button" data-d="1" aria-label="다음">▶</button></div>`).join('');
+            rows.addEventListener('click', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                const k = btn.parentElement.dataset.k;
+                av[k] = (av[k] + Number(btn.dataset.d) + AV_KEYS[k]) % AV_KEYS[k];
+                paint();
+            });
+            function paint() {
+                groups.forEach((gr) => {
+                    const row = rows.querySelector(`[data-k="${gr.key}"]`);
+                    row.querySelector('span').textContent = gr.label();
+                    row.querySelector('b').textContent = gr.names[av[gr.key]];
+                    row.classList.toggle('off', Boolean(gr.off?.()));
+                });
+            }
+            const faces = [0, 3, 1, 2];
+            let raf = 0;
+            function draw(t) {
+                raf = 0;
+                if (!cv.isConnected || !cv.offsetParent) return;
+                g.clearRect(0, 0, cv.width, cv.height);
+                const face = faces[Math.floor(t / 1100) % 4];
+                const step = reduceMotion() ? 0 : [1, 0, 2, 0][Math.floor(t / 180) % 4];
+                drawAvatar(g, av, 12, 25, face, step);
+                raf = requestAnimationFrame(draw);
+            }
+            paint();
+            return {
+                get: () => ({ ...av }),
+                random() { av = randomAvatar(); paint(); },
+                mount(slot) { av = { ...Me.av }; slot.appendChild($('picker')); paint(); if (!raf) raf = requestAnimationFrame(draw); }
+            };
+        })();
+
+        // ════════════════════════════════════════════════════════════
+        //  지도 그리기
+        // ════════════════════════════════════════════════════════════
+        function mulberry32(a) {
+            return () => {
+                a |= 0; a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // 건물 그림 (색은 게임마다)
+        function buildingSvg(g) {
+            const c = g.color;
+            if (g.kind === 'hall') {
+                return `<svg viewBox="0 0 100 80" preserveAspectRatio="none" aria-hidden="true">
+                    <ellipse cx="50" cy="79" rx="52" ry="4" fill="#000" opacity=".15"/>
+                    <rect x="6" y="30" width="88" height="48" fill="#fdf6e3" stroke="#3b3024" stroke-width="1.4"/>
+                    <rect x="6" y="70" width="88" height="8" fill="#e7dcc3"/>
+                    <path d="M0 32L50 4l50 28z" fill="${c}" stroke="#3b3024" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M8 32h84" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>
+                    <rect x="14" y="40" width="16" height="13" rx="1.5" fill="#fde68a" stroke="#3b3024"/>
+                    <rect x="70" y="40" width="16" height="13" rx="1.5" fill="#fde68a" stroke="#3b3024"/>
+                    <path d="M40 78V56q10-8 20 0v22z" fill="${c}" stroke="#3b3024" stroke-width="1.4"/>
+                    <circle cx="56" cy="68" r="1.4" fill="#fde68a"/>
+                    <path d="M14 30l6-5 6 5M74 30l6-5 6 5" stroke="#fde68a" stroke-width="1.5" fill="none"/>
+                </svg>`;
+            }
+            if (g.kind === 'tent') {
+                const stripes = [0, 1, 2, 3, 4, 5].map((i) => `<path d="M50 6L${10 + i * 13.3} 70h6.65z" fill="#fff" opacity=".85"/>`).join('');
+                return `<svg viewBox="0 0 100 80" preserveAspectRatio="none" aria-hidden="true">
+                    <ellipse cx="50" cy="79" rx="50" ry="4" fill="#000" opacity=".15"/>
+                    <path d="M50 6L8 70h84z" fill="${c}" stroke="#3b3024" stroke-width="1.4" stroke-linejoin="round"/>
+                    ${stripes}
+                    <path d="M8 70h84v8H8z" fill="${c}" stroke="#3b3024" stroke-width="1.4"/>
+                    <path d="M8 78q7-6 14 0q7-6 14 0q7-6 14 0q7-6 14 0q7-6 14 0q7-6 14 0" fill="#fff" stroke="#3b3024" stroke-width="1"/>
+                    <path d="M38 78L50 40l12 38z" fill="#3b3024" opacity=".85"/>
+                    <path d="M50 6V0" stroke="#3b3024" stroke-width="1.4"/><path d="M50 0l9 3-9 3z" fill="#facc15"/>
+                </svg>`;
+            }
+            if (g.kind === 'pavilion') {
+                return `<svg viewBox="0 0 100 80" preserveAspectRatio="none" aria-hidden="true">
+                    <ellipse cx="50" cy="79" rx="50" ry="4" fill="#000" opacity=".15"/>
+                    <rect x="4" y="70" width="92" height="8" rx="2" fill="#d6c7a1" stroke="#3b3024" stroke-width="1.2"/>
+                    <rect x="12" y="30" width="6" height="40" fill="#8b5a2b" stroke="#3b3024"/>
+                    <rect x="82" y="30" width="6" height="40" fill="#8b5a2b" stroke="#3b3024"/>
+                    <rect x="30" y="52" width="40" height="6" rx="2" fill="#a16207" stroke="#3b3024"/>
+                    <rect x="36" y="58" width="4" height="12" fill="#713f12"/><rect x="60" y="58" width="4" height="12" fill="#713f12"/>
+                    <path d="M2 32Q50 -4 98 32z" fill="${c}" stroke="#3b3024" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M2 32h96v5H2z" fill="#fef3c7" stroke="#3b3024" stroke-width="1"/>
+                </svg>`;
+            }
+            return `<svg viewBox="0 0 100 90" preserveAspectRatio="none" aria-hidden="true">
+                <ellipse cx="50" cy="89" rx="52" ry="4" fill="#000" opacity=".15"/>
+                <rect x="4" y="78" width="92" height="10" rx="2" fill="#a8a29e" stroke="#3b3024" stroke-width="1.2"/>
+                <rect x="14" y="34" width="6" height="44" fill="#991b1b" stroke="#3b3024"/>
+                <rect x="80" y="34" width="6" height="44" fill="#991b1b" stroke="#3b3024"/>
+                <g class="bell-body"><path d="M50 40q-11 0-12 14l-2 12h28l-2-12q-1-14-12-14z" fill="#b45309" stroke="#3b3024" stroke-width="1.3"/><circle cx="50" cy="69" r="2.5" fill="#78350f"/></g>
+                <path d="M50 34v6" stroke="#3b3024" stroke-width="1.5"/>
+                <path d="M-2 36Q20 30 26 18h48q6 12 28 18z" fill="#14532d" stroke="#3b3024" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M26 18Q34 4 50 2Q66 4 74 18z" fill="#166534" stroke="#3b3024" stroke-width="1.4"/>
+                <path d="M6 34h88" stroke="#facc15" stroke-width="1.6"/>
+                <circle class="bell-light" cx="22" cy="40" r="3" fill="#fde047"/><circle class="bell-light" cx="78" cy="40" r="3" fill="#fde047"/>
+            </svg>`;
+        }
+
+        const pineSvg = '<svg viewBox="0 0 60 90" aria-hidden="true"><ellipse cx="30" cy="87" rx="18" ry="4" fill="#000" opacity=".14"/><rect x="26" y="70" width="8" height="16" rx="2" fill="#7c4a2a"/><path d="M30 4l18 26h-8l14 20h-9l13 22H2l13-22H6l14-20h-8z" fill="#2f7d4a" stroke="#1e5631" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+        const roundSvg = '<svg viewBox="0 0 70 80" aria-hidden="true"><ellipse cx="35" cy="77" rx="20" ry="4" fill="#000" opacity=".14"/><rect x="31" y="54" width="8" height="22" rx="2" fill="#7c4a2a"/><circle cx="35" cy="32" r="26" fill="#4a9e4f" stroke="#2f6b33" stroke-width="1.5"/><circle cx="25" cy="24" r="8" fill="#6bbf6a" opacity=".7"/><circle cx="46" cy="40" r="3" fill="#ef4444"/><circle cx="28" cy="44" r="3" fill="#ef4444"/></svg>';
+        const lampSvg = '<svg viewBox="0 0 30 80" aria-hidden="true"><ellipse cx="15" cy="78" rx="9" ry="2.5" fill="#000" opacity=".15"/><rect x="13" y="22" width="4" height="56" fill="#3b3b4f"/><rect x="8" y="8" width="14" height="16" rx="3" fill="#3b3b4f"/><rect x="10" y="10" width="10" height="11" rx="2" fill="#fde68a"/><path d="M6 8h18l-4-6h-10z" fill="#3b3b4f"/></svg>';
+        const benchSvg = '<svg viewBox="0 0 60 34" aria-hidden="true"><ellipse cx="30" cy="32" rx="26" ry="3" fill="#000" opacity=".12"/><rect x="4" y="8" width="52" height="6" rx="2" fill="#a16207" stroke="#713f12"/><rect x="4" y="17" width="52" height="5" rx="2" fill="#ca8a04" stroke="#713f12"/><rect x="8" y="22" width="4" height="9" fill="#44403c"/><rect x="48" y="22" width="4" height="9" fill="#44403c"/></svg>';
+        const flowerSvg = (c) => `<svg viewBox="0 0 30 20" aria-hidden="true"><circle cx="6" cy="12" r="3" fill="${c}"/><circle cx="15" cy="8" r="3" fill="#fde047"/><circle cx="24" cy="12" r="3" fill="${c}"/><path d="M6 15v4M15 11v8M24 15v4" stroke="#2f7d4a" stroke-width="1.5"/></svg>`;
+        const fountainSvg = `<svg viewBox="0 0 200 150" aria-hidden="true">
+            <ellipse cx="100" cy="112" rx="96" ry="34" fill="#9ca3af" stroke="#4b5563" stroke-width="2"/>
+            <ellipse cx="100" cy="106" rx="84" ry="27" fill="#60a5fa"/>
+            <ellipse cx="100" cy="106" rx="84" ry="27" fill="url(#wv)" opacity=".5"/>
+            <defs><radialGradient id="wv"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+            <rect x="92" y="50" width="16" height="56" rx="3" fill="#d1d5db" stroke="#4b5563" stroke-width="1.5"/>
+            <ellipse cx="100" cy="52" rx="30" ry="9" fill="#d1d5db" stroke="#4b5563" stroke-width="1.5"/>
+            <path d="M100 44q-22-40-44 40M100 44q22-40 44 40M100 44q0-30 0-40" stroke="#bfdbfe" stroke-width="4" fill="none" stroke-linecap="round" opacity=".9"/>
+        </svg>`;
+
+        // 지도 만들기: 길·광장 바닥(SVG 한 장), 건물, 나무·가로등·벤치·꽃
+        function buildWorld() {
+            const world = $('pz-world');
+            world.style.width = `${W}px`;
+            world.style.height = `${H}px`;
+            const rnd = mulberry32(20261206);
+            const F = FOUNTAIN;
+            // 거리 + 문 앞에서 거리까지 짧은 길
+            const segs = [...STREETS, ...GAMES.map((g) => { const d = doorOf(g); return [d.x, d.y, d.x, g.st]; })];
+            const roads = segs.map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1}L${x2} ${y2}"/>`).join('');
+            $('pz-ground').setAttribute('viewBox', `0 0 ${W} ${H}`);
+            $('pz-ground').innerHTML = `
+                <g stroke="#c9a66b" stroke-width="62" fill="none" stroke-linecap="round" opacity=".55">${roads}</g>
+                <g stroke="#ecd9b0" stroke-width="50" fill="none" stroke-linecap="round">${roads}</g>
+                <ellipse cx="${F.x}" cy="${F.y + 50}" rx="200" ry="130" fill="#ecd9b0" stroke="#c9a66b" stroke-width="6"/>
+                <ellipse cx="${F.x}" cy="${F.y + 50}" rx="164" ry="102" fill="none" stroke="#d7c094" stroke-width="3" stroke-dasharray="14 10"/>
+                ${GAMES.map((g) => { const d = doorOf(g); return `<ellipse cx="${d.x}" cy="${d.y}" rx="${g.w * 0.42}" ry="28" fill="#ecd9b0" stroke="#c9a66b" stroke-width="3"/>`; }).join('')}`;
+
+            const solids = [];
+            let html = ZONES.map((z) => `<div class="pz-zone" style="left:${z.x}px;top:${z.y}px">${z.name}</div>`).join('');
+            // 분수
+            html += `<div class="pz-obj" style="left:${F.x - 100}px;top:${F.y - 30}px;width:200px;z-index:${F.y + 80}">${fountainSvg}</div>`;
+            solids.push({ x: F.x, y: F.y + 76, r: 92 });
+            // 건물
+            GAMES.forEach((g, i) => {
+                const off = closed(g);
+                html += `<div class="bd ${off ? 'closed' : ''}" id="bd-${g.slug}" data-i="${i}" role="button" tabindex="-1" aria-label="${esc(g.name)} 건물"
+                    style="left:${g.x - g.w / 2}px;top:${g.y - g.h}px;width:${g.w}px;height:${g.h}px;z-index:${g.y}">
+                    ${buildingSvg(g)}
+                    <div class="bd-sign"><em>${g.e}</em><span>${esc(g.name)}</span></div>
+                    <b class="bd-cap">${off ? '잠시 문 닫음' : g.players}</b>
+                    <span class="bd-flag" hidden></span>
+                </div>`;
+                solids.push({ x: g.x - g.w / 2 + 6, y: g.y - g.h * 0.42, w: g.w - 12, h: g.h * 0.42 - 6 });
+            });
+            // 꾸미기: 길과 건물을 피해서
+            const blocked = (x, y, gap) => GAMES.some((g) => x > g.x - g.w / 2 - gap && x < g.x + g.w / 2 + gap && y > g.y - g.h * 0.5 - gap && y < g.y + 90 + gap)
+                || Math.hypot((x - F.x) / 1.55, y - F.y - 50) < 150;
+            // 길 위(선분까지 거리)에는 아무것도 두지 않는다
+            const onRoad = (x, y) => segs.some(([x1, y1, x2, y2]) => {
+                const L = Math.hypot(x2 - x1, y2 - y1) || 1;
+                const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / (L * L)));
+                return Math.hypot(x - (x1 + (x2 - x1) * t), y - (y1 + (y2 - y1) * t)) < 52;
+            });
+            const deco = [];
+            const free = (x, y, gap) => !blocked(x, y, gap) && !onRoad(x, y) && deco.every((d) => Math.hypot(d.x - x, d.y - y) > gap);
+            // 가장자리 숲
+            for (let k = 0; k < 900 && deco.length < 70; k++) {
+                const edge = rnd() < 0.6;
+                const x = edge ? (rnd() < 0.5 ? 20 + rnd() * 110 : W - 130 + rnd() * 110) : 40 + rnd() * (W - 80);
+                const y = edge ? 60 + rnd() * (H - 80) : (rnd() < 0.5 ? 70 + rnd() * 70 : H - 90 + rnd() * 70);
+                if (free(x, y, 70)) deco.push({ k: rnd() < 0.6 ? 'pine' : 'round', x, y, s: 0.85 + rnd() * 0.5 });
+            }
+            for (let k = 0; k < 900 && deco.length < 110; k++) {
+                const x = 80 + rnd() * (W - 160);
+                const y = 160 + rnd() * (H - 260);
+                if (free(x, y, 90)) deco.push({ k: rnd() < 0.5 ? 'round' : 'pine', x, y, s: 0.8 + rnd() * 0.4 });
+            }
+            // 분수 둘레 가로등·벤치, 곳곳에 꽃
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => deco.push({ k: 'lamp', x: F.x + dx * 215, y: F.y + 50 + dy * 135, s: 1 }));
+            [[-120, 150], [120, 150]].forEach(([dx, dy]) => deco.push({ k: 'bench', x: F.x + dx, y: F.y + dy, s: 1 }));
+            const colors = ['#f472b6', '#f87171', '#a78bfa', '#fb923c', '#ffffff'];
+            for (let k = 0; k < 600 && deco.filter((d) => d.k === 'flower').length < 40; k++) {
+                const x = 60 + rnd() * (W - 120);
+                const y = 120 + rnd() * (H - 180);
+                if (!blocked(x, y, 20) && !onRoad(x, y)) deco.push({ k: 'flower', x, y, s: 1, c: colors[Math.floor(rnd() * colors.length)] });
+            }
+            const size = { pine: [60, 90], round: [70, 80], lamp: [30, 80], bench: [60, 34], flower: [30, 20] };
+            deco.forEach((d) => {
+                const [w, h] = size[d.k];
+                const sw = w * d.s;
+                const sh = h * d.s;
+                const svg = d.k === 'pine' ? pineSvg : d.k === 'round' ? roundSvg : d.k === 'lamp' ? lampSvg : d.k === 'bench' ? benchSvg : flowerSvg(d.c);
+                html += `<div class="pz-obj" style="left:${(d.x - sw / 2).toFixed(0)}px;top:${(d.y - sh).toFixed(0)}px;width:${sw.toFixed(0)}px;z-index:${d.k === 'flower' ? 2 : Math.round(d.y)}">${svg}</div>`;
+                if (d.k === 'pine' || d.k === 'round') solids.push({ x: d.x, y: d.y - 6, r: 16 * d.s });
+                if (d.k === 'lamp') solids.push({ x: d.x, y: d.y - 4, r: 8 });
+                if (d.k === 'bench') solids.push({ x: d.x - 26, y: d.y - 12, w: 52, h: 10 });
+            });
+            $('pz-things').innerHTML = html;
+            const now = new Date();
+            const bellBd = $('bd-new-year-bell');
+            if (bellBd && now.getMonth() !== 11) bellBd.querySelectorAll('.bell-light').forEach((c) => c.setAttribute('fill', '#a8a29e'));
+            return solids;
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  걷기 (scripts/walk-map.js)
+        // ════════════════════════════════════════════════════════════
+        let map = null;
+        let near = -1;
+        let last = { x: 0, y: 0 };
+        const sheetOpen = () => !$('sheet-bg').hidden;
+
+        function spawnPoint() {
+            const at = location.hash.match(/^#at=([a-z0-9-]+)$/)?.[1] || sessionStorage_get(POS_KEY);
+            if (at && bySlug[at]) { const d = doorOf(bySlug[at]); return { x: d.x, y: d.y + 30, at }; }
+            return { x: FOUNTAIN.x, y: FOUNTAIN.y + 230 };   // 분수 아래 큰길
+        }
+        function sessionStorage_get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+        function sessionStorage_set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* 무시 */ } }
+
+        function setNear(i) {
+            near = i;
+            document.querySelectorAll('.bd.focus').forEach((b) => b.classList.remove('focus'));
+            const btn = $('act');
+            const g = GAMES[i];
+            if (!g) {
+                btn.disabled = true;
+                btn.textContent = '🚪 건물 문 앞에 서 보세요';
+                return;
+            }
+            $(`bd-${g.slug}`).classList.add('focus');
+            btn.disabled = false;
+            btn.textContent = `${g.e} ${g.name} 들어가기`;
+        }
+
+        function startMap() {
+            const solids = buildWorld();
+            const sp = spawnPoint();
+            map = WalkMap.create({
+                input: $('pz'),
+                view: $('pz-view'),
+                world: $('pz-world'),
+                me: { el: $('pz-me'), ax: 24, ay: 72 },
+                joy: $('pz-joy'),
+                steps: $('pz-steps'),
+                w: W,
+                h: H,
+                spawn: sp,
+                speed: 250,
+                solids,
+                pad: { x: 24, top: 70, bottom: 16 },
+                spots: GAMES.map((g) => ({ ...doorOf(g), r: 95 })),
+                onNear: setNear,
+                onAct: (i) => openDoor(i),
+                onEscape: () => { if (sheetOpen()) closeSheet(); },
+                keys: () => !sheetOpen(),
+                // 건물을 톡하면 그 문 앞까지 걸어가고, 이미 문 앞이면 바로 연다
+                tapTarget(target) {
+                    const b = target.closest?.('.bd');
+                    if (!b) return null;
+                    const i = Number(b.dataset.i);
+                    if (i === near) { openDoor(i); return { x: map.me.x, y: map.me.y }; }
+                    const d = doorOf(GAMES[i]);
+                    return { x: d.x, y: d.y + 10 };
+                },
+                onMove(me, moving) {
+                    const dx = me.x - last.x;
+                    const dy = me.y - last.y;
+                    last = { x: me.x, y: me.y };
+                    if (moving && Math.hypot(dx, dy) > 0.3) Me.face = Math.abs(dx) > Math.abs(dy) * 0.8 ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+                    Me.step = moving && !reduceMotion() ? [1, 0, 2, 0][Math.floor(performance.now() / 150) % 4] : 0;
+                    drawMe();
+                    if (moving) $('pz-hint').hidden = true;
+                }
+            });
+            last = { x: map.me.x, y: map.me.y };
+            drawMe(true);
+            map.start();
+            if (sp.at) history.replaceState(null, '', location.pathname + location.search);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  시트: 문 앞 · 목록 · 꾸미기
+        // ════════════════════════════════════════════════════════════
+        let lastFocus = null;
+        // 캐릭터 고르기는 시트를 비우기 전에 제자리로 돌려놓는다 (안 그러면 같이 지워진다)
+        const parkPicker = () => { if ($('sheet').contains($('picker'))) $('picker-home').appendChild($('picker')); };
+        function openSheet(html, after) {
+            lastFocus = document.activeElement;
+            parkPicker();
+            $('sheet').innerHTML = html;
+            $('sheet-bg').hidden = false;
+            after?.();
+            ($('sheet').querySelector('[data-first]') || $('sheet').querySelector('button, input'))?.focus();
+        }
+        function closeSheet() {
+            parkPicker();
+            $('sheet-bg').hidden = true;
+            $('sheet').innerHTML = '';
+            lastFocus?.focus?.();
+        }
+        $('sheet-bg').addEventListener('click', (e) => { if (e.target === $('sheet-bg')) closeSheet(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
+
+        // 게임 페이지로: 닉네임은 게임이 읽는 {slug}:nick에 써 둔다 (송년회 키트는 yek-nickname)
+        function goGame(g, { go = '', room = '' } = {}) {
+            if (Me.nick) {
+                store.set(`${g.slug}:nick`, Me.nick);
+                if (g.slug === 'year-end-kit') store.set('yek-nickname', JSON.stringify(Me.nick));
+            }
+            sessionStorage_set(POS_KEY, g.slug);
+            const q = `?from=plaza${go ? `&go=${go}` : ''}`;
+            location.href = `${g.slug}.html${q}${room ? `#room=${room}` : ''}`;
+        }
+
+        // 받은 링크(또는 22글자 방 ID)에서 방 ID와, 주소에 보이면 게임 이름을 꺼낸다
+        function parseLink(text) {
+            const s = String(text || '').trim();
+            const id = s.match(/#room=([A-Za-z0-9_-]{22})\b/)?.[1] || (/^[A-Za-z0-9_-]{22}$/.test(s) ? s : null);
+            const slug = s.match(/\/games\/([a-z0-9-]+)\.html/)?.[1] || null;
+            return { id, slug };
+        }
+
+        function openDoor(i) {
+            const g = GAMES[i];
+            if (!g) return;
+            if (closed(g)) {
+                openSheet(`<h2 id="sheet-title"><em>${g.e}</em>${esc(g.name)}</h2>
+                    <p class="desc">이 게임은 잠시 문을 닫았어요. 다른 건물에 들어가 보세요.</p>
+                    <div class="close-row"><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`);
+                return;
+            }
+            const rj = Rejoin.of(g.slug);
+            const soloLabel = g.solo === 'bot' ? '🤖 봇과 연습' : '⏱ 혼자 해 보기';
+            openSheet(`<h2 id="sheet-title"><em>${g.e}</em>${esc(g.name)}</h2>
+                <p class="desc">${esc(g.desc)}</p>
+                <p class="meta">👥 ${g.players} · ⏱ ${g.time}</p>
+                ${rj ? `<div class="rejoin">↩︎ 참여 중인 방이 있어요<button class="btn btn-main" data-rejoin type="button">다시 들어가기</button></div>` : ''}
+                <div class="stack">
+                    <button class="btn btn-main btn-block" data-make data-first type="button">🏠 방 만들기</button>
+                    ${g.solo ? `<button class="btn btn-ghost btn-block" data-solo type="button">${soloLabel}</button>` : ''}
+                </div>
+                <h3>🔗 받은 링크로 들어가기</h3>
+                <div class="row"><input class="txt" id="link-in" placeholder="단톡방에서 받은 링크를 붙여 넣어요" autocomplete="off" spellcheck="false"><button class="btn btn-ghost" data-link type="button">들어가기</button></div>
+                <p class="err" id="link-err"></p>
+                <div class="row close-row"><button class="btn btn-ghost btn-block" data-page type="button">게임 첫 화면 보기</button><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>
+                <p class="note">방을 만들면 게임 화면에서 초대 링크와 QR이 나와요. 친구는 링크로 바로 들어와요.</p>`, () => {
+                const sh = $('sheet');
+                sh.querySelector('[data-make]').onclick = () => goGame(g, { go: 'make' });
+                sh.querySelector('[data-solo]')?.addEventListener('click', () => goGame(g, { go: 'solo' }));
+                sh.querySelector('[data-rejoin]')?.addEventListener('click', () => goGame(g, { room: rj.id }));
+                sh.querySelector('[data-page]').onclick = () => goGame(g);
+                const tryLink = () => enterLink(g, $('link-in').value);
+                sh.querySelector('[data-link]').onclick = tryLink;
+                $('link-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryLink(); } });
+            });
+        }
+
+        async function enterLink(g, text) {
+            const err = $('link-err');
+            const { id, slug } = parseLink(text);
+            if (!id) { err.textContent = '링크에서 방을 찾지 못했어요. 받은 링크를 통째로 붙여 넣어 주세요.'; return; }
+            err.textContent = '방을 찾는 중…';
+            err.className = 'ok';
+            let game = slug;
+            try {
+                const room = await RoomClient.get(id);
+                game = room.game;
+            } catch (e) {
+                // 방이 없으면 서버 안내를 그대로. 서버에 못 닿으면 주소에 보이는 게임으로 그냥 가 본다
+                if (e.status || !slug) { err.className = 'err'; err.textContent = e.message; return; }
+            }
+            const target = bySlug[game];
+            if (!target) { err.className = 'err'; err.textContent = '이 광장에 없는 게임의 방이에요. 받은 링크를 그대로 열어 주세요.'; return; }
+            if (target.slug !== g.slug) {
+                err.className = 'err';
+                err.innerHTML = `이 링크는 ${esc(target.e)} ${esc(target.name)} 방이에요. <button class="btn btn-ghost" id="link-other" type="button" style="min-height:36px;margin-top:6px">그쪽으로 가기</button>`;
+                $('link-other').onclick = () => goGame(target, { room: id });
+                return;
+            }
+            goGame(g, { room: id });
+        }
+
+        function openList() {
+            const items = ZONES.map((z) => `<p class="list-zone">${z.name}</p>` + GAMES.map((g, i) => (g.zone !== z.id ? '' : `<button class="list-item" data-i="${i}" type="button"><em>${g.e}</em><span><b>${esc(g.name)}</b><small>${g.players} · ${g.time}${closed(g) ? ' · 잠시 문 닫음' : ''}</small></span>${Rejoin.of(g.slug) ? '<span class="tag">🔔 참여 중</span>' : ''}</button>`)).join('')).join('');
+            openSheet(`<h2 id="sheet-title">📋 게임 목록</h2>
+                <p class="desc">고르면 그 건물 문 앞으로 옮겨 드려요.</p>
+                ${items}
+                <div class="close-row"><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`, () => {
+                $('sheet').querySelectorAll('.list-item').forEach((b) => {
+                    b.onclick = () => {
+                        const i = Number(b.dataset.i);
+                        const d = doorOf(GAMES[i]);
+                        closeSheet();
+                        map.place(d.x, d.y + 14);
+                        Me.face = 1;
+                        drawMe();
+                        openDoor(i);
+                    };
+                });
+            });
+        }
+
+        function openMe(first) {
+            openSheet(`<h2 id="sheet-title">${first ? '🎪 놀이 광장에 어서 와요' : '🧥 내 캐릭터'}</h2>
+                <p class="desc">${first ? '이름과 캐릭터를 고르면 광장을 걸어 다닐 수 있어요. 게임 건물 문 앞에 서면 방을 만들거나 들어가요.' : '이름은 게임 방에 들어갈 때 그대로 쓰여요.'}</p>
+                <input class="txt" id="nick-in" maxlength="20" placeholder="내 이름" autocomplete="off" data-first>
+                <div id="picker-slot"></div>
+                <div class="row"><button class="btn btn-ghost btn-block" id="pick-rand" type="button">🎲 아무거나</button><button class="btn btn-main btn-block" id="me-save" type="button">${first ? '광장으로' : '이렇게 하기'}</button></div>
+                <p class="note">제야의 종 광장에서 고른 캐릭터와 같아요. 한쪽에서 바꾸면 다른 쪽도 바뀌어요.</p>`, () => {
+                $('nick-in').value = Me.nick;
+                Picker.mount($('picker-slot'));
+                $('pick-rand').onclick = () => Picker.random();
+                const save = () => {
+                    const nick = $('nick-in').value.trim().slice(0, 20);
+                    if (!nick) { $('nick-in').focus(); toast('이름을 적어 주세요'); return; }
+                    Me.nick = nick;
+                    Me.av = Picker.get();
+                    store.set(NICK_KEY, nick);
+                    saveAvatar(Me.av);
+                    drawMe(true);
+                    closeSheet();
+                };
+                $('me-save').onclick = save;
+                $('nick-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+            });
+        }
+
+        // 시트 안 [data-close]
+        $('sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+        $('act').addEventListener('click', () => { if (near >= 0) openDoor(near); });
+        $('list-open').addEventListener('click', openList);
+        $('me-open').addEventListener('click', () => openMe(false));
+
+        // ════════════════════════════════════════════════════════════
+        //  참여 중인 방 (이 기기에 남은 방 기록 → 살아 있는 방이면 그 건물에 깃발)
+        // ════════════════════════════════════════════════════════════
+        const Rejoin = (() => {
+            const found = {};   // slug → {id, name}
+            async function scan() {
+                let list = [];
+                try {
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k?.startsWith('room-session:')) list.push(k.slice('room-session:'.length));
+                    }
+                } catch { return; }
+                list = list.filter((id) => /^[A-Za-z0-9_-]{22}$/.test(id)).slice(-6);
+                await Promise.all(list.map(async (id) => {
+                    let s = null;
+                    try { s = JSON.parse(localStorage.getItem(`room-session:${id}`) || 'null'); } catch { /* 무시 */ }
+                    if (!s?.memberId) return;
+                    try {
+                        const room = await RoomClient.get(id);
+                        if (!bySlug[room.game] || !room.members?.some((m) => m.id === s.memberId)) return;
+                        found[room.game] = { id, name: room.name || '' };
+                    } catch { /* 사라진 방·서버 꺼짐은 조용히 넘긴다 */ }
+                }));
+                Object.keys(found).forEach((slug) => {
+                    const f = $(`bd-${slug}`)?.querySelector('.bd-flag');
+                    if (f) { f.hidden = false; f.textContent = '🔔 참여 중'; }
+                });
+            }
+            return { scan, of: (slug) => found[slug] || null };
+        })();
+
+        // ── 시작 ──
+        // 게임 페이지의 ← 광장은 광장에서 들어간 탭에서만 보인다. 광장으로 돌아오면 지운다.
+        try { sessionStorage.removeItem('plaza:from'); } catch { /* 무시 */ }
+        startMap();
+        if (!Me.nick) openMe(true);
+        if (!loadAvatar()) saveAvatar(Me.av);
+        Rejoin.scan();
+    </script>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "놀이 광장",
+ "goal": "내 캐릭터로 광장을 걸어 다니다가, 하고 싶은 게임 건물 문 앞에 서서 방을 만들거나 받은 링크로 들어가요.",
+ "steps": [
+  "화면을 끌면 조이스틱처럼 걸어요. 한 곳을 톡 누르면 거기까지 걸어가요. PC에서는 방향키나 WASD로도 걸어요.",
+  "건물 문 앞 발판에 서면 아래 버튼이 '들어가기'로 바뀌어요. 버튼이나 Enter를 누르거나 건물을 한 번 더 톡해도 돼요.",
+  "🏠 방 만들기를 누르면 그 게임으로 가서 방 만들기 화면이 열려요. 이름은 미리 채워져 있어요.",
+  "친구에게 받은 링크가 있으면 🔗 받은 링크로 들어가기에 붙여 넣어요. 다른 게임의 링크면 그쪽으로 가는 버튼이 나와요.",
+  "참여 중인 방이 남아 있는 건물에는 🔔 깃발이 서요. 문 앞에서 다시 들어갈 수 있어요.",
+  "게임 화면의 ← 광장을 누르면 그 건물 문 앞으로 돌아와요."
+ ],
+ "tips": [
+  "📋 목록을 누르면 지도 없이 게임 목록에서 바로 골라요.",
+  "🧥를 누르면 이름과 캐릭터를 바꿔요. 제야의 종 광장과 같은 캐릭터를 써요.",
+  "게임 페이지로 바로 들어가는 길과 초대 링크·QR은 예전 그대로예요."
+ ],
+ "players": "15개 게임의 앞문 (각자 폰으로 1~20명)",
+ "time": "1분"
+}
+    </script>
+</body>
+
+</html>
