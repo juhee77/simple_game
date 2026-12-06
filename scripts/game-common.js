@@ -583,3 +583,94 @@ document.addEventListener('DOMContentLoaded', () => {
         }).observe(document.body, { childList: true, subtree: true });
     }
 });
+
+// ── 놀이 광장에서 온 사람 ─────────────────────────────────
+// 놀이 광장(games/play-plaza.html) 문 앞에서 고른 것을 게임 페이지가 이어받는다 (#169).
+//   ?from=plaza          헤더의 ← 메인 옆에 ← 광장을 단다. 누르면 그 건물 문 앞으로 돌아간다.
+//   ?from=plaza&go=make  방 만들기 버튼으로 내려가 깜빡여 준다 (이름은 광장이 {slug}:nick에 미리 써 둔다)
+//   ?from=plaza&go=solo  혼자·봇 연습 버튼으로
+// 방 만들기를 대신 누르지는 않는다. 이름을 한 번 보고 누르게 한다.
+// 주소의 from·go는 바로 지워서, 새로고침해도 다시 하지 않는다. 광장에서 온 것은 이 탭에만 기억한다.
+// 버튼은 게임마다 쓰는 id(#room-go 등)로 찾고, 다르면 data-plaza="make|solo"를 붙이면 된다.
+const Plaza = (() => {
+    const KEY = 'plaza:from';
+    const slug = location.pathname.match(/\/games\/([a-z0-9-]+)\.html$/)?.[1] || '';
+    const TARGETS = {
+        make: ['[data-plaza="make"]', '#room-go', '#home-go', '#mode-online'],
+        solo: ['[data-plaza="solo"]', '#solo-go']
+    };
+    const CLICK = ['#mode-online'];   // 고르기만 하는 버튼은 대신 눌러 준다 (방은 아직 안 생긴다)
+    let intent = null;
+    let from = false;
+    if (slug && slug !== 'play-plaza') {
+        try {
+            const q = new URLSearchParams(location.search);
+            if (q.get('from') === 'plaza') {
+                from = true;
+                intent = TARGETS[q.get('go')] ? q.get('go') : null;
+                try { sessionStorage.setItem(KEY, slug); } catch { /* 무시 */ }
+                q.delete('from');
+                q.delete('go');
+                const rest = q.toString();
+                history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+            } else {
+                try { from = sessionStorage.getItem(KEY) === slug; } catch { /* 무시 */ }
+            }
+        } catch { /* 주소를 못 읽어도 게임은 그대로 */ }
+    }
+
+    function addBackLink() {
+        const main = document.querySelector('a.back-button[href$="index.html"], a.back[href$="index.html"], a[href="../index.html"]');
+        if (!main || document.getElementById('plaza-back')) return;
+        const a = main.cloneNode(false);
+        a.id = 'plaza-back';
+        a.href = `play-plaza.html#at=${slug}`;
+        a.textContent = '← 광장';
+        a.style.marginLeft = '6px';
+        main.after(a);
+    }
+
+    function pulse(el) {
+        if (!document.getElementById('plaza-pulse-style')) {
+            const st = document.createElement('style');
+            st.id = 'plaza-pulse-style';
+            st.textContent = '@keyframes plaza-pulse{50%{outline-color:transparent}}.plaza-pulse{outline:3px solid #f97316!important;outline-offset:3px;animation:plaza-pulse .8s ease-in-out 4}';
+            document.head.appendChild(st);
+        }
+        el.classList.add('plaza-pulse');
+        setTimeout(() => el.classList.remove('plaza-pulse'), 3400);
+    }
+
+    function follow() {
+        if (!intent || /^#room=/.test(location.hash)) return;
+        const el = TARGETS[intent].map((s) => document.querySelector(s)).find((b) => b && b.offsetParent);
+        if (!el) return;
+        if (CLICK.some((s) => el.matches(s))) { el.click(); return; }
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const nick = document.getElementById('nick');
+        if (intent === 'make' && nick && nick.offsetParent && !nick.value.trim()) nick.focus({ preventScroll: true });
+        else el.focus({ preventScroll: true });
+        pulse(el);
+    }
+
+    // 게임이 이름 칸을 못 채웠으면 광장에서 쓴 이름으로
+    function fillNick() {
+        let name = '';
+        try { name = localStorage.getItem('play-plaza:nick') || ''; } catch { /* 무시 */ }
+        if (!name) return;
+        ['nick', 'host-nick'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el && !el.value.trim()) el.value = name;
+        });
+    }
+
+    if (from) {
+        document.addEventListener('DOMContentLoaded', () => {
+            addBackLink();
+            fillNick();
+            // 게임이 첫 화면을 다 그린 뒤에 (고르기 버튼을 누르면 새로 열린 이름 칸도 채운다)
+            setTimeout(() => { follow(); fillNick(); }, 60);
+        });
+    }
+    return { from: () => from, slug };
+})();
