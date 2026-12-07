@@ -10,6 +10,7 @@
 //       me: { el, ax, ay },        // 내 캐릭터 요소와 발밑 위치(요소 왼쪽 위에서 몇 px)
 //       joy: joyEl,                // 끌기 조이스틱 (자식 하나가 손잡이)
 //       steps: stepsEl,            // 발자국을 찍을 곳 (없으면 안 찍는다)
+//       mark: markEl,              // 톡한 곳 표시 (지도 안 요소. 톡할 때마다 옮기고 'on' 클래스를 다시 붙인다)
 //       w: 1500, h: 1300,          // 지도 크기
 //       spawn: { x, y },
 //       speed: 230,                // 초당 px
@@ -234,6 +235,14 @@ const WalkMap = (() => {
                 const pt = { x: cam.x + (g.x - v.left), y: cam.y + (g.y - v.top) };
                 input.target = o.tapTarget?.(g.target, pt) || pt;
                 stuck = 0;
+                const m = o.mark;
+                if (m) {
+                    m.style.left = `${Math.round(input.target.x)}px`;
+                    m.style.top = `${Math.round(input.target.y)}px`;
+                    m.classList.remove('on');
+                    void m.offsetWidth;   // 애니메이션 다시 시작
+                    m.classList.add('on');
+                }
             }
             kick();
         };
