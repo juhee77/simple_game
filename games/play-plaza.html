@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>놀이 광장 - 미니게임 천국</title>
+    <meta name="description" content="내 캐릭터로 광장을 걸어 다니다가 게임 건물 문 앞에 서면 방을 만들거나 받은 링크로 들어가요. 각자 폰으로 같이하는 게임 15종의 앞문.">
+    <meta name="theme-color" content="#8fc97a">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <script src="../scripts/game-common.js?v=6ae26142"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="../scripts/walk-map.js?v=9b059764"></script>
+    <style>
+        [hidden] { display: none !important; }
+
+        html, body {
+            margin: 0;
+            height: 100%;
+            overflow: hidden;
+            background: #8fc97a;
+            color: #1f2a1c;
+            font-family: var(--font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ── 지도 ── */
+        .pz {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .pz-view {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+        }
+
+        .pz-world {
+            position: absolute;
+            left: 0;
+            top: 0;
+            transform-origin: 0 0;
+            will-change: transform;
+            background: #8fcd6c;
+        }
+
+        /* 도트 그림: 키울 때 뭉개지지 않게 */
+        .px {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            -webkit-user-drag: none;
+        }
+
+        /* 도트 상자: 모서리 한 칸을 깎은 테두리 + 아래 그림자 */
+        .pz-zone, .bd-sign, .bd-cap, .bd-flag, .pz-chip, .pz-hint, .pz-emo button, .pz-person b, .pz-say {
+            --ink: #2b2118;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow:
+                0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink),
+                0 6px 0 0 rgba(43, 33, 24, .28);
+        }
+
+        .pz-ground {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .pz-steps i {
+            position: absolute;
+            width: 6px;
+            height: 3px;
+            background: rgba(70, 60, 35, .4);
+            animation: pz-step 4s linear forwards;
+        }
+
+        @keyframes pz-step { to { opacity: 0; } }
+
+        /* 톡한 곳 표시 (제야의 종 광장과 같은 줄어드는 네모) */
+        .pz-mark {
+            position: absolute;
+            z-index: 2;
+            width: 36px;
+            height: 36px;
+            margin: -18px 0 0 -18px;
+            border: 3px solid #fff;
+            box-sizing: border-box;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .pz-mark.on { animation: pz-mark .6s linear; }
+        @keyframes pz-mark { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.5); } }
+
+        .pz-zone {
+            position: absolute;
+            transform: translateX(-50%);
+            padding: 3px 10px;
+            background: #8b5a2b;
+            color: #fff7e0;
+            text-shadow: 0 2px 0 #4a2e14;
+            --ink: #4a2e14;
+            font-size: .82rem;
+            font-weight: 800;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 3000;
+        }
+
+        .pz-obj {
+            position: absolute;
+            pointer-events: none;
+        }
+
+        .pz-obj { display: block; }
+
+        /* 건물 */
+        .bd {
+            position: absolute;
+            cursor: pointer;
+        }
+
+        .bd-art { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+        .bd-sign {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            transform: translate(-50%, -60%);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            max-width: 200px;
+            padding: 4px 10px;
+            background: #fffaf0;
+            color: #1f2a1c;
+            font-size: .8rem;
+            font-weight: 800;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .bd-sign span { overflow: hidden; text-overflow: ellipsis; }
+        .bd-sign em { font-style: normal; font-size: 1rem; }
+
+        .bd-cap {
+            position: absolute;
+            left: 50%;
+            top: 18px;
+            transform: translateX(-50%);
+            padding: 0 6px;
+            background: #3b3024;
+            --ink: #1a140e;
+            color: #fff;
+            font-size: .68rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .bd-flag {
+            position: absolute;
+            right: 0;
+            top: -52px;
+            padding: 2px 7px;
+            background: #f43f5e;
+            color: #fff;
+            font-size: .7rem;
+            font-weight: 800;
+            white-space: nowrap;
+            --ink: #7f1d2d;
+            animation: pz-bob 1.4s ease-in-out infinite;
+        }
+
+        .bd.closed .bd-art { filter: grayscale(1) brightness(.9); }
+        .bd.closed .bd-cap { background: #6b7280; }
+
+        .bd.focus .bd-sign {
+            background: #fde047;
+            transform: translate(-50%, -70%) scale(1.08);
+        }
+
+        .bd.focus::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -46px;
+            width: 72px;
+            height: 24px;
+            margin-left: -36px;
+            background: var(--pz-ring) center / 100% 100% no-repeat;
+            image-rendering: pixelated;
+            animation: pz-pulse 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes pz-bob { 50% { transform: translateY(-4px); } }
+        @keyframes pz-pulse { to { opacity: .35; } }
+
+        /* 캐릭터 (제야의 종 광장과 같은 12×18 픽셀 그림) */
+        .pz-person {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 48px;
+            height: 78px;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .pz-person canvas {
+            display: block;
+            width: 48px;
+            height: 78px;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        .pz-person b {
+            position: absolute;
+            left: 50%;
+            top: 82px;
+            transform: translateX(-50%);
+            padding: 0 5px;
+            background: #1f2a1c;
+            --ink: #0d120b;
+            color: #fff;
+            font-size: .66rem;
+            white-space: nowrap;
+        }
+
+        /* 같은 광장 방 친구 */
+        .pz-person.away canvas { opacity: .5; }
+        .pz-person.off canvas { opacity: .4; filter: grayscale(.6); }
+        .pz-person.other b { background: #3f5a2e; }
+
+        .pz-say {
+            position: absolute;
+            left: 50%;
+            bottom: 74px;
+            transform: translateX(-50%);
+            padding: 2px 6px;
+            background: #fff;
+            font-size: 1.15rem;
+            line-height: 1.2;
+            white-space: nowrap;
+            animation: pz-pop .25s ease-out;
+        }
+
+        @keyframes pz-pop { from { transform: translate(-50%, 6px) scale(.6); opacity: 0; } }
+
+        .pz-emo {
+            display: flex;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .pz-emo button {
+            width: 40px;
+            height: 40px;
+            margin: 0 3px;
+            background: #fffaf0;
+            font-size: 1.15rem;
+            cursor: pointer;
+        }
+
+        .pz-chip.live { background: #bbf7d0; }
+        .pz-emo button:active, .pz-chip:active { transform: translateY(3px); }
+
+        .mem-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; padding: 0; list-style: none; }
+        .mem-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #f1f5ec; font-size: .9rem; }
+        .mem-list i { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
+        .mem-list i.on { background: #22c55e; }
+        .mem-list small { margin-left: auto; color: #5b6852; font-size: .78rem; }
+        #qr-box { display: flex; justify-content: center; margin: 10px 0; }
+        #qr-box img, #qr-box canvas { width: 168px; height: 168px; }
+
+        .pz-joy {
+            position: absolute;
+            z-index: 30;
+            width: 96px;
+            height: 96px;
+            margin: -48px 0 0 -48px;
+            border: 2px solid rgba(31, 42, 28, .3);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .3);
+            pointer-events: none;
+        }
+
+        .pz-joy i {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 40px;
+            height: 40px;
+            margin: -20px 0 0 -20px;
+            border-radius: 50%;
+            background: rgba(31, 42, 28, .45);
+        }
+
+        /* ── 위·아래 막대 ── */
+        .pz-top,
+        .pz-bottom {
+            position: absolute;
+            left: 0;
+            right: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .pz-top {
+            top: 0;
+            padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 16px max(12px, env(safe-area-inset-left));
+            background: linear-gradient(180deg, rgba(240, 248, 232, .95), rgba(240, 248, 232, 0));
+        }
+
+        .pz-top > * { pointer-events: auto; }
+
+        .pz-title {
+            flex: 1;
+            min-width: 0;
+            pointer-events: none !important;
+        }
+
+        .pz-title b { display: block; font-size: 1.05rem; }
+        .pz-title small { display: block; font-size: .74rem; color: #4b5a43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .pz-chip {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-width: 44px;
+            height: 40px;
+            margin: 3px;
+            padding: 0 10px;
+            background: #fffaf0;
+            color: #1f2a1c;
+            font: inherit;
+            font-size: .85rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .pz-bottom {
+            bottom: 0;
+            flex-direction: column;
+            padding: 10px max(70px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        }
+
+        .pz-hint {
+            margin: 0;
+            padding: 2px 8px;
+            background: #fffaf0;
+            font-size: .78rem;
+            color: #3d4a35;
+        }
+
+        /* ── 버튼·시트 ── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 48px;
+            padding: 0 18px;
+            border: none;
+            border-radius: var(--r-md);
+            font: inherit;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .btn-block { width: 100%; }
+        .btn-main { background: #f97316; color: #fff; box-shadow: 0 4px 0 #c2410c; }
+        .btn-main:active { transform: translateY(2px); box-shadow: 0 2px 0 #c2410c; }
+        .btn-ghost { background: #f1f5ec; color: #1f2a1c; border: 1px solid #d5ddcc; }
+        .btn:disabled { opacity: .9; background: #fff; color: #5b6852; box-shadow: none; cursor: default; }
+        .btn:focus-visible, .pz-chip:focus-visible, .bd:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+        .pz-bottom .btn {
+            pointer-events: auto;
+            width: min(420px, calc(100% - 6px));
+            border-radius: 0;
+            box-shadow:
+                0 -3px 0 0 #2b2118, 0 3px 0 0 #2b2118, -3px 0 0 0 #2b2118, 3px 0 0 0 #2b2118,
+                inset 0 -4px 0 0 #c2410c, 0 7px 0 0 rgba(43, 33, 24, .28);
+        }
+
+        .pz-bottom .btn:active { transform: translateY(3px); }
+        .pz-bottom .btn:disabled {
+            background: #fffaf0;
+            box-shadow:
+                0 -3px 0 0 #2b2118, 0 3px 0 0 #2b2118, -3px 0 0 0 #2b2118, 3px 0 0 0 #2b2118,
+                0 7px 0 0 rgba(43, 33, 24, .2);
+        }
+
+        .sheet-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            background: rgba(15, 25, 10, .45);
+        }
+
+        .sheet {
+            width: min(480px, 100%);
+            max-height: 86dvh;
+            overflow-y: auto;
+            padding: 20px 18px max(18px, env(safe-area-inset-bottom));
+            border-radius: 22px 22px 0 0;
+            background: #fffdf7;
+            color: #1f2a1c;
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, .2);
+            animation: pz-up .22s ease-out;
+        }
+
+        @keyframes pz-up { from { transform: translateY(30px); opacity: .4; } }
+
+        .sheet h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 1.25rem; }
+        .sheet h2 em { font-style: normal; font-size: 1.6rem; }
+        .sheet h3 { margin: 16px 0 6px; font-size: .95rem; }
+        .sheet .desc { margin: 0 0 6px; font-size: .92rem; line-height: 1.55; color: #3d4a35; }
+        .sheet .meta { margin: 0 0 14px; font-size: .82rem; color: #5b6852; }
+        .sheet .stack { display: flex; flex-direction: column; gap: 8px; }
+        .sheet .row { display: flex; gap: 8px; }
+        .sheet .row .txt { flex: 1; min-width: 0; }
+        .sheet .err { min-height: 1.2em; margin: 6px 0 0; font-size: .82rem; color: #dc2626; }
+        .sheet .ok { margin: 6px 0 0; font-size: .82rem; color: #15803d; }
+        .sheet .close-row { margin-top: 14px; }
+        .sheet .note { margin: 10px 0 0; font-size: .78rem; color: #5b6852; line-height: 1.5; }
+
+        .txt {
+            box-sizing: border-box;
+            width: 100%;
+            min-height: 46px;
+            padding: 0 12px;
+            border: 1px solid #cfd8c5;
+            border-radius: var(--r-md);
+            background: #fff;
+            color: #1f2a1c;
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .rejoin {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 10px;
+            padding: 10px 12px;
+            border-radius: var(--r-md);
+            background: #fff1f2;
+            color: #9f1239;
+            font-size: .88rem;
+            font-weight: 700;
+        }
+
+        .rejoin .btn { min-height: 40px; margin-left: auto; padding: 0 12px; font-size: .88rem; }
+
+        /* 목록 */
+        .list-zone { margin: 14px 0 4px; font-size: .85rem; color: #5b6852; }
+        .list-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            margin: 0 0 6px;
+            padding: 10px 12px;
+            border: 1px solid #e2e8da;
+            border-radius: var(--r-md);
+            background: #fff;
+            color: #1f2a1c;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .list-item em { font-style: normal; font-size: 1.4rem; }
+        .list-item b { display: block; font-size: .95rem; }
+        .list-item small { display: block; font-size: .78rem; color: #5b6852; }
+        .list-item .tag { margin-left: auto; font-size: .72rem; font-weight: 800; color: #be123c; white-space: nowrap; }
+
+        /* 캐릭터 고르기 */
+        .picker { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
+        .picker canvas { flex: none; width: 72px; height: 84px; border-radius: 14px; background: #e7f2dc; image-rendering: pixelated; image-rendering: crisp-edges; }
+        .pick-rows { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+        .pick-row { display: grid; grid-template-columns: 48px 36px 1fr 36px; align-items: center; gap: 4px; font-size: .82rem; }
+        .pick-row span { color: #5b6852; }
+        .pick-row b { text-align: center; }
+        .pick-row button { height: 32px; border: 1px solid #d5ddcc; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+        .pick-row.off { opacity: .35; pointer-events: none; }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            top: max(76px, calc(env(safe-area-inset-top) + 66px));
+            z-index: 200;
+            max-width: calc(100% - 32px);
+            padding: 9px 16px;
+            border-radius: var(--r-pill);
+            background: rgba(31, 42, 28, .9);
+            color: #fff;
+            font-size: .88rem;
+            transform: translate(-50%, -10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+        }
+
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bd-flag, .bd.focus::after, .sheet { animation: none !important; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="pz" id="pz">
+        <div class="pz-view" id="pz-view">
+            <div class="pz-world" id="pz-world">
+                <canvas class="pz-ground px" id="pz-ground" aria-hidden="true"></canvas>
+                <div class="pz-steps" id="pz-steps"></div>
+                <i class="pz-mark" id="pz-mark"></i>
+                <div id="pz-things"></div>
+                <div class="pz-person" id="pz-me"><canvas width="16" height="26"></canvas><b id="pz-me-name"></b></div>
+            </div>
+        </div>
+        <i class="pz-joy" id="pz-joy" hidden><i></i></i>
+        <div class="pz-top">
+            <a class="pz-chip" href="../index.html" aria-label="메인으로">←</a>
+            <div class="pz-title"><b>🎪 놀이 광장</b><small id="pz-sub">톡하거나 끌어서 걸어요</small></div>
+            <button class="pz-chip" id="room-open" type="button" aria-label="친구랑 같이 걷기">👥</button>
+            <button class="pz-chip" id="list-open" type="button" aria-label="게임 목록으로 보기">📋 목록</button>
+            <button class="pz-chip" id="me-open" type="button" aria-label="내 캐릭터 꾸미기">🧥</button>
+        </div>
+        <div class="pz-bottom">
+            <p class="pz-hint" id="pz-hint">게임 건물 문 앞에 서면 들어갈 수 있어요</p>
+            <div class="pz-emo" id="pz-emo" hidden>
+                <button type="button" data-emo="0" aria-label="손 흔들기">👋</button>
+                <button type="button" data-emo="1" aria-label="신나요">🎉</button>
+                <button type="button" data-emo="2" aria-label="웃겨요">😂</button>
+                <button type="button" data-emo="3" aria-label="좋아요">❤️</button>
+                <button type="button" data-emo="4" aria-label="여기로 와요">🙋</button>
+            </div>
+            <button class="btn btn-main" id="act" type="button" disabled>🚪 건물 문 앞에 서 보세요</button>
+        </div>
+    </div>
+
+    <!-- 문 앞 · 목록 · 꾸미기 시트 -->
+    <div class="sheet-bg" id="sheet-bg" hidden>
+        <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
+    </div>
+
+    <!-- 캐릭터 고르기는 꾸미기 시트로 옮겨 다닌다 -->
+    <div id="picker-home" hidden>
+        <div class="picker" id="picker">
+            <canvas id="pick-cv" width="24" height="28" aria-label="내 캐릭터 미리보기"></canvas>
+            <div class="pick-rows" id="pick-rows"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => escapeHtml(String(s ?? ''));
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const store = {
+            get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+            set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 걷기는 된다 */ } }
+        };
+        const NICK_KEY = 'play-plaza:nick';
+        const POS_KEY = 'play-plaza:at';
+
+        function toast(text) {
+            const t = $('toast');
+            t.textContent = text;
+            t.classList.add('show');
+            clearTimeout(toast.t);
+            toast.t = setTimeout(() => t.classList.remove('show'), 2400);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  게임 건물 (방 서버로 각자 폰에서 같이하는 게임)
+        //  x, y = 건물 앞면 가운데 아래 (발이 닿는 땅). 문은 그 바로 앞. st = 건물 앞을 지나는 거리의 y
+        //  solo: 'bot' 봇과 연습 · 'solo' 혼자 해 보기 · '' 없음
+        // ════════════════════════════════════════════════════════════
+        const ZONES = [
+            { id: 'party', name: '🎪 파티 홀 거리', x: 450, y: 190 },
+            { id: 'alley', name: '🃏 눈치 골목', x: 1350, y: 150 },
+            { id: 'park', name: '🧩 퍼즐 공원', x: 450, y: 900 },
+            { id: 'bell', name: '🔔 종각', x: 1350, y: 920 }
+        ];
+        const GAMES = [
+            { slug: 'year-end-kit', name: '송년회 진행 키트', e: '🎄', zone: 'party', kind: 'hall', color: '#dc2626', x: 280, y: 450, st: 520, w: 250, h: 200, players: '3~20명', time: '45분', solo: '', desc: '올해의 상 투표 · 올해의 검색어 · 누구의 다짐 맞히기 · 우리 모임 트리를 한 번에 진행해요.' },
+            { slug: 'fork-survival', name: '갈림길 서바이벌', e: '🔀', zone: 'party', kind: 'hall', color: '#7c3aed', x: 620, y: 450, st: 520, w: 230, h: 190, players: '2~16명', time: '40분', solo: '', desc: '갈림길 6번 + 미니게임 4개로 승점을 모아 살아남아요. 큰 화면에 순위판을 띄워요.' },
+            { slug: 'imposter', name: '네온 고스트', e: '👻', zone: 'party', kind: 'hall', color: '#0f766e', x: 450, y: 760, st: 820, w: 220, h: 180, players: '3~20명', time: '10분', solo: '', desc: '단어를 모르는 고스트를 찾아내요. 각자 폰으로 단어를 받아요.' },
+            { slug: 'gem-swap', name: '보석 바꿔치기', e: '💎', zone: 'alley', kind: 'tent', color: '#0891b2', x: 1090, y: 400, st: 470, w: 180, h: 160, players: '5~9명', time: '15분', solo: 'bot', desc: '뒤집힌 보석 카드를 몰래 바꿔서 손님 칸과 같은 보석을 들어요. 폭탄은 사람에게만!' },
+            { slug: 'coin-jar-bluff', name: '저금통 의심', e: '🐷', zone: 'alley', kind: 'tent', color: '#db2777', x: 1350, y: 400, st: 470, w: 180, h: 160, players: '3~5명', time: '10분', solo: 'bot', desc: '저금통에 넣은 동전을 기억해서 개수를 말하고, 틀린 말엔 의심 버저를 눌러요.' },
+            { slug: 'popper-wheel', name: '폭죽 회전판', e: '🎆', zone: 'alley', kind: 'tent', color: '#ea580c', x: 1610, y: 400, st: 470, w: 180, h: 160, players: '4~6명', time: '15분', solo: 'bot', desc: '회전판 두 칸에 숨은 폭죽. 크레딧으로 확인하고, 돌리고, 몰래 바꿔서 살아남아요.' },
+            { slug: 'scale-13', name: '열셋 저울', e: '⚖️', zone: 'alley', kind: 'tent', color: '#4f46e5', x: 1090, y: 720, st: 820, w: 180, h: 160, players: '3~7명', time: '20분', solo: 'bot', desc: '받침대를 13 이상 만들면 큐브를 몽땅 떠안는 눈치 싸움이에요.' },
+            { slug: 'secret-rule-stocks', name: '비밀 규칙 주식장', e: '📜', zone: 'alley', kind: 'tent', color: '#15803d', x: 1350, y: 720, st: 820, w: 180, h: 160, players: '4~12명', time: '25분', solo: 'bot', desc: '숨은 규칙대로 움직이는 주가. 규칙을 먼저 알아내는 사람이 부자가 돼요.' },
+            { slug: 'memory-holdem', name: '기억력 홀덤', e: '🃏', zone: 'alley', kind: 'tent', color: '#b91c1c', x: 1610, y: 720, st: 820, w: 180, h: 160, players: '1~16명', time: '10분', solo: 'solo', desc: '16장을 20초 외우고, 뒤집힌 2장으로 가장 센 패를 만들어요.' },
+            { slug: 'cube-count', name: '큐브 더미 세기', e: '🧊', zone: 'park', kind: 'pavilion', color: '#0284c7', x: 200, y: 1130, st: 1200, w: 170, h: 150, players: '1~20명', time: '3분', solo: 'solo', desc: '도는 더미를 보고 숨은 칸까지 몇 개인지 맞혀요.' },
+            { slug: 'sum-rect', name: '합 네모 찾기', e: '🔢', zone: 'park', kind: 'pavilion', color: '#9333ea', x: 450, y: 1130, st: 1200, w: 170, h: 150, players: '1~20명', time: '5분', solo: 'solo', desc: '합이 목표 수가 되는 네모를 세요. 각자 폰 버저 대결!' },
+            { slug: 'piece-puzzle', name: '조각 퍼즐 대결', e: '🧩', zone: 'park', kind: 'pavilion', color: '#ca8a04', x: 700, y: 1130, st: 1200, w: 170, h: 150, players: '2~8명', time: '5분', solo: 'solo', desc: '조각을 돌리고 끌어서 빈 틀을 채워요. 같은 퍼즐 먼저 풀기 대결.' },
+            { slug: 'spot-change', name: '달라진 곳 찾기', e: '🔍', zone: 'park', kind: 'pavilion', color: '#e11d48', x: 320, y: 1420, st: 1490, w: 170, h: 150, players: '2~8명', time: '5분', solo: 'solo', desc: '두 그림에서 달라진 곳을 찾아요. 같은 그림 먼저 다 찾기 대결.' },
+            { slug: 'park-grass', name: '공원 잔디 타일', e: '🌱', zone: 'park', kind: 'pavilion', color: '#16a34a', x: 580, y: 1420, st: 1490, w: 170, h: 150, players: '2~16명', time: '15분', solo: 'bot', desc: '좁은 공원에 잔디 타일을 깔아요. 몰래 고른 선택으로 점수를 겨뤄요.' },
+            { slug: 'new-year-bell', name: '제야의 종 광장', e: '🔔', zone: 'bell', kind: 'bell', color: '#9a3412', x: 1350, y: 1250, st: 1320, w: 260, h: 230, players: '1~20명', time: '5분', solo: 'solo', desc: '캐릭터로 종각 광장에 모여, 12월 31일 자정에 같이 종을 쳐서 33번을 채워요.' }
+        ];
+        const W = 1800;
+        const H = 1560;
+        const FOUNTAIN = { x: 900, y: 790 };
+        // 거리: 가운데 십자 큰길 + 건물 줄마다 그 앞을 지나는 골목 [x1, y1, x2, y2]
+        const STREETS = [
+            [900, 140, 900, 1500], [80, 820, 1720, 820],
+            [150, 520, 900, 520], [900, 470, 1700, 470],
+            [100, 1200, 900, 1200], [150, 1490, 900, 1490], [900, 1320, 1500, 1320]
+        ];
+        const doorOf = (g) => ({ x: g.x, y: g.y + 44 });
+        const bySlug = Object.fromEntries(GAMES.map((g) => [g.slug, g]));
+        const closed = (g) => typeof isGameBlocked === 'function' && isGameBlocked(g.slug);
+
+        // ════════════════════════════════════════════════════════════
+        //  캐릭터 (제야의 종 광장과 같은 그림·같은 저장값을 쓴다)
+        // ════════════════════════════════════════════════════════════
+        const KINDS = [
+            { n: '짧은 머리', t: 'human', hair: 'short' },
+            { n: '긴 머리', t: 'human', hair: 'long' },
+            { n: '똥머리', t: 'human', hair: 'bun' },
+            { n: '토끼', t: 'rabbit' },
+            { n: '곰', t: 'bear' },
+            { n: '고양이', t: 'cat' }
+        ];
+        const SKINS = [['밝은', '#f7d7b5', '#e6b893'], ['중간', '#e0ac7e', '#c98d5e'], ['어두운', '#a8704a', '#8a5636']];
+        const HAIRS = [['검정', '#2b2321', '#17110f'], ['갈색', '#7a4a2a', '#5c351c'], ['금색', '#e8c15a', '#c99a33'], ['분홍', '#f3a1c0', '#d97ba0'], ['하양', '#f4f4f7', '#cfd3de'], ['회색', '#8d93a1', '#6b7180']];
+        const COATS = [['빨강', '#e0453a', '#a92d25'], ['파랑', '#3b82f6', '#2559b8'], ['초록', '#2f9e5b', '#1f7341'], ['노랑', '#f5c542', '#c99a1e'], ['보라', '#8b5cf6', '#6638c9'], ['하양', '#eef1f6', '#bfc6d4'], ['검정', '#343a48', '#1d212b']];
+        const ACCS = [{ n: '없음', id: '' }, { n: '털모자', id: 'beanie' }, { n: '목도리', id: 'scarf' }, { n: '귀마개', id: 'muffs' }, { n: '산타 모자', id: 'santa' }];
+        const AV_KEYS = { k: KINDS.length, s: SKINS.length, h: HAIRS.length, c: COATS.length, a: ACCS.length };
+        const AV_STORE = 'new-year-bell:avatar';
+
+        function cleanAvatar(a) {
+            const out = {};
+            Object.entries(AV_KEYS).forEach(([k, n]) => { out[k] = Number.isInteger(a?.[k]) ? clamp(a[k], 0, n - 1) : 0; });
+            return out;
+        }
+        function randomAvatar() {
+            const out = {};
+            Object.entries(AV_KEYS).forEach(([k, n]) => { out[k] = Math.floor(Math.random() * n); });
+            return out;
+        }
+        function loadAvatar() {
+            try { const a = JSON.parse(store.get(AV_STORE) || 'null'); if (a) return cleanAvatar(a); } catch { /* 무시 */ }
+            return null;
+        }
+        const saveAvatar = (a) => store.set(AV_STORE, JSON.stringify(a));
+
+        // (fx, fy) = 발 가운데. face 0 앞 · 1 뒤 · 2 왼쪽 · 3 오른쪽. step 0 서 있기 · 1/2 걷기
+        function drawAvatar(g, av, fx, fy, face = 0, step = 0) {
+            const kind = KINDS[av.k] || KINDS[0];
+            const animal = kind.t !== 'human';
+            const hair = HAIRS[av.h] || HAIRS[0];
+            const coat = COATS[av.c] || COATS[0];
+            const skin = animal ? hair : (SKINS[av.s] || SKINS[0]);
+            const acc = (ACCS[av.a] || ACCS[0]).id;
+            const X = Math.round(fx) - 6;
+            const Y = Math.round(fy) - 18;
+            const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X + x, Y + y, w, h); };
+
+            g.fillStyle = 'rgba(20, 40, 10, .3)';
+            g.fillRect(X + 2, Y + 17, 8, 2);
+            const la = step === 1 ? 1 : 0;
+            const lb = step === 2 ? 1 : 0;
+            r(3, 15, 2, 3 - la, '#30344a'); r(7, 15, 2, 3 - lb, '#30344a');
+            r(3, 17 - la, 2, 1, '#191b27'); r(7, 17 - lb, 2, 1, '#191b27');
+            r(2, 9, 8, 7, coat[1]);
+            r(2, 9, 1, 7, coat[2]); r(9, 9, 1, 7, coat[2]); r(2, 15, 8, 1, coat[2]);
+            r(3, 12, 6, 1, coat[2]);
+            const sw = step === 1 ? 1 : step === 2 ? -1 : 0;
+            if (face < 2) {
+                if (face === 0) r(5, 10, 1, 5, coat[2]);
+                r(1, 10 + Math.max(0, sw), 1, 4, coat[1]); r(10, 10 + Math.max(0, -sw), 1, 4, coat[1]);
+                r(1, 14 + Math.max(0, sw), 1, 1, skin[1]); r(10, 14 + Math.max(0, -sw), 1, 1, skin[1]);
+            } else {
+                const ax = face === 2 ? 5 + sw : 5 - sw;
+                r(ax, 10, 2, 4, coat[2]); r(ax, 14, 2, 1, skin[1]);
+            }
+            r(2, 1, 8, 8, skin[1]); r(2, 8, 8, 1, skin[2]);
+            const eye = '#1d1d2b';
+            const blush = 'rgba(240, 110, 130, .85)';
+            if (face === 0) { r(4, 5, 1, 2, eye); r(7, 5, 1, 2, eye); r(3, 7, 1, 1, blush); r(8, 7, 1, 1, blush); }
+            if (face === 2) { r(3, 5, 1, 2, eye); r(2, 7, 1, 1, blush); }
+            if (face === 3) { r(8, 5, 1, 2, eye); r(9, 7, 1, 1, blush); }
+            if (animal && face !== 1) {
+                const nose = kind.t === 'bear' ? '#3b2a22' : '#f08aa0';
+                if (face === 0) {
+                    if (kind.t === 'bear') r(4, 7, 4, 2, 'rgba(255, 238, 214, .8)');
+                    r(5, 7, 2, 1, nose);
+                } else r(face === 2 ? 2 : 9, 6, 1, 1, nose);
+            }
+            if (!animal) {
+                const Hc = hair[1];
+                if (face === 1) {
+                    r(1, 1, 10, 7, Hc); r(1, 7, 10, 1, hair[2]);
+                    if (kind.hair === 'long') r(1, 8, 10, 4, Hc);
+                } else {
+                    r(2, 0, 8, 3, Hc);
+                    if (face === 0) { r(1, 1, 1, 5, Hc); r(10, 1, 1, 5, Hc); r(2, 3, 2, 1, Hc); r(8, 3, 2, 1, Hc); }
+                    else if (face === 2) { r(5, 0, 5, 6, Hc); r(10, 1, 1, 5, Hc); r(2, 3, 2, 1, Hc); }
+                    else { r(2, 0, 5, 6, Hc); r(1, 1, 1, 5, Hc); r(8, 3, 2, 1, Hc); }
+                    if (kind.hair === 'long') {
+                        if (face === 0) { r(1, 6, 2, 6, Hc); r(9, 6, 2, 6, Hc); }
+                        else if (face === 2) r(7, 6, 4, 6, Hc);
+                        else r(1, 6, 4, 6, Hc);
+                    }
+                }
+                if (kind.hair === 'bun') { r(4, -2, 4, 3, Hc); r(4, -2, 4, 1, hair[2]); }
+            }
+            if (acc === 'beanie') {
+                r(1, -1, 10, 4, '#c8423b'); r(1, 2, 10, 1, '#f3efe6');
+                r(3, 0, 1, 2, '#a3332d'); r(6, 0, 1, 2, '#a3332d'); r(9, 0, 1, 2, '#a3332d');
+                r(5, -3, 2, 2, '#f3efe6');
+            } else if (acc === 'santa') {
+                r(1, 0, 10, 2, '#d62828'); r(3, -2, 6, 2, '#d62828'); r(7, -3, 3, 1, '#d62828');
+                r(1, 2, 10, 1, '#ffffff'); r(10, -4, 2, 2, '#ffffff');
+            } else if (acc === 'muffs') {
+                r(2, 0, 8, 1, '#7c3aed');
+                if (face < 2) { r(1, 4, 2, 3, '#f9a8d4'); r(9, 4, 2, 3, '#f9a8d4'); }
+                else r(face === 2 ? 6 : 4, 4, 2, 3, '#f9a8d4');
+            } else if (acc === 'scarf') {
+                r(2, 8, 8, 2, '#f2c14e'); r(2, 9, 8, 1, '#d9a531');
+                if (face === 0) { r(7, 10, 2, 3, '#f2c14e'); r(7, 11, 2, 1, '#d84a3c'); }
+                else if (face !== 1) { r(face === 2 ? 7 : 3, 10, 2, 3, '#f2c14e'); }
+            }
+            if (animal) {
+                const F = hair[1];
+                const pink = '#f4a7bb';
+                if (kind.t === 'rabbit') {
+                    r(3, -5, 2, 6, F); r(7, -5, 2, 6, F);
+                    if (face !== 1) { r(4, -4, 1, 4, pink); r(7, -4, 1, 4, pink); }
+                } else if (kind.t === 'bear') {
+                    r(1, 0, 3, 3, F); r(8, 0, 3, 3, F); r(2, 1, 1, 1, hair[2]); r(9, 1, 1, 1, hair[2]);
+                } else if (kind.t === 'cat') {
+                    r(2, -1, 3, 2, F); r(2, -2, 1, 1, F); r(7, -1, 3, 2, F); r(9, -2, 1, 1, F);
+                    if (face !== 1) { r(3, -1, 1, 1, pink); r(8, -1, 1, 1, pink); }
+                }
+            }
+        }
+
+        // ── 나 ──
+        const Me = {
+            av: loadAvatar() || randomAvatar(),
+            nick: store.get(NICK_KEY) || store.get('new-year-bell:nick') || '',
+            face: 0,
+            step: 0,
+            drawn: ''
+        };
+        function drawMe(force) {
+            const key = `${Me.face}|${Me.step}|${JSON.stringify(Me.av)}`;
+            if (!force && key === Me.drawn) return;
+            Me.drawn = key;
+            const cv = $('pz-me').querySelector('canvas');
+            const g = cv.getContext('2d');
+            g.clearRect(0, 0, cv.width, cv.height);
+            drawAvatar(g, Me.av, 8, 24, Me.face, Me.step);
+            $('pz-me-name').textContent = Me.nick || '나';
+        }
+
+        // ── 캐릭터 고르기 ──
+        const Picker = (() => {
+            let av = { ...Me.av };
+            const cv = $('pick-cv');
+            const g = cv.getContext('2d');
+            const groups = [
+                { key: 'k', label: () => '모습', names: KINDS.map((k) => k.n) },
+                { key: 's', label: () => '피부', names: SKINS.map((s) => s[0]), off: () => KINDS[av.k].t !== 'human' },
+                { key: 'h', label: () => (KINDS[av.k].t === 'human' ? '머리색' : '털색'), names: HAIRS.map((h) => h[0]) },
+                { key: 'c', label: () => '외투', names: COATS.map((c) => c[0]) },
+                { key: 'a', label: () => '소품', names: ACCS.map((a) => a.n) }
+            ];
+            const rows = $('pick-rows');
+            rows.innerHTML = groups.map((gr) => `<div class="pick-row" data-k="${gr.key}"><span></span><button type="button" data-d="-1" aria-label="이전">◀</button><b></b><button type="button" data-d="1" aria-label="다음">▶</button></div>`).join('');
+            rows.addEventListener('click', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                const k = btn.parentElement.dataset.k;
+                av[k] = (av[k] + Number(btn.dataset.d) + AV_KEYS[k]) % AV_KEYS[k];
+                paint();
+            });
+            function paint() {
+                groups.forEach((gr) => {
+                    const row = rows.querySelector(`[data-k="${gr.key}"]`);
+                    row.querySelector('span').textContent = gr.label();
+                    row.querySelector('b').textContent = gr.names[av[gr.key]];
+                    row.classList.toggle('off', Boolean(gr.off?.()));
+                });
+            }
+            const faces = [0, 3, 1, 2];
+            let raf = 0;
+            function draw(t) {
+                raf = 0;
+                if (!cv.isConnected || !cv.offsetParent) return;
+                g.clearRect(0, 0, cv.width, cv.height);
+                const face = faces[Math.floor(t / 1100) % 4];
+                const step = reduceMotion() ? 0 : [1, 0, 2, 0][Math.floor(t / 180) % 4];
+                drawAvatar(g, av, 12, 25, face, step);
+                raf = requestAnimationFrame(draw);
+            }
+            paint();
+            return {
+                get: () => ({ ...av }),
+                random() { av = randomAvatar(); paint(); },
+                mount(slot) { av = { ...Me.av }; slot.appendChild($('picker')); paint(); if (!raf) raf = requestAnimationFrame(draw); }
+            };
+        })();
+
+        // ════════════════════════════════════════════════════════════
+        //  지도 그리기
+        // ════════════════════════════════════════════════════════════
+        function mulberry32(a) {
+            return () => {
+                a |= 0; a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // ── 도트 그리기 도구: 그림 1칸 = 화면 3px ──
+        const PX = 3;
+        const INK = '#2b2118';
+        const shade = (c, k) => {   // k<0 어둡게, k>0 밝게
+            const n = parseInt(c.slice(1), 16);
+            const f = (v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
+            return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, '0')).join('');
+        };
+        // 자리마다 늘 같은 0~1 값 (무늬용)
+        const hz = (x, y, s = 0) => {
+            let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s, 982451653);
+            n = Math.imul(n ^ (n >>> 13), 1274126177);
+            return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+        };
+        function pen(g) {
+            const p = {
+                rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+                dot(x, y, c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); },
+                // 줄마다 [왼쪽, 오른쪽)을 돌려주는 모양. col이 함수면 칸마다 색을 고른다
+                shape(y0, y1, span, col) {
+                    for (let y = Math.round(y0); y < Math.round(y1); y++) {
+                        const s = span(y);
+                        if (!s) continue;
+                        const a = Math.round(s[0]);
+                        const b = Math.round(s[1]);
+                        if (b <= a) continue;
+                        if (typeof col === 'string') { p.rect(a, y, b - a, 1, col); continue; }
+                        for (let x = a; x < b; x++) { const c = col(x, y, a, b); if (c) p.dot(x, y, c); }
+                    }
+                },
+                ell(cx, cy, rx, ry, col) {
+                    p.shape(cy - ry, cy + ry, (y) => {
+                        const t = (y + 0.5 - cy) / ry;
+                        if (Math.abs(t) > 1) return null;
+                        const hw = rx * Math.sqrt(1 - t * t);
+                        return [cx - hw, cx + hw];
+                    }, col);
+                }
+            };
+            return p;
+        }
+        // 테두리: 그림 바깥 빈칸 중 그림에 붙은 칸을 진하게
+        function outline(g, w, h) {
+            const d = g.getImageData(0, 0, w, h).data;
+            const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 200;
+            g.fillStyle = INK;
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                if (d[(y * w + x) * 4 + 3] > 0) continue;
+                if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) g.fillRect(x, y, 1, 1);
+            }
+        }
+        // 작은 캔버스에 그리고 그림 주소(data URL)로 돌려준다
+        function sprite(w, h, draw, opt = {}) {
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const g = c.getContext('2d');
+            const p = pen(g);
+            draw(p, w, h);
+            if (opt.line !== false) outline(g, w, h);
+            opt.after?.(p, w, h);
+            if (opt.shadow) {
+                g.globalCompositeOperation = 'destination-over';
+                const [x, y, rx, ry] = opt.shadow;
+                p.ell(x, y, rx, ry, 'rgba(24, 48, 14, .24)');
+            }
+            return c.toDataURL();
+        }
+        const artImg = (src, x, y, w, h, z, cls = '') => `<img class="pz-obj px ${cls}" src="${src}" alt="" draggable="false" style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${w}px;height:${h}px;z-index:${z}">`;
+
+        // ── 건물 (색은 게임마다) ──
+        function buildingArt(g, lit) {
+            const c = g.color;
+            const aw = Math.round(g.w / PX);
+            const ah = Math.round(g.h / PX);
+            const VH = g.kind === 'bell' ? 90 : 80;
+            const X = (v) => Math.round(1 + (v * (aw - 2)) / 100);
+            const Y = (v) => Math.round(1 + (v * (ah - 2)) / VH);
+            const cx = aw / 2;
+            const shadow = [cx, ah - 2, aw * 0.48, 2.5];
+            if (g.kind === 'hall') {
+                return sprite(aw, ah, (p) => {
+                    // 굴뚝 (지붕이 밑을 덮는다)
+                    p.rect(X(70), Y(6), X(77) - X(70), Y(22) - Y(6), '#9c4a3a');
+                    p.rect(X(70), Y(6), X(77) - X(70), 1, '#c46a55');
+                    p.rect(X(69), Y(5), X(78) - X(69), 1, '#6e3328');
+                    // 벽: 가로 판자 + 아래 받침
+                    const L = X(6), R = X(94), w0 = Y(31), w1 = Y(78), base = Y(71);
+                    p.shape(w0, w1, () => [L, R], (x, y) => {
+                        if (y === base) return '#b9a983';
+                        if (y > base) return (x - L) % 6 === 0 ? '#cdbf9c' : '#e2d5b6';
+                        if (y === w0) return '#d9caa6';
+                        if ((y - w0) % 4 === 0) return '#ece0c3';
+                        return x >= R - 3 ? '#efe4c8' : '#fdf6e3';
+                    });
+                    // 창문 두 개
+                    const win = (x0, x1, y0, y1) => {
+                        p.rect(x0, y0, x1 - x0, y1 - y0, '#6b4a2e');
+                        p.rect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2, '#fde68a');
+                        p.rect(x0 + 1, y1 - 3, x1 - x0 - 2, 2, '#f8c95a');
+                        const mx = Math.round((x0 + x1) / 2) - 1;
+                        const my = Math.round((y0 + y1) / 2) - 1;
+                        p.rect(mx, y0 + 1, 1, y1 - y0 - 2, '#6b4a2e');
+                        p.rect(x0 + 1, my, x1 - x0 - 2, 1, '#6b4a2e');
+                        p.rect(x0 + 1, y0 + 1, 2, 1, '#fffbe6');
+                        p.dot(x0 + 1, y0 + 2, '#fffbe6');
+                        p.rect(x0 - 1, y1, x1 - x0 + 2, 1, '#a07b52');
+                    };
+                    win(X(13), X(31), Y(40), Y(54));
+                    win(X(69), X(87), Y(40), Y(54));
+                    // 아치 문
+                    const d0 = X(40), d1 = X(60), dy0 = Y(55), dy1 = Y(78);
+                    p.shape(dy0, dy1, (y) => {
+                        const k = Math.max(0, 3 - (y - dy0));
+                        return [d0 + k, d1 - k];
+                    }, (x, y, a, b) => (x === a || x === b - 1 || y === dy0 ? shade(c, -0.45) : (x - d0) % 3 === 0 ? shade(c, -0.2) : c));
+                    p.rect(d1 - 4, Y(67), 2, 2, '#fde68a');
+                    // 세모 지붕: 기와 줄무늬, 왼쪽 밝게
+                    const r0 = Y(2), r1 = Y(34);
+                    p.shape(r0, r1, (y) => {
+                        const hw = ((cx - 1) * (y - r0 + 1)) / (r1 - r0);
+                        return [cx - hw, cx + hw];
+                    }, (x, y, a, b) => {
+                        const row = y - r0;
+                        if (y === r1 - 1) return shade(c, -0.4);
+                        if (row % 3 === 2) return shade(c, -0.2);
+                        if (row % 3 === 1 && (x + (Math.floor(row / 3) % 2) * 2) % 4 === 0) return shade(c, -0.12);
+                        if (x < a + 2) return shade(c, 0.3);
+                        if (x >= b - 2) return shade(c, -0.15);
+                        return c;
+                    });
+                    // 지붕 동그란 창
+                    const oy = Y(20);
+                    p.rect(cx - 3, oy - 2, 6, 5, '#6b4a2e');
+                    p.rect(cx - 2, oy - 3, 4, 7, '#6b4a2e');
+                    p.rect(cx - 2, oy - 1, 4, 3, '#fde68a');
+                    p.rect(cx - 1, oy - 2, 2, 5, '#fde68a');
+                    p.dot(Math.round(cx) - 2, oy - 1, '#fffbe6');
+                }, { shadow });
+            }
+            if (g.kind === 'tent') {
+                return sprite(aw, ah, (p) => {
+                    // 깃대와 깃발
+                    p.rect(Math.round(cx) - 1, Y(0), 1, Y(8) - Y(0), '#4a3424');
+                    p.rect(Math.round(cx), Y(0), 4, 3, '#facc15');
+                    p.rect(Math.round(cx), Y(0) + 2, 4, 1, '#d99c0b');
+                    // 몸통: 꼭대기에서 퍼지는 줄무늬 6개
+                    const t0 = Y(6), t1 = Y(71), L = X(6), R = X(94);
+                    p.shape(t0, t1, (y) => {
+                        const hw = ((R - L) / 2) * Math.pow((y - t0 + 1) / (t1 - t0), 0.9);
+                        return [cx - hw, cx + hw];
+                    }, (x, y, a, b) => {
+                        const rel = (x + 0.5 - cx) / Math.max(1, (b - a) / 2);
+                        const k = Math.min(5, Math.max(0, Math.floor((rel + 1) * 3)));
+                        let col = k % 2 ? '#fff7ed' : c;
+                        if (rel > 0.6) col = shade(col, -0.14);
+                        if (x === a) col = shade(col, 0.25);
+                        return col;
+                    });
+                    // 입구 (어두운 세모 + 묶은 천)
+                    const e0 = Y(40), e1 = Y(71);
+                    p.shape(e0, e1, (y) => {
+                        const hw = (X(63) - X(37)) / 2 * ((y - e0 + 1) / (e1 - e0));
+                        return [cx - hw, cx + hw];
+                    }, (x, y, a, b) => (x === a || x === b - 1 ? shade(c, -0.3) : '#3b2a20'));
+                    p.rect(Math.round(cx) - 1, e0 - 1, 2, 2, '#facc15');
+                    // 아래 물결 천
+                    const v0 = Y(70), v1 = Y(79);
+                    p.shape(v0, v1, () => [L, R], (x, y) => {
+                        const seg = Math.floor((x - L) / 5);
+                        const off = (x - L) % 5;
+                        if (y === v1 - 1 && (off === 0 || off === 4)) return null;
+                        if (y === v0) return shade(c, -0.35);
+                        return seg % 2 ? '#fff7ed' : c;
+                    });
+                }, { shadow });
+            }
+            if (g.kind === 'pavilion') {
+                return sprite(aw, ah, (p) => {
+                    // 바닥 돌판
+                    const f0 = Y(70), f1 = Y(79);
+                    p.shape(f0, f1, () => [X(3), X(97)], (x, y) => (y === f0 ? '#efe3c3' : (x - X(3)) % 7 === 0 || y === f1 - 1 ? '#b9a67c' : '#d9c9a1'));
+                    // 기둥
+                    [[X(11), X(18)], [X(82), X(89)]].forEach(([a, b]) => {
+                        p.shape(Y(32), f0, () => [a, b], (x) => (x === a ? '#b07a45' : x === b - 1 ? '#6b4423' : '#8b5a2b'));
+                    });
+                    // 탁자
+                    p.rect(X(29), Y(51), X(71) - X(29), 2, '#d69e3a');
+                    p.rect(X(29), Y(51) + 2, X(71) - X(29), 2, '#a16207');
+                    p.rect(X(35), Y(51) + 4, 2, f0 - Y(51) - 4, '#713f12');
+                    p.rect(X(63), Y(51) + 4, 2, f0 - Y(51) - 4, '#713f12');
+                    // 둥근 천 지붕: 세로 줄무늬
+                    const r0 = Y(3), r1 = Y(33);
+                    p.shape(r0, r1, (y) => {
+                        const hw = ((X(99) - X(1)) / 2) * Math.sqrt((y - r0 + 1) / (r1 - r0));
+                        return [cx - hw, cx + hw];
+                    }, (x, y, a, b) => {
+                        let col = Math.floor((x - cx + 40) / 5) % 2 ? shade(c, 0.45) : c;
+                        if (x >= b - 2 || y >= r1 - 2) col = shade(col, -0.15);
+                        if (x < a + 1) col = shade(col, 0.25);
+                        return col;
+                    });
+                    // 꼭대기 공
+                    p.rect(Math.round(cx) - 1, r0 - 3, 3, 3, '#facc15');
+                    // 아래 술 장식
+                    const s0 = Y(33);
+                    p.shape(s0, s0 + 4, () => [X(1), X(99)], (x, y) => {
+                        if (y === s0 + 3 && (x - X(1)) % 4 > 1) return null;
+                        return y === s0 ? '#e6c96e' : '#fef3c7';
+                    });
+                }, { shadow });
+            }
+            // 종각
+            return sprite(aw, ah, (p) => {
+                // 돌 받침
+                const b0 = Y(78), b1 = Y(89);
+                p.shape(b0, b1, () => [X(3), X(97)], (x, y) => {
+                    if (y === b0) return '#d6d3d1';
+                    const row = Math.floor((y - b0) / 3);
+                    if ((y - b0) % 3 === 0) return '#78716c';
+                    return (x + row * 3) % 8 === 0 ? '#78716c' : '#a8a29e';
+                });
+                // 붉은 기둥
+                [[X(13), X(20)], [X(80), X(87)]].forEach(([a, b]) => {
+                    p.shape(Y(34), b0, () => [a, b], (x) => (x === a ? '#dc4a3a' : x >= b - 2 ? '#7f1d1d' : '#b91c1c'));
+                });
+                // 종 끈 + 종
+                p.rect(Math.round(cx) - 1, Y(34), 2, Y(41) - Y(34), '#4a3424');
+                const g0 = Y(40), g1 = Y(67);
+                p.shape(g0, g1, (y) => {
+                    const t = (y - g0) / (g1 - g0);
+                    const hw = aw * 0.1 * (0.5 + 0.5 * Math.pow(t, 0.7)) + (t > 0.86 ? aw * 0.025 : 0);
+                    return [cx - hw, cx + hw];
+                }, (x, y, a, b) => {
+                    const r = (y - g0) % 7;
+                    if (y === g1 - 1) return '#78350f';
+                    if (x < a + 2) return '#f59e0b';
+                    if (x >= b - 2) return '#7c2d12';
+                    return r === 5 ? '#92400e' : '#b45309';
+                });
+                p.rect(Math.round(cx) - 1, g1, 2, 2, '#78350f');
+                // 아래 지붕 (끝이 살짝 들린 기와)
+                const l0 = Y(18), l1 = Y(37);
+                const inner = (X(74) - X(26)) / 2;
+                p.shape(l0, l1, (y) => {
+                    const t = (y - l0 + 1) / (l1 - l0);
+                    const hw = inner + (cx - 1 - inner) * Math.pow(t, 1.6);
+                    return [cx - hw, cx + hw];
+                }, (x, y, a, b) => {
+                    if (y === l1 - 1) return '#facc15';
+                    if (y === l1 - 2) return '#0c3b20';
+                    if ((x - a) < 2 && y < l1 - 4) return null;
+                    if ((b - x) <= 2 && y < l1 - 4) return null;
+                    return (x + (y % 2)) % 3 === 0 ? '#166534' : '#14532d';
+                });
+                // 처마 끝 들림
+                p.rect(1, l1 - 5, 2, 3, '#14532d');
+                p.rect(aw - 3, l1 - 5, 2, 3, '#14532d');
+                // 위 지붕
+                const u0 = Y(2), u1 = Y(19);
+                p.shape(u0, u1, (y) => {
+                    const hw = ((X(76) - X(24)) / 2) * Math.sqrt((y - u0 + 1) / (u1 - u0));
+                    return [cx - hw, cx + hw];
+                }, (x, y, a, b) => (y === u1 - 1 ? '#0c3b20' : x < a + 2 ? '#22803f' : (x + y) % 3 === 0 ? '#14532d' : '#166534'));
+                // 등불
+                const lamp = lit ? ['#fde047', '#f59e0b'] : ['#a8a29e', '#78716c'];
+                [X(22), X(78)].forEach((lx) => {
+                    p.rect(lx - 2, Y(38), 4, 5, lamp[0]);
+                    p.rect(lx - 2, Y(38) + 4, 4, 1, lamp[1]);
+                    p.rect(lx - 1, Y(38) - 1, 2, 1, '#4a3424');
+                });
+            }, { shadow });
+        }
+
+        // ── 나무·가로등·벤치·꽃·분수 ──
+        const ART = {};
+        function pineArt(s) {
+            const w = [17, 20, 23][s];
+            const h = [26, 30, 35][s];
+            return sprite(w, h, (p) => {
+                const cx = w / 2;
+                p.rect(cx - 2, h - 8, 4, 6, '#7a4a2a');
+                p.rect(cx - 2, h - 8, 1, 6, '#a0673c');
+                const top = 1;
+                const bot = h - 6;
+                for (let i = 0; i < 3; i++) {
+                    const y0 = top + Math.round(i * (bot - top) * 0.27);
+                    const y1 = Math.min(bot, y0 + Math.round((bot - top) * (0.42 + i * 0.06)));
+                    const mw = (w / 2 - 1) * (0.62 + i * 0.19);
+                    p.shape(y0, y1, (y) => {
+                        const hw = Math.max(0.6, mw * ((y - y0 + 1) / (y1 - y0)));
+                        return [cx - hw, cx + hw];
+                    }, (x, y, a, b) => {
+                        if (y === y1 - 1) return '#1d5e33';
+                        const rel = (x - a) / Math.max(1, b - a);
+                        if (rel < 0.3) return hz(x, y, 3) < 0.25 ? '#8fdc84' : '#4caf5e';
+                        if (rel > 0.72) return '#22703d';
+                        return hz(x, y, 4) < 0.12 ? '#4caf5e' : '#2f8a4a';
+                    });
+                }
+            }, { shadow: [w / 2, h - 2, w * 0.36, 1.6] });
+        }
+        function roundArt(s, fruit) {
+            const w = [19, 23, 27][s];
+            const h = [22, 27, 31][s];
+            return sprite(w, h, (p) => {
+                const cx = w / 2;
+                const r = w / 2 - 1;
+                p.rect(cx - 2, h - 9, 4, 7, '#7a4a2a');
+                p.rect(cx - 2, h - 9, 1, 7, '#a0673c');
+                p.rect(cx - 3, h - 3, 6, 1, '#6a3f22');
+                const cy = r + 1;
+                p.ell(cx, cy, r, r * 0.92, (x, y) => {
+                    const lx = (x - (cx - r * 0.35)) / r;
+                    const ly = (y - (cy - r * 0.4)) / r;
+                    const d = Math.hypot(lx, ly) + (hz(x, y, 7) - 0.5) * 0.25;
+                    if (d < 0.35) return '#8fd17a';
+                    if (d < 0.8) return '#5bb05a';
+                    if (d < 1.2) return '#43944a';
+                    return '#2f7338';
+                });
+                if (fruit) [[0.25, 0.35], [-0.35, 0.3], [0.05, -0.1]].forEach(([fx, fy]) => {
+                    const x = Math.round(cx + fx * r);
+                    const y = Math.round(cy + fy * r);
+                    p.rect(x, y, 2, 2, '#ef4444');
+                    p.dot(x, y, '#fca5a5');
+                });
+            }, { shadow: [w / 2, h - 2, w * 0.38, 1.6] });
+        }
+        const lampArt = () => sprite(10, 27, (p) => {
+            p.rect(3, 24, 4, 2, '#3b3b4f');
+            p.rect(4, 9, 2, 15, '#3b3b4f');
+            p.rect(4, 9, 1, 15, '#5b5b75');
+            p.rect(2, 3, 6, 7, '#3b3b4f');
+            p.rect(3, 4, 4, 5, '#fde68a');
+            p.rect(3, 4, 1, 2, '#fffbe6');
+            p.rect(1, 2, 8, 1, '#3b3b4f');
+            p.rect(3, 1, 4, 1, '#3b3b4f');
+        }, { shadow: [5, 25.5, 3.5, 1.2] });
+        const benchArt = () => sprite(21, 12, (p) => {
+            p.rect(2, 1, 17, 2, '#a16207');
+            p.rect(2, 1, 17, 1, '#c98a1e');
+            p.rect(3, 3, 1, 3, '#713f12');
+            p.rect(17, 3, 1, 3, '#713f12');
+            p.rect(1, 5, 19, 2, '#ca8a04');
+            p.rect(1, 5, 19, 1, '#e5ac2e');
+            p.rect(1, 7, 19, 1, '#8a5a10');
+            p.rect(3, 8, 1, 3, '#44403c');
+            p.rect(17, 8, 1, 3, '#44403c');
+        }, { shadow: [10.5, 10, 9.5, 1.3] });
+        const flowerArt = (c) => sprite(11, 8, (p) => {
+            [[2, 4], [5, 1], [8, 4]].forEach(([x, y], i) => {
+                p.rect(x, y + 2, 1, 7 - y - 2, '#2f7d4a');
+                const pc = i === 1 ? '#fde047' : c;
+                p.dot(x, y, i === 1 ? '#f59e0b' : '#fde047');
+                p.dot(x - 1, y, pc); p.dot(x + 1, y, pc); p.dot(x, y - 1, pc); p.dot(x, y + 1, pc);
+            });
+            p.dot(4, 6, '#3f9a55'); p.dot(6, 6, '#3f9a55');
+        }, { line: false });
+        // 분수 (물결이 다른 그림 두 장을 번갈아)
+        function fountainArt(frame) {
+            const w = 67;
+            const h = 50;
+            const cx = 33.5;
+            return sprite(w, h, (p) => {
+                // 앞면(두께) → 윗면 → 물
+                p.ell(cx, 41, 32, 9.5, (x, y) => ((x + (y % 2) * 2) % 5 === 0 ? '#7d838c' : '#9097a1'));
+                p.ell(cx, 37, 32, 9.5, (x, y, a, b) => {
+                    if (x < a + 2) return '#e4e6e9';
+                    return (x + Math.floor(y / 2) * 3) % 7 === 0 ? '#b8bcc3' : '#cfd2d7';
+                });
+                p.ell(cx, 36, 28, 7.5, (x, y) => {
+                    const v = hz(x, y + frame * 3, 11 + frame);
+                    if (v < 0.08) return '#e0f2ff';
+                    if (v < 0.2) return '#93c5fd';
+                    return (y + frame) % 3 === 0 ? '#5b9ef0' : '#4f8fe6';
+                });
+                // 가운데 기둥과 위 접시
+                p.rect(31, 17, 6, 19, '#cfd2d7');
+                p.rect(31, 17, 2, 19, '#e4e6e9');
+                p.rect(35, 17, 2, 19, '#9aa0a8');
+                p.ell(cx, 19, 9, 2.6, '#9aa0a8');
+                p.ell(cx, 17.5, 10, 2.6, '#d5d8dc');
+                p.ell(cx, 17.3, 7, 1.4, '#60a5fa');
+            }, {
+                shadow: [cx, 45, 32, 3],
+                // 물줄기는 테두리 없이
+                after(p) {
+                    for (let i = 0; i <= 26; i++) {
+                        const t = i / 26;
+                        const dx = 20 * t;
+                        const y = Math.round(15 - 18 * t + 30 * t * t);
+                        const on = (i + frame * 2) % 4 !== 0;
+                        if (!on) continue;
+                        p.dot(Math.round(cx - 1 - dx), y, t > 0.8 ? '#e0f2ff' : '#bfe0ff');
+                        p.dot(Math.round(cx + dx), y, t > 0.8 ? '#e0f2ff' : '#bfe0ff');
+                    }
+                    for (let y = 4; y < 16; y++) if ((y + frame) % 3) p.rect(32, y, 2, 1, '#cfe8ff');
+                    [[30, 3], [36, 2], [33, 1], [28, 5], [38, 5]].forEach(([x, y], i) => { if ((i + frame) % 2) p.dot(x, y, '#ffffff'); });
+                }
+            });
+        }
+        function makeArt() {
+            ART.pine = [0, 1, 2].map(pineArt);
+            ART.round = [0, 1, 2].map((s) => roundArt(s, false));
+            ART.fruit = [0, 1, 2].map((s) => roundArt(s, true));
+            ART.lamp = lampArt();
+            ART.bench = benchArt();
+            ART.flower = {};
+            ['#f472b6', '#f87171', '#a78bfa', '#fb923c', '#ffffff'].forEach((c) => { ART.flower[c] = flowerArt(c); });
+            ART.fountain = [fountainArt(0), fountainArt(1)];
+            // 문 앞 발판 표시 (노란 도트 고리)
+            const ring = sprite(24, 8, (p) => {
+                p.ell(12, 4, 11.5, 3.6, (x, y) => (((x + 0.5 - 12) / 8.5) ** 2 + ((y + 0.5 - 4) / 2.2) ** 2 < 1 ? null : '#fde047'));
+            }, { line: false });
+            document.documentElement.style.setProperty('--pz-ring', `url("${ring}")`);
+        }
+
+        // ── 바닥: 풀·흙길·돌 광장을 그림 1칸씩 한 장에 ──
+        function paintGround(segs) {
+            const cv = $('pz-ground');
+            const gw = Math.ceil(W / PX);
+            const gh = Math.ceil(H / PX);
+            cv.width = gw;
+            cv.height = gh;
+            const g = cv.getContext('2d');
+            const im = g.createImageData(gw, gh);
+            const d = im.data;
+            const rgb = {};
+            const col = (c) => rgb[c] || (rgb[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
+            const kind = new Uint8Array(gw * gh);   // 0 풀, 1 흙길, 2 돌 광장
+            const put = (x, y, c) => { const [r, gg, b] = col(c); const i = (y * gw + x) * 4; d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255; };
+            // 부드러운 얼룩 (풀 색 차이)
+            const vn = (x, y, sc, s) => {
+                const fx = x / sc, fy = y / sc;
+                const x0 = Math.floor(fx), y0 = Math.floor(fy);
+                const tx = fx - x0, ty = fy - y0;
+                const a = hz(x0, y0, s), b = hz(x0 + 1, y0, s), c2 = hz(x0, y0 + 1, s), e = hz(x0 + 1, y0 + 1, s);
+                return (a * (1 - tx) + b * tx) * (1 - ty) + (c2 * (1 - tx) + e * tx) * ty;
+            };
+            const F = FOUNTAIN;
+            const pads = GAMES.map((gm) => { const dr = doorOf(gm); return [dr.x, dr.y, gm.w * 0.42, 28]; });
+            for (let y = 0; y < gh; y++) {
+                const wy = (y + 0.5) * PX;
+                for (let x = 0; x < gw; x++) {
+                    const wx = (x + 0.5) * PX;
+                    // 돌 광장
+                    const pe = Math.hypot((wx - F.x) / 200, (wy - F.y - 50) / 130);
+                    if (pe <= 1) {
+                        kind[y * gw + x] = 2;
+                        if (pe > 0.95) { put(x, y, '#a8916a'); continue; }
+                        if (pe > 0.9) { put(x, y, (x + y) % 2 ? '#c9b48a' : '#bfa97e'); continue; }
+                        const row = Math.floor(y / 4);
+                        const tx = Math.floor((x + (row % 2) * 3) / 6);
+                        if (y % 4 === 3 || (x + (row % 2) * 3) % 6 === 5) { put(x, y, '#c6b189'); continue; }
+                        const v = hz(tx, row, 21);
+                        const base = v < 0.33 ? '#e9dcc0' : v < 0.66 ? '#e2d3b4' : '#efe5cd';
+                        put(x, y, y % 4 === 0 && (x + (row % 2) * 3) % 6 === 0 ? '#f7f0de' : base);
+                        continue;
+                    }
+                    // 흙길: 길 선분 또는 문 앞 발판까지 거리
+                    let dm = 1e9;
+                    for (const [x1, y1, x2, y2] of segs) {
+                        const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1;
+                        const t = Math.max(0, Math.min(1, ((wx - x1) * (x2 - x1) + (wy - y1) * (y2 - y1)) / L2));
+                        const dd = Math.hypot(wx - (x1 + (x2 - x1) * t), wy - (y1 + (y2 - y1) * t));
+                        if (dd < dm) dm = dd;
+                    }
+                    let pad = 9;
+                    for (const [px, py, rx, ry] of pads) { const e = Math.hypot((wx - px) / rx, (wy - py) / ry); if (e < pad) pad = e; }
+                    const r = hz(x, y, 5);
+                    if (dm < 25 || pad <= 1) {
+                        kind[y * gw + x] = 1;
+                        const edge = dm >= 22 && pad > 0.88;
+                        if (edge) { put(x, y, r < 0.5 ? '#c9a66b' : '#cfae76'); continue; }
+                        const v = vn(x, y, 6, 2);
+                        let c = v < 0.42 ? '#e3c690' : '#e9cf9c';
+                        if (r < 0.06) c = '#d2b27a';
+                        else if (r > 0.97) c = '#f4e2b8';
+                        put(x, y, c);
+                        continue;
+                    }
+                    // 풀
+                    const v = vn(x, y, 14, 1) * 0.7 + vn(x, y, 5, 9) * 0.3;
+                    let c = v > 0.62 ? '#98d474' : v < 0.34 ? '#83c463' : '#8fcd6c';
+                    if (dm < 29 || pad < 1.12) c = '#76b656';   // 길가 그늘
+                    else if (r < 0.025) c = '#74b455';
+                    else if (r > 0.985) c = '#b2e48f';
+                    put(x, y, c);
+                }
+            }
+            // 풀 위 작은 풀잎·조약돌
+            const rnd = mulberry32(77);
+            for (let k = 0; k < 2600; k++) {
+                const x = 1 + Math.floor(rnd() * (gw - 3));
+                const y = 1 + Math.floor(rnd() * (gh - 3));
+                const kd = kind[y * gw + x];
+                if (kd === 0 && kind[y * gw + x + 2] === 0) {
+                    put(x, y, '#5f9e45'); put(x + 2, y, '#5f9e45'); put(x + 1, y + 1, '#5f9e45');
+                    if (rnd() < 0.5) put(x + 1, y, '#a6dc80');
+                } else if (kd === 1 && rnd() < 0.35 && kind[y * gw + x + 1] === 1 && kind[(y + 1) * gw + x] === 1) {
+                    put(x, y, '#bdb4a4'); put(x + 1, y, '#a39a8a'); put(x, y + 1, '#8f8676'); put(x + 1, y + 1, '#8f8676');
+                }
+            }
+            g.putImageData(im, 0, 0);
+        }
+
+        // 지도 만들기: 바닥(캔버스 한 장), 건물, 나무·가로등·벤치·꽃
+        function buildWorld() {
+            const world = $('pz-world');
+            world.style.width = `${W}px`;
+            world.style.height = `${H}px`;
+            const rnd = mulberry32(20261206);
+            const F = FOUNTAIN;
+            makeArt();
+            // 거리 + 문 앞에서 거리까지 짧은 길
+            const segs = [...STREETS, ...GAMES.map((g) => { const d = doorOf(g); return [d.x, d.y, d.x, g.st]; })];
+            paintGround(segs);
+
+            const solids = [];
+            let html = ZONES.map((z) => `<div class="pz-zone" style="left:${z.x}px;top:${z.y}px">${z.name}</div>`).join('');
+            // 분수
+            html += artImg(ART.fountain[0], F.x - 100, F.y - 30, 201, 150, F.y + 80, 'pz-fountain');
+            solids.push({ x: F.x, y: F.y + 76, r: 92 });
+            // 건물 (종각 등불은 12월에만 켠다)
+            const lit = new Date().getMonth() === 11;
+            GAMES.forEach((g, i) => {
+                const off = closed(g);
+                html += `<div class="bd ${off ? 'closed' : ''}" id="bd-${g.slug}" data-i="${i}" role="button" tabindex="-1" aria-label="${esc(g.name)} 건물"
+                    style="left:${g.x - g.w / 2}px;top:${g.y - g.h}px;width:${g.w}px;height:${g.h}px;z-index:${g.y}">
+                    <img class="bd-art px" src="${buildingArt(g, lit)}" alt="" draggable="false">
+                    <div class="bd-sign"><em>${g.e}</em><span>${esc(g.name)}</span></div>
+                    <b class="bd-cap">${off ? '잠시 문 닫음' : g.players}</b>
+                    <span class="bd-flag" hidden></span>
+                </div>`;
+                solids.push({ x: g.x - g.w / 2 + 6, y: g.y - g.h * 0.42, w: g.w - 12, h: g.h * 0.42 - 6 });
+            });
+            // 꾸미기: 길과 건물을 피해서
+            const blocked = (x, y, gap) => GAMES.some((g) => x > g.x - g.w / 2 - gap && x < g.x + g.w / 2 + gap && y > g.y - g.h * 0.5 - gap && y < g.y + 90 + gap)
+                || Math.hypot((x - F.x) / 1.55, y - F.y - 50) < 150;
+            // 길 위(선분까지 거리)에는 아무것도 두지 않는다
+            const onRoad = (x, y) => segs.some(([x1, y1, x2, y2]) => {
+                const L = Math.hypot(x2 - x1, y2 - y1) || 1;
+                const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / (L * L)));
+                return Math.hypot(x - (x1 + (x2 - x1) * t), y - (y1 + (y2 - y1) * t)) < 52;
+            });
+            const deco = [];
+            const free = (x, y, gap) => !blocked(x, y, gap) && !onRoad(x, y) && deco.every((d) => Math.hypot(d.x - x, d.y - y) > gap);
+            // 가장자리 숲
+            for (let k = 0; k < 900 && deco.length < 70; k++) {
+                const edge = rnd() < 0.6;
+                const x = edge ? (rnd() < 0.5 ? 20 + rnd() * 110 : W - 130 + rnd() * 110) : 40 + rnd() * (W - 80);
+                const y = edge ? 60 + rnd() * (H - 80) : (rnd() < 0.5 ? 70 + rnd() * 70 : H - 90 + rnd() * 70);
+                if (free(x, y, 70)) deco.push({ k: rnd() < 0.6 ? 'pine' : 'round', x, y, s: 0.85 + rnd() * 0.5 });
+            }
+            for (let k = 0; k < 900 && deco.length < 110; k++) {
+                const x = 80 + rnd() * (W - 160);
+                const y = 160 + rnd() * (H - 260);
+                if (free(x, y, 90)) deco.push({ k: rnd() < 0.5 ? 'round' : 'pine', x, y, s: 0.8 + rnd() * 0.4 });
+            }
+            // 분수 둘레 가로등·벤치, 곳곳에 꽃
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => deco.push({ k: 'lamp', x: F.x + dx * 215, y: F.y + 50 + dy * 135, s: 1 }));
+            [[-120, 150], [120, 150]].forEach(([dx, dy]) => deco.push({ k: 'bench', x: F.x + dx, y: F.y + dy, s: 1 }));
+            const colors = Object.keys(ART.flower);
+            for (let k = 0; k < 600 && deco.filter((d) => d.k === 'flower').length < 40; k++) {
+                const x = 60 + rnd() * (W - 120);
+                const y = 120 + rnd() * (H - 180);
+                if (!blocked(x, y, 20) && !onRoad(x, y)) deco.push({ k: 'flower', x, y, s: 1, c: colors[Math.floor(rnd() * colors.length)] });
+            }
+            const dims = { pine: [[17, 26], [20, 30], [23, 35]], round: [[19, 22], [23, 27], [27, 31]], lamp: [[10, 27]], bench: [[21, 12]], flower: [[11, 8]] };
+            deco.forEach((d, n) => {
+                const tree = d.k === 'pine' || d.k === 'round';
+                const si = tree ? (d.s < 0.95 ? 0 : d.s < 1.15 ? 1 : 2) : 0;
+                const [aw, ah] = dims[d.k][si];
+                const src = d.k === 'pine' ? ART.pine[si] : d.k === 'round' ? (n % 4 === 0 ? ART.fruit : ART.round)[si] : d.k === 'flower' ? ART.flower[d.c] : ART[d.k];
+                html += artImg(src, d.x - (aw * PX) / 2, d.y - ah * PX, aw * PX, ah * PX, d.k === 'flower' ? 2 : Math.round(d.y));
+                if (tree) solids.push({ x: d.x, y: d.y - 6, r: 16 * d.s });
+                if (d.k === 'lamp') solids.push({ x: d.x, y: d.y - 4, r: 8 });
+                if (d.k === 'bench') solids.push({ x: d.x - 26, y: d.y - 12, w: 52, h: 10 });
+            });
+            $('pz-things').innerHTML = html;
+            // 분수 물결
+            if (!reduceMotion()) {
+                const fo = document.querySelector('.pz-fountain');
+                let fi = 0;
+                setInterval(() => { if (!document.hidden && fo) fo.src = ART.fountain[(fi = 1 - fi)]; }, 450);
+            }
+            return solids;
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  걷기 (scripts/walk-map.js)
+        // ════════════════════════════════════════════════════════════
+        let map = null;
+        let near = -1;
+        let last = { x: 0, y: 0 };
+        const sheetOpen = () => !$('sheet-bg').hidden;
+
+        function spawnPoint() {
+            const at = location.hash.match(/^#at=([a-z0-9-]+)$/)?.[1] || sessionStorage_get(POS_KEY);
+            if (at && bySlug[at]) { const d = doorOf(bySlug[at]); return { x: d.x, y: d.y + 30, at }; }
+            return { x: FOUNTAIN.x, y: FOUNTAIN.y + 230 };   // 분수 아래 큰길
+        }
+        function sessionStorage_get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+        function sessionStorage_set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* 무시 */ } }
+
+        function setNear(i) {
+            near = i;
+            document.querySelectorAll('.bd.focus').forEach((b) => b.classList.remove('focus'));
+            const btn = $('act');
+            const g = GAMES[i];
+            if (!g) {
+                btn.disabled = true;
+                btn.textContent = '🚪 건물 문 앞에 서 보세요';
+                return;
+            }
+            $(`bd-${g.slug}`).classList.add('focus');
+            btn.disabled = false;
+            btn.textContent = `${g.e} ${g.name} 들어가기`;
+        }
+
+        function startMap() {
+            const solids = buildWorld();
+            const sp = spawnPoint();
+            map = WalkMap.create({
+                input: $('pz'),
+                view: $('pz-view'),
+                world: $('pz-world'),
+                me: { el: $('pz-me'), ax: 24, ay: 72 },
+                joy: $('pz-joy'),
+                steps: $('pz-steps'),
+                mark: $('pz-mark'),
+                w: W,
+                h: H,
+                spawn: sp,
+                speed: 250,
+                solids,
+                pad: { x: 24, top: 70, bottom: 16 },
+                spots: GAMES.map((g) => ({ ...doorOf(g), r: 95 })),
+                onNear: setNear,
+                onAct: (i) => openDoor(i),
+                onEscape: () => { if (sheetOpen()) closeSheet(); },
+                keys: () => !sheetOpen(),
+                // 건물을 톡하면 그 문 앞까지 걸어가고, 이미 문 앞이면 바로 연다
+                tapTarget(target) {
+                    const b = target.closest?.('.bd');
+                    if (!b) return null;
+                    const i = Number(b.dataset.i);
+                    if (i === near) { openDoor(i); return { x: map.me.x, y: map.me.y }; }
+                    const d = doorOf(GAMES[i]);
+                    return { x: d.x, y: d.y + 10 };
+                },
+                onMove(me, moving) {
+                    const dx = me.x - last.x;
+                    const dy = me.y - last.y;
+                    last = { x: me.x, y: me.y };
+                    if (moving && Math.hypot(dx, dy) > 0.3) Me.face = Math.abs(dx) > Math.abs(dy) * 0.8 ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+                    Me.step = moving && !reduceMotion() ? [1, 0, 2, 0][Math.floor(performance.now() / 150) % 4] : 0;
+                    drawMe();
+                    if (moving) $('pz-hint').hidden = true;
+                    Together.moved();
+                },
+                onFrame: (dt) => Together.frame(dt)
+            });
+            last = { x: map.me.x, y: map.me.y };
+            drawMe(true);
+            map.start();
+            if (sp.at) history.replaceState(null, '', location.pathname + location.search);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  시트: 문 앞 · 목록 · 꾸미기
+        // ════════════════════════════════════════════════════════════
+        let lastFocus = null;
+        // 캐릭터 고르기는 시트를 비우기 전에 제자리로 돌려놓는다 (안 그러면 같이 지워진다)
+        const parkPicker = () => { if ($('sheet').contains($('picker'))) $('picker-home').appendChild($('picker')); };
+        function openSheet(html, after) {
+            lastFocus = document.activeElement;
+            parkPicker();
+            delete $('sheet').dataset.kind;
+            $('sheet').innerHTML = html;
+            $('sheet-bg').hidden = false;
+            after?.();
+            ($('sheet').querySelector('[data-first]') || $('sheet').querySelector('button, input'))?.focus();
+        }
+        function closeSheet() {
+            parkPicker();
+            $('sheet-bg').hidden = true;
+            $('sheet').innerHTML = '';
+            lastFocus?.focus?.();
+        }
+        $('sheet-bg').addEventListener('click', (e) => { if (e.target === $('sheet-bg')) closeSheet(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
+
+        // 게임 페이지로: 닉네임은 게임이 읽는 {slug}:nick에 써 둔다 (송년회 키트는 yek-nickname)
+        function goGame(g, { go = '', room = '' } = {}) {
+            if (Me.nick) {
+                store.set(`${g.slug}:nick`, Me.nick);
+                if (g.slug === 'year-end-kit') store.set('yek-nickname', JSON.stringify(Me.nick));
+            }
+            sessionStorage_set(POS_KEY, g.slug);
+            const q = `?from=plaza${go ? `&go=${go}` : ''}`;
+            location.href = `${g.slug}.html${q}${room ? `#room=${room}` : ''}`;
+        }
+
+        // 받은 링크(또는 22글자 방 ID)에서 방 ID와, 주소에 보이면 게임 이름을 꺼낸다
+        function parseLink(text) {
+            const s = String(text || '').trim();
+            const id = s.match(/#room=([A-Za-z0-9_-]{22})\b/)?.[1] || (/^[A-Za-z0-9_-]{22}$/.test(s) ? s : null);
+            const slug = s.match(/\/games\/([a-z0-9-]+)\.html/)?.[1] || null;
+            return { id, slug };
+        }
+
+        function openDoor(i) {
+            const g = GAMES[i];
+            if (!g) return;
+            if (closed(g)) {
+                openSheet(`<h2 id="sheet-title"><em>${g.e}</em>${esc(g.name)}</h2>
+                    <p class="desc">이 게임은 잠시 문을 닫았어요. 다른 건물에 들어가 보세요.</p>
+                    <div class="close-row"><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`);
+                return;
+            }
+            const rj = Rejoin.of(g.slug);
+            const friends = Together.roomsAt(g.slug).filter((f) => f.r !== rj?.id);
+            const soloLabel = g.solo === 'bot' ? '🤖 봇과 연습' : '⏱ 혼자 해 보기';
+            openSheet(`<h2 id="sheet-title"><em>${g.e}</em>${esc(g.name)}</h2>
+                <p class="desc">${esc(g.desc)}</p>
+                <p class="meta">👥 ${g.players} · ⏱ ${g.time}</p>
+                ${rj ? `<div class="rejoin">↩︎ 참여 중인 방이 있어요<button class="btn btn-main" data-rejoin type="button">다시 들어가기</button></div>` : ''}
+                ${friends.map((f, k) => `<div class="rejoin">🔔 ${esc(f.names.join(', '))}님이 있는 방<button class="btn btn-main" data-friend="${k}" type="button">같이 하기</button></div>`).join('')}
+                <div class="stack">
+                    <button class="btn btn-main btn-block" data-make data-first type="button">🏠 방 만들기</button>
+                    ${g.solo ? `<button class="btn btn-ghost btn-block" data-solo type="button">${soloLabel}</button>` : ''}
+                </div>
+                <h3>🔗 받은 링크로 들어가기</h3>
+                <div class="row"><input class="txt" id="link-in" placeholder="단톡방에서 받은 링크를 붙여 넣어요" autocomplete="off" spellcheck="false"><button class="btn btn-ghost" data-link type="button">들어가기</button></div>
+                <p class="err" id="link-err"></p>
+                <div class="row close-row"><button class="btn btn-ghost btn-block" data-page type="button">게임 첫 화면 보기</button><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>
+                <p class="note">방을 만들면 게임 화면에서 초대 링크와 QR이 나와요. 친구는 링크로 바로 들어와요.</p>`, () => {
+                const sh = $('sheet');
+                sh.querySelector('[data-make]').onclick = () => goGame(g, { go: 'make' });
+                sh.querySelector('[data-solo]')?.addEventListener('click', () => goGame(g, { go: 'solo' }));
+                sh.querySelector('[data-rejoin]')?.addEventListener('click', () => goGame(g, { room: rj.id }));
+                sh.querySelectorAll('[data-friend]').forEach((b) => { b.onclick = () => goGame(g, { room: friends[Number(b.dataset.friend)].r }); });
+                sh.querySelector('[data-page]').onclick = () => goGame(g);
+                const tryLink = () => enterLink(g, $('link-in').value);
+                sh.querySelector('[data-link]').onclick = tryLink;
+                $('link-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryLink(); } });
+            });
+        }
+
+        async function enterLink(g, text) {
+            const err = $('link-err');
+            const { id, slug } = parseLink(text);
+            if (!id) { err.textContent = '링크에서 방을 찾지 못했어요. 받은 링크를 통째로 붙여 넣어 주세요.'; return; }
+            err.textContent = '방을 찾는 중…';
+            err.className = 'ok';
+            let game = slug;
+            try {
+                const room = await RoomClient.get(id);
+                game = room.game;
+            } catch (e) {
+                // 방이 없으면 서버 안내를 그대로. 서버에 못 닿으면 주소에 보이는 게임으로 그냥 가 본다
+                if (e.status || !slug) { err.className = 'err'; err.textContent = e.message; return; }
+            }
+            const target = bySlug[game];
+            if (!target) { err.className = 'err'; err.textContent = '이 광장에 없는 게임의 방이에요. 받은 링크를 그대로 열어 주세요.'; return; }
+            if (target.slug !== g.slug) {
+                err.className = 'err';
+                err.innerHTML = `이 링크는 ${esc(target.e)} ${esc(target.name)} 방이에요. <button class="btn btn-ghost" id="link-other" type="button" style="min-height:36px;margin-top:6px">그쪽으로 가기</button>`;
+                $('link-other').onclick = () => goGame(target, { room: id });
+                return;
+            }
+            goGame(g, { room: id });
+        }
+
+        function openList() {
+            const items = ZONES.map((z) => `<p class="list-zone">${z.name}</p>` + GAMES.map((g, i) => (g.zone !== z.id ? '' : `<button class="list-item" data-i="${i}" type="button"><em>${g.e}</em><span><b>${esc(g.name)}</b><small>${g.players} · ${g.time}${closed(g) ? ' · 잠시 문 닫음' : ''}</small></span>${Together.roomsAt(g.slug).length ? '<span class="tag">🔔 친구 방</span>' : Rejoin.of(g.slug) ? '<span class="tag">🔔 참여 중</span>' : ''}</button>`)).join('')).join('');
+            openSheet(`<h2 id="sheet-title">📋 게임 목록</h2>
+                <p class="desc">고르면 그 건물 문 앞으로 옮겨 드려요.</p>
+                ${items}
+                <div class="close-row"><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`, () => {
+                $('sheet').querySelectorAll('.list-item').forEach((b) => {
+                    b.onclick = () => {
+                        const i = Number(b.dataset.i);
+                        const d = doorOf(GAMES[i]);
+                        closeSheet();
+                        map.place(d.x, d.y + 14);
+                        Me.face = 1;
+                        drawMe();
+                        Together.moved();
+                        openDoor(i);
+                    };
+                });
+            });
+        }
+
+        function openMe(first) {
+            openSheet(`<h2 id="sheet-title">${first ? '🎪 놀이 광장에 어서 와요' : '🧥 내 캐릭터'}</h2>
+                <p class="desc">${first ? '이름과 캐릭터를 고르면 광장을 걸어 다닐 수 있어요. 게임 건물 문 앞에 서면 방을 만들거나 들어가요.' : '이름은 게임 방에 들어갈 때 그대로 쓰여요.'}</p>
+                <input class="txt" id="nick-in" maxlength="20" placeholder="내 이름" autocomplete="off" data-first>
+                <div id="picker-slot"></div>
+                <div class="row"><button class="btn btn-ghost btn-block" id="pick-rand" type="button">🎲 아무거나</button><button class="btn btn-main btn-block" id="me-save" type="button">${first ? '광장으로' : '이렇게 하기'}</button></div>
+                <p class="note">제야의 종 광장에서 고른 캐릭터와 같아요. 한쪽에서 바꾸면 다른 쪽도 바뀌어요.</p>`, () => {
+                $('nick-in').value = Me.nick;
+                Picker.mount($('picker-slot'));
+                $('pick-rand').onclick = () => Picker.random();
+                const save = () => {
+                    const nick = $('nick-in').value.trim().slice(0, 20);
+                    if (!nick) { $('nick-in').focus(); toast('이름을 적어 주세요'); return; }
+                    Me.nick = nick;
+                    Me.av = Picker.get();
+                    store.set(NICK_KEY, nick);
+                    saveAvatar(Me.av);
+                    drawMe(true);
+                    closeSheet();
+                    Together.profileSaved();
+                };
+                $('me-save').onclick = save;
+                $('nick-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+            });
+        }
+
+        // 시트 안 [data-close]
+        $('sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+        $('act').addEventListener('click', () => { if (near >= 0) openDoor(near); });
+        $('list-open').addEventListener('click', openList);
+        $('me-open').addEventListener('click', () => openMe(false));
+
+        // ════════════════════════════════════════════════════════════
+        //  참여 중인 방 (이 기기에 남은 방 기록 → 살아 있는 방이면 그 건물에 깃발)
+        // ════════════════════════════════════════════════════════════
+        const Rejoin = (() => {
+            const found = {};   // slug → {id, name}
+            async function scan() {
+                let list = [];
+                try {
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k?.startsWith('room-session:')) list.push(k.slice('room-session:'.length));
+                    }
+                } catch { return; }
+                list = list.filter((id) => /^[A-Za-z0-9_-]{22}$/.test(id)).slice(-6);
+                await Promise.all(list.map(async (id) => {
+                    let s = null;
+                    try { s = JSON.parse(localStorage.getItem(`room-session:${id}`) || 'null'); } catch { /* 무시 */ }
+                    if (!s?.memberId) return;
+                    try {
+                        const room = await RoomClient.get(id);
+                        if (!bySlug[room.game] || !room.members?.some((m) => m.id === s.memberId)) return;
+                        found[room.game] = { id, name: room.name || '' };
+                    } catch { /* 사라진 방·서버 꺼짐은 조용히 넘긴다 */ }
+                }));
+                refreshFlags();
+            }
+            return { scan, of: (slug) => found[slug] || null };
+        })();
+
+
+        // 건물 깃발: 친구가 있는 방이 먼저, 없으면 내가 참여 중인 방
+        function refreshFlags() {
+            GAMES.forEach((g) => {
+                const f = $(`bd-${g.slug}`)?.querySelector('.bd-flag');
+                if (!f) return;
+                const rooms = Together.roomsAt(g.slug);
+                const names = rooms.flatMap((r) => r.names);
+                f.hidden = !names.length && !Rejoin.of(g.slug);
+                f.textContent = names.length ? `🔔 ${names[0]}${names.length > 1 ? ` 외 ${names.length - 1}명` : ''}` : '🔔 참여 중';
+            });
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  친구와 같이 걷기 (#170)
+        //  링크로 모인 사람끼리 같은 광장 방(RoomClient, 게임 이름 play-plaza)에 들어간다.
+        //  위치는 지나가는 메시지(broadcast)로만 보내고 공유 상태에 넣지 않는다 (서버에 쌓이지 않는다).
+        //  보내는 것
+        //    hi    {x, y, f, av, o}  들어오거나 다시 붙을 때 모두에게. 받은 사람은 pose로 자기 모습을 귓속말
+        //    pose  {x, y, f, av, o, away}
+        //    mv    {x, y}            걸을 때 0.26초에 한 번까지 (멈추면 마지막 자리 한 번)
+        //    emo   {e}               1.5초에 한 번까지
+        //    away  {g, av, o}        게임하러 감 (게임 페이지가 game-common.js에서 보낸다)
+        //    open  {g, r}            그 게임 방에 들어가 있음 (r이 null이면 나옴)
+        //  방 서버 도배 제한(RATE)은 10초에 60개. 걷기 최대 38개 + 이모지 7개로 45개를 넘지 않는다.
+        //  "열린 방"은 방장이 모아 두지 않고 각자 자기 것을 들고 있다가, 새로 온 사람의 hi에 pose로 알려 준다.
+        // ════════════════════════════════════════════════════════════
+        const ROOM_KEY = 'play-plaza:room';
+        const OPEN_KEY = 'play-plaza:open';
+        const OPEN_TTL = 2 * 3600e3;
+        const MV_MS = 260;
+        const EMO_MS = 1500;
+        const EMOTES = ['👋', '🎉', '😂', '❤️', '🙋'];
+        const ID_RE = /^[A-Za-z0-9_-]{22}$/;
+
+        const Together = (() => {
+            const R = { id: '', conn: null, me: '', host: false, status: '', pending: '' };
+            const people = new Map();   // id → {id, nick, online, x, y, f, av, away, o: {g, r, at}, el, drawn, say}
+            const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(Math.round(v), lo, hi) : null);
+            const cleanOpen = (o) => (o && bySlug[o.g] && ID_RE.test(o.r || '') ? { g: o.g, r: o.r, at: Date.now() } : null);
+
+            function myOpen() {
+                try {
+                    const o = JSON.parse(store.get(OPEN_KEY) || 'null');
+                    if (o && bySlug[o.g] && ID_RE.test(o.r || '') && Date.now() - (o.at || 0) < OPEN_TTL) return { g: o.g, r: o.r };
+                } catch { /* 무시 */ }
+                return null;
+            }
+            const myPose = () => ({ x: Math.round(map.me.x), y: Math.round(map.me.y), f: Me.face, av: Me.av, o: myOpen() });
+
+            // ── 보내기 ──
+            let mvTimer = 0;
+            let mvLast = 0;
+            function moved() {
+                if (!R.conn || mvTimer) return;
+                mvTimer = setTimeout(() => {
+                    mvTimer = 0;
+                    mvLast = Date.now();
+                    R.conn?.broadcast({ t: 'mv', x: Math.round(map.me.x), y: Math.round(map.me.y) });
+                }, Math.max(0, MV_MS - (Date.now() - mvLast)));
+            }
+            let emoLast = 0;
+            function emote(i) {
+                if (!R.conn || Date.now() - emoLast < EMO_MS) return;
+                emoLast = Date.now();
+                R.conn.broadcast({ t: 'emo', e: i });
+                say($('pz-me'), EMOTES[i]);
+            }
+            function say(el, text) {
+                let b = el.querySelector('.pz-say');
+                if (!b) { b = document.createElement('span'); b.className = 'pz-say'; el.appendChild(b); }
+                b.textContent = text;
+                b.hidden = false;
+                clearTimeout(b.t);
+                b.t = setTimeout(() => { b.hidden = true; }, 2500);
+            }
+
+            // ── 다른 사람 ──
+            function ensure(id, nick) {
+                let p = people.get(id);
+                if (!p) {
+                    const h = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+                    p = { id, nick: nick || '', online: true, x: FOUNTAIN.x - 120 + (h % 240), y: FOUNTAIN.y + 200 + (h % 50), f: 0, av: null, away: '', o: null, drawn: '' };
+                    p.el = document.createElement('div');
+                    p.el.className = 'pz-person other';
+                    p.el.innerHTML = '<canvas width="16" height="26"></canvas><b></b>';
+                    people.set(id, p);
+                }
+                if (nick) p.nick = nick;
+                return p;
+            }
+            // 게임하러 간 사람은 그 건물 문 앞에 흐리게
+            function parkAt(p, slug) {
+                const g = bySlug[slug];
+                if (!g) return;
+                const d = doorOf(g);
+                const h = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 3);
+                // 문 발판 양옆에 선다 (문 앞은 들어가려는 사람 자리)
+                p.x = d.x + (h % 2 ? 1 : -1) * (62 + (h % 3) * 24);
+                p.y = d.y + 6 + (h % 4) * 6;
+            }
+            function paint(p, face, step) {
+                const key = `${face}|${step}|${JSON.stringify(p.av)}|${p.nick}|${p.away}|${p.online}`;
+                if (key === p.drawn) return;
+                p.drawn = key;
+                const cv = p.el.querySelector('canvas');
+                const g = cv.getContext('2d');
+                g.clearRect(0, 0, cv.width, cv.height);
+                drawAvatar(g, p.av || avatarOf(p.id), 8, 24, face, step);
+                p.el.querySelector('b').textContent = `${p.away ? '🎮 ' : !p.online ? '💤 ' : ''}${p.nick || '친구'}`;
+                p.el.classList.toggle('away', Boolean(p.away));
+                p.el.classList.toggle('off', !p.away && !p.online);
+            }
+            function avatarOf(id) {
+                let h = [...id].reduce((a, c) => (a * 16777619 ^ c.charCodeAt(0)) >>> 0, 2166136261);
+                const out = {};
+                Object.entries(AV_KEYS).forEach(([k, n]) => { out[k] = h % n; h = Math.floor(h / n) + 7; });
+                return out;
+            }
+            // 접속이 끊긴 사람은 지도에서 뺀다 (목록에는 '자리 비움'으로 남는다).
+            // 게임하러 간 사람은 게임 페이지가 광장 방에 붙어 있어서 접속 중으로 보인다.
+            function sync() {
+                const list = [];
+                people.forEach((p) => {
+                    if (!p.online) return;
+                    list.push({ id: p.id, x: p.x, y: p.y, el: p.el, ax: 24, ay: 72 });
+                    paint(p, p.f, 0);
+                });
+                map.setPeople(list);
+                refreshFlags();
+                ui();
+            }
+            // 걷는 모습: 따라가는 방향으로 얼굴, 걸음 그림
+            function frame() {
+                const t = performance.now();
+                people.forEach((p) => {
+                    const q = map.person(p.id);
+                    if (!q) return;
+                    if (q.moving) {
+                        const dx = q.tx - q.x;
+                        const dy = q.ty - q.y;
+                        p.f = Math.abs(dx) > Math.abs(dy) * 0.8 ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+                    }
+                    paint(p, p.f, q.moving && !reduceMotion() ? [1, 0, 2, 0][Math.floor(t / 150) % 4] : 0);
+                });
+                return false;
+            }
+
+            // ── 받기 ──
+            function pose(p, d) {
+                const x = num(d.x, 0, W);
+                const y = num(d.y, 0, H);
+                if (x != null && y != null) { p.x = x; p.y = y; }
+                if (Number.isInteger(d.f) && d.f >= 0 && d.f <= 3) p.f = d.f;
+                if (d.av && typeof d.av === 'object') p.av = cleanAvatar(d.av);
+                if ('o' in d) p.o = cleanOpen(d.o);
+                p.away = bySlug[d.away] ? d.away : '';
+                if (p.away) parkAt(p, p.away);
+            }
+            function onMessage(d, from) {
+                if (!d || typeof d !== 'object' || from === R.me) return;
+                const p = ensure(from);
+                p.online = true;
+                switch (d.t) {
+                    case 'hi':
+                        pose(p, d);
+                        R.conn?.sendTo(from, { t: 'pose', ...myPose() });
+                        break;
+                    case 'pose': pose(p, d); break;
+                    case 'mv': {
+                        const x = num(d.x, 0, W);
+                        const y = num(d.y, 0, H);
+                        if (x == null || y == null) return;
+                        p.away = '';
+                        p.x = x;
+                        p.y = y;
+                        break;
+                    }
+                    case 'away':
+                        if (!bySlug[d.g]) return;
+                        p.away = d.g;
+                        if (d.av && typeof d.av === 'object') p.av = cleanAvatar(d.av);
+                        if ('o' in d) p.o = cleanOpen(d.o);
+                        parkAt(p, d.g);
+                        break;
+                    case 'open':
+                        p.o = d.r ? cleanOpen({ g: d.g, r: d.r }) : null;
+                        if (p.o && p.nick) toast(`🔔 ${p.nick}님이 ${bySlug[p.o.g].name}에 있어요`);
+                        break;
+                    case 'emo':
+                        if (Number.isInteger(d.e) && EMOTES[d.e]) say(p.el, EMOTES[d.e]);
+                        return;
+                    default: return;
+                }
+                sync();
+            }
+            function setMembers(list) {
+                const ids = new Set();
+                (list || []).forEach((m) => {
+                    if (m.id === R.me) return;
+                    ids.add(m.id);
+                    const p = ensure(m.id, m.nickname);
+                    p.online = m.online !== false;
+                });
+                [...people.keys()].forEach((id) => { if (!ids.has(id)) drop(id); });
+                sync();
+            }
+            function drop(id) {
+                const p = people.get(id);
+                if (!p) return;
+                p.el.remove();
+                people.delete(id);
+            }
+
+            // ── 들어가기·나가기 ──
+            async function enter(id) {
+                if (!RoomClient.hasJoined(id)) {
+                    if (!Me.nick) { R.pending = id; return; }   // 이름을 고르면(profileSaved) 이어서 들어간다
+                    try {
+                        const info = await RoomClient.get(id);
+                        if (info.game !== 'play-plaza') { toast('놀이 광장 방 링크가 아니에요'); return; }
+                        await RoomClient.join(id, Me.nick);
+                    } catch (e) {
+                        toast(e.message);
+                        if (/닉네임/.test(e.message)) { R.pending = id; openMe(false); }
+                        else forget();
+                        return;
+                    }
+                }
+                connect(id);
+            }
+            async function create() {
+                if (!Me.nick) { openMe(true); return; }
+                try {
+                    const { room } = await RoomClient.create('play-plaza', Me.nick);
+                    connect(room.id);
+                    openRoomSheet();
+                } catch (e) {
+                    toast(e.message);
+                }
+            }
+            function connect(id) {
+                R.conn?.close();
+                R.id = id;
+                store.set(ROOM_KEY, id);
+                history.replaceState(null, '', `${location.pathname}#room=${id}`);
+                R.conn = RoomClient.connect(id, {
+                    onWelcome(msg) {
+                        R.me = msg.you.id;
+                        R.host = Boolean(msg.you.host);
+                        setMembers(msg.room.members);
+                        R.conn.broadcast({ t: 'hi', ...myPose() });
+                    },
+                    onMembers(msg) {
+                        if (msg.type === 'member_joined' && msg.member?.id !== R.me) {
+                            const p = ensure(msg.member.id, msg.member.nickname);
+                            p.online = msg.member.online !== false;
+                            toast(`👋 ${p.nick}님이 광장에 왔어요`);
+                        } else if (msg.type === 'member_left') drop(msg.memberId);
+                        else if (msg.type === 'presence' && msg.memberId !== R.me) {
+                            const p = ensure(msg.memberId);
+                            p.online = Boolean(msg.online);
+                        }
+                        sync();
+                    },
+                    onMessage,
+                    onHostChanged(msg) { R.host = msg.to === R.me; ui(); },
+                    onError(m) { toast(m); },
+                    onStatus(st, reason) {
+                        R.status = st;
+                        if (st === 'ended') ended(reason);
+                        ui();
+                    }
+                });
+                ui();
+            }
+            function ended(reason) {
+                R.conn = null;
+                toast(reason === 'room_closed' ? '광장 방이 닫혔어요' : reason === 'replaced' ? '다른 화면에서 이 광장에 들어갔어요' : reason === 'left' ? '광장 방에서 나왔어요' : '광장 방 정보가 맞지 않아 혼자 걷기로 돌아왔어요');
+                if (reason !== 'replaced') forget();
+                clear();
+            }
+            function clear() {
+                [...people.keys()].forEach(drop);
+                map.setPeople([]);
+                refreshFlags();
+                ui();
+            }
+            function forget() {
+                try { localStorage.removeItem(ROOM_KEY); } catch { /* 무시 */ }
+                R.id = '';
+                if (/^#room=/.test(location.hash)) history.replaceState(null, '', location.pathname);
+            }
+            async function leave() {
+                const id = R.id;
+                const host = R.host;
+                R.conn?.close();
+                R.conn = null;
+                try { if (host) await RoomClient.closeRoom(id); else await RoomClient.leave(id); } catch (e) { toast(e.message); }
+                forget();
+                clear();
+                closeSheet();
+                toast(host ? '광장 방을 닫았어요' : '광장 방에서 나왔어요');
+            }
+
+            // ── 화면 ──
+            function ui() {
+                const on = Boolean(R.conn);
+                $('pz-emo').hidden = !on || R.status !== 'online';
+                $('room-open').classList.toggle('live', on);
+                const online = [...people.values()].filter((p) => p.online).length;
+                $('pz-sub').textContent = !on ? '톡하거나 끌어서 걸어요'
+                    : R.status === 'online' ? (online ? `👥 ${online + 1}명이 같이 걷는 중` : '👥 친구를 기다리는 중 · 초대 링크를 보내요')
+                        : R.status === 'connecting' ? '광장 방에 연결하는 중…' : '연결이 끊겨 다시 붙는 중…';
+                if (!$('sheet-bg').hidden && $('sheet').dataset.kind === 'room') fillMembers();
+            }
+            const shareUrl = () => `${location.origin}${location.pathname}#room=${R.id}`;
+            function fillMembers() {
+                const ul = $('mem-list');
+                if (!ul) return;
+                const rows = [`<li><i class="on"></i><b>${esc(Me.nick)} (나)</b>${R.host ? '<small>👑 방장</small>' : ''}</li>`];
+                people.forEach((p) => rows.push(`<li><i class="${p.online ? 'on' : ''}"></i><b>${esc(p.nick || '친구')}</b><small>${p.away ? `🎮 ${esc(bySlug[p.away].name)}` : p.online ? '광장' : '자리 비움'}</small></li>`));
+                ul.innerHTML = rows.join('');
+                const lv = $('room-leave');
+                if (lv) lv.textContent = R.host ? '광장 방 닫기 (모두 혼자 걷기로)' : '광장 방 나가기';
+            }
+            function openRoomSheet() {
+                if (!R.conn) {
+                    openSheet(`<h2 id="sheet-title">👥 친구랑 같이 걷기</h2>
+                        <p class="desc">광장 방을 만들고 링크를 보내면, 친구들 캐릭터가 이 광장에 같이 보여요. 누가 게임 건물에 들어가면 그 건물에 🔔 깃발이 서고, 따라 들어가면 같은 방에서 만나요.</p>
+                        <div class="stack"><button class="btn btn-main btn-block" id="room-make" data-first type="button">👥 광장 방 만들기</button></div>
+                        <p class="note">링크를 받은 사람끼리만 보여요. 이름과 캐릭터만 보이고, 걷는 자리는 서버에 남지 않아요. 방은 7일 뒤 사라져요.</p>
+                        <div class="close-row"><button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`, () => {
+                        $('room-make').onclick = create;
+                    });
+                    return;
+                }
+                openSheet(`<h2 id="sheet-title">👥 같이 걷는 광장</h2>
+                    <ul class="mem-list" id="mem-list"></ul>
+                    <div class="row"><button class="btn btn-main btn-block" id="room-copy" data-first type="button">🔗 초대 링크</button><button class="btn btn-ghost btn-block" id="room-qr" type="button">QR 보기</button></div>
+                    <div id="qr-box" hidden></div>
+                    <div class="close-row stack"><button class="btn btn-ghost btn-block" id="room-leave" type="button">${R.host ? '광장 방 닫기 (모두 혼자 걷기로)' : '광장 방 나가기'}</button>
+                    <button class="btn btn-ghost btn-block" data-close type="button">닫기</button></div>`, () => {
+                    $('sheet').dataset.kind = 'room';
+                    fillMembers();
+                    $('room-copy').onclick = async () => {
+                        const url = shareUrl();
+                        if (navigator.share) { try { await navigator.share({ title: '놀이 광장', text: '광장에서 같이 놀아요!', url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+                        try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요. 단톡방에 붙여 넣어 주세요'); } catch { prompt('이 링크를 복사해 주세요', url); }
+                    };
+                    $('room-qr').onclick = () => {
+                        const box = $('qr-box');
+                        box.hidden = !box.hidden;
+                        if (!box.hidden && !box.childElementCount) {
+                            if (typeof QRCode === 'function') new QRCode(box, { text: shareUrl(), width: 168, height: 168 });
+                            else box.textContent = shareUrl();
+                        }
+                    };
+                    $('room-leave').onclick = leave;
+                });
+            }
+
+            // 처음: 링크(#room=)로 왔거나, 게임하고 돌아왔으면 그 광장 방으로
+            function boot() {
+                const fromHash = RoomClient.roomIdFromHash();
+                const saved = store.get(ROOM_KEY);
+                const id = fromHash || (saved && ID_RE.test(saved) && RoomClient.hasJoined(saved) ? saved : '');
+                if (id) enter(id);
+            }
+            function profileSaved() {
+                if (R.pending) { const id = R.pending; R.pending = ''; enter(id); }
+                else if (R.conn) R.conn.broadcast({ t: 'pose', ...myPose() });
+            }
+            // 이 건물에서 친구가 들어가 있는 방들 (같은 방이면 이름을 묶는다)
+            function roomsAt(slug) {
+                const by = new Map();
+                people.forEach((p) => {
+                    if (!p.o || p.o.g !== slug || !p.online || Date.now() - p.o.at > OPEN_TTL) return;
+                    if (!by.has(p.o.r)) by.set(p.o.r, { r: p.o.r, names: [] });
+                    by.get(p.o.r).names.push(p.nick || '친구');
+                });
+                return [...by.values()];
+            }
+            return { boot, moved, frame, emote, roomsAt, openRoomSheet, profileSaved, get on() { return Boolean(R.conn); } };
+        })();
+
+        $('room-open').addEventListener('click', () => Together.openRoomSheet());
+        $('pz-emo').addEventListener('click', (e) => { const b = e.target.closest('[data-emo]'); if (b) Together.emote(Number(b.dataset.emo)); });
+
+        // ── 시작 ──
+        // 게임 페이지의 ← 광장은 광장에서 들어간 탭에서만 보인다. 광장으로 돌아오면 지운다.
+        try { sessionStorage.removeItem('plaza:from'); } catch { /* 무시 */ }
+        startMap();
+        if (!Me.nick) openMe(true);
+        if (!loadAvatar()) saveAvatar(Me.av);
+        Rejoin.scan();
+        Together.boot();
+    </script>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "놀이 광장",
+ "goal": "내 캐릭터로 광장을 걸어 다니다가, 하고 싶은 게임 건물 문 앞에 서서 방을 만들거나 받은 링크로 들어가요.",
+ "steps": [
+  "한 곳을 톡 누르면 거기까지 걸어가요. 누른 채 끌면 조이스틱처럼 끄는 쪽으로 걸어요. PC에서는 방향키나 WASD로도 걸어요.",
+  "건물 문 앞 발판에 서면 아래 버튼이 '들어가기'로 바뀌어요. 버튼이나 Enter를 누르거나 건물을 한 번 더 톡해도 돼요.",
+  "🏠 방 만들기를 누르면 그 게임으로 가서 방 만들기 화면이 열려요. 이름은 미리 채워져 있어요.",
+  "친구에게 받은 링크가 있으면 🔗 받은 링크로 들어가기에 붙여 넣어요. 다른 게임의 링크면 그쪽으로 가는 버튼이 나와요.",
+  "참여 중인 방이 남아 있는 건물에는 🔔 깃발이 서요. 문 앞에서 다시 들어갈 수 있어요.",
+  "게임 화면의 ← 광장을 누르면 그 건물 문 앞으로 돌아와요.",
+  "👥를 누르면 친구랑 같이 걷는 광장 방을 만들어요. 초대 링크로 들어온 친구들 캐릭터가 같이 보이고, 👋🎉 이모지로 인사해요.",
+  "같이 걷는 친구가 게임 건물에서 방을 만들면 그 건물에 🔔 이름 깃발이 서요. 문 앞에서 '같이 하기'를 누르면 같은 방으로 들어가요."
+ ],
+ "tips": [
+  "📋 목록을 누르면 지도 없이 게임 목록에서 바로 골라요.",
+  "🧥를 누르면 이름과 캐릭터를 바꿔요. 제야의 종 광장과 같은 캐릭터를 써요.",
+  "게임 페이지로 바로 들어가는 길과 초대 링크·QR은 예전 그대로예요.",
+  "같이 걷기는 링크를 받은 사람끼리만 보여요. 걷는 자리는 서버에 남지 않아요."
+ ],
+ "players": "15개 게임의 앞문 (각자 폰으로 1~20명)",
+ "time": "1분"
+}
+    </script>
+</body>
+
+</html>

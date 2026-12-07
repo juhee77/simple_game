@@ -18,7 +18,8 @@
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
-    <script src="../scripts/game-common.js?v=a92208f4"></script>
+    <script src="../scripts/game-common.js?v=6ae26142"></script>
+    <script src="../scripts/walk-map.js?v=9b059764"></script>
     <!-- 어드벤트 트리 서버(Cloudflare Worker, workers/tree-api) 주소. 비워 두면 서버 없이 링크로만 주고받는다. -->
     <meta name="tree-api" content="https://advent-tree-api.lahezy.workers.dev">
     <style>
@@ -1910,6 +1911,331 @@
             word-break: break-all;
         }
 
+        /* ── 숲 산책 ── 캐릭터가 걸어 다니는 눈 숲 지도. 시트(크게 보기)가 위에 뜨도록 시트보다 아래 층 */
+        .walk {
+            position: fixed;
+            inset: 0;
+            z-index: 9990;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            background: #e9f0fa;
+            color: #1e293b;
+        }
+
+        body.walking {
+            overflow: hidden;
+        }
+
+        .walk-view {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+        }
+
+        .walk-world {
+            position: absolute;
+            left: 0;
+            top: 0;
+            transform-origin: 0 0;
+            will-change: transform;
+            background:
+                radial-gradient(3px 3px at 20% 30%, rgba(160, 180, 210, .35), transparent),
+                radial-gradient(2px 2px at 70% 60%, rgba(160, 180, 210, .3), transparent),
+                radial-gradient(ellipse 50% 40% at 50% 48%, #f8fbff, transparent 70%),
+                #e6eef9;
+            background-size: 90px 90px, 70px 70px, 100% 100%, auto;
+        }
+
+        .walk-paths {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .walk-steps i {
+            position: absolute;
+            width: 8px;
+            height: 5px;
+            border-radius: 50%;
+            background: #b7c7de;
+            animation: walk-step 4s linear forwards;
+        }
+
+        @keyframes walk-step {
+            to { opacity: 0; }
+        }
+
+        .walk-obj {
+            position: absolute;
+            pointer-events: none;
+        }
+
+        .walk-obj svg,
+        .walk-tree svg,
+        .walk-kid svg,
+        .walk-pet svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            overflow: visible;
+        }
+
+        .walk-obj.lamp::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 4%;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(253, 230, 138, .35), transparent 65%);
+            transform: translate(-50%, -30%);
+        }
+
+        .walk-tree {
+            position: absolute;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .walk-tree svg {
+            pointer-events: none;
+            filter: drop-shadow(0 10px 8px rgba(30, 41, 59, .25));
+        }
+
+        .walk-name {
+            display: inline-block;
+            margin-top: -10%;
+            padding: 2px 10px;
+            border-radius: var(--r-pill);
+            background: rgba(255, 255, 255, .9);
+            box-shadow: 0 2px 6px rgba(30, 41, 59, .15);
+            font-size: .8rem;
+            white-space: nowrap;
+        }
+
+        .walk-tree.mine .walk-name,
+        .walk-tree.focus .walk-name {
+            background: #fde68a;
+        }
+
+        .walk-zoom {
+            position: absolute;
+            left: 50%;
+            padding: 8px 14px;
+            border: 2px solid #fde68a;
+            border-radius: var(--r-pill);
+            background: rgba(30, 20, 18, .8);
+            color: #fff7ed;
+            font: inherit;
+            font-size: .88rem;
+            font-weight: 800;
+            white-space: nowrap;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(-50%, 8px);
+            transition: opacity .2s, transform .2s;
+        }
+
+        .walk-tree.focus .walk-zoom {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, 0);
+            animation: walk-bob 1.6s ease-in-out infinite;
+        }
+
+        @keyframes walk-bob {
+            50% { margin-top: -5px; }
+        }
+
+        .walk-kid,
+        .walk-pet {
+            position: absolute;
+            left: 0;
+            top: 0;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .walk-kid {
+            width: 60px;
+            text-align: center;
+        }
+
+        .walk-kid b {
+            display: inline-block;
+            margin-top: 2px;
+            padding: 0 6px;
+            border-radius: var(--r-pill);
+            background: #1e293b;
+            color: #fff;
+            font-size: .64rem;
+            white-space: nowrap;
+        }
+
+        .walk-pet {
+            width: 52px;
+        }
+
+        .walk-kid.flip svg,
+        .walk-pet.flip svg {
+            transform: scaleX(-1);
+        }
+
+        .walk-kid.moving .kid-leg.l {
+            animation: kid-step .36s ease-in-out infinite alternate;
+        }
+
+        .walk-kid.moving .kid-leg.r {
+            animation: kid-step .36s ease-in-out infinite alternate-reverse;
+        }
+
+        .walk-kid.moving svg,
+        .walk-pet.moving svg {
+            animation: kid-bounce .36s ease-in-out infinite alternate;
+        }
+
+        .walk-kid.flip.moving svg,
+        .walk-pet.flip.moving svg {
+            animation-name: kid-bounce-flip;
+        }
+
+        @keyframes kid-step {
+            from { transform: translateY(0); }
+            to { transform: translateY(-3px); }
+        }
+
+        @keyframes kid-bounce {
+            to { transform: translateY(-2px); }
+        }
+
+        @keyframes kid-bounce-flip {
+            from { transform: scaleX(-1); }
+            to { transform: scaleX(-1) translateY(-2px); }
+        }
+
+        .walk-snowfall {
+            position: absolute;
+            inset: -100% 0 0;
+            pointer-events: none;
+            background-image:
+                radial-gradient(3px 3px at 12% 10%, #fff, transparent),
+                radial-gradient(2.5px 2.5px at 38% 40%, #fff, transparent),
+                radial-gradient(3px 3px at 64% 22%, #fff, transparent),
+                radial-gradient(2.5px 2.5px at 86% 62%, #fff, transparent),
+                radial-gradient(2px 2px at 50% 80%, #fff, transparent);
+            background-size: 200px 200px;
+            filter: drop-shadow(0 0 1px rgba(100, 120, 160, .6));
+            animation: walk-fall 10s linear infinite;
+        }
+
+        @keyframes walk-fall {
+            to { transform: translateY(50%); }
+        }
+
+        .walk-joy {
+            position: absolute;
+            z-index: 3000;
+            width: 96px;
+            height: 96px;
+            margin: -48px 0 0 -48px;
+            border: 2px solid rgba(30, 41, 59, .25);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .35);
+            pointer-events: none;
+        }
+
+        .walk-joy i {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 40px;
+            height: 40px;
+            margin: -20px 0 0 -20px;
+            border-radius: 50%;
+            background: rgba(30, 41, 59, .45);
+        }
+
+        .walk-top,
+        .walk-bottom {
+            position: absolute;
+            left: 0;
+            right: 0;
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .walk-top {
+            top: 0;
+            padding: max(12px, env(safe-area-inset-top)) 16px 18px;
+            background: linear-gradient(180deg, rgba(233, 240, 250, .95), rgba(233, 240, 250, 0));
+        }
+
+        .walk-top small {
+            display: block;
+            margin-top: 2px;
+            font-size: .78rem;
+            color: var(--text-2);
+        }
+
+        .walk-bottom {
+            bottom: 0;
+            padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+        }
+
+        .walk-bottom .btn {
+            pointer-events: auto;
+            box-shadow: 0 6px 16px rgba(30, 41, 59, .25);
+        }
+
+        .walk-bottom .btn:disabled {
+            opacity: .85;
+            background: #fff;
+            color: var(--text-2);
+        }
+
+        .walk-close {
+            flex: none;
+            width: 44px;
+            height: 44px;
+            border: 1px solid rgba(30, 41, 59, .2);
+            border-radius: 50%;
+            background: #fff;
+            color: #1e293b;
+            font: inherit;
+            font-size: 1rem;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        .walk-alone {
+            position: absolute;
+            left: 16px;
+            right: 16px;
+            top: 76px;
+            z-index: 3000;
+            margin: 0;
+            font-size: .85rem;
+            text-align: center;
+            color: var(--text-2);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .walk-snowfall,
+            .walk-kid.moving *,
+            .walk-kid.moving svg,
+            .walk-pet.moving svg,
+            .walk-tree.focus .walk-zoom { animation: none !important; }
+        }
+
         .overlay {
             position: fixed;
             inset: 0;
@@ -2085,6 +2411,7 @@
         <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
     </div>
     <div class="overlay" id="overlay" hidden></div>
+    <div class="walk" id="walk" hidden role="dialog" aria-modal="true" aria-label="숲 산책"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script type="application/json" id="game-rules">
@@ -2100,6 +2427,7 @@
   "우리 숲은 단톡방에 트리 소식 링크를 올려요. 모두 합쳐 물을 많이 주면 숲에 눈이 내려요.",
   "트리 하나로 숲 5개까지 들어가고 짝꿍도 맺을 수 있어요. 트리 위 탭(🎄 내 트리 · 💑 짝꿍 · 🌲 숲)으로 모임을 오가고, ＋ 모임에서 참여 ID(6글자)로 숲에 들어가거나 새 숲을 만들어요.",
   "숲 탭에서는 멤버 트리가 한 장면에 모여 서요. 트리를 누르면 크게 돌려 볼 수 있어요.",
+  "🚶 숲 산책을 누르면 내 캐릭터가 눈 덮인 숲을 걸어 다녀요. 화면을 끌거나 눌러서 걷고, 트리 가까이 가면 🔍 자세히 보기가 떠요. 동물 친구도 따라와요.",
   "🔍를 누르면 트리를 크게 봐요. 두 손가락으로 벌리거나 두 번 탭하면 3배까지 커지고, 커진 상태에서 끌면 화면이 옮겨져요.",
   "25일에 산타가 다녀가면 별에 불이 켜지고 받은 편지를 열어요. 트리 카드도 저장할 수 있어요."
  ],
@@ -4635,6 +4963,188 @@
             return `<div class="grove" aria-label="${esc(f.name)} 숲">${hint}${html}</div>`;
         }
 
+        // ── 숲 산책 ── 눈 덮인 숲 지도를 내 캐릭터가 직접 걸어 다닌다. 멤버 트리는 숲 곳곳에 서 있고(내 트리는 가운데),
+        // 가까이 가면 🔍 자세히 보기가 떠서 누르면 크게 보기가 열린다. 화면을 끌면 그쪽으로 걷고(조이스틱), 톡 누르면 그 자리까지 걸어간다.
+        // 동물 친구도 졸졸 따라온다. 그림은 멈춘 SVG라 걸을 때는 위치만 바꾼다(앞뒤 겹침은 발밑 y로 정렬).
+        const Walk = (() => {
+            const WW = 1500;
+            const WH = 1300;
+            const SPEED = 230;   // 초당 px
+            const NEAR = 125;    // 이만큼 가까우면 자세히 보기
+            let trees = [];
+            let solids = [];     // 부딪히는 것들 {x, y, r}
+            let me = null;       // 캐릭터 {x, y, face, moving}
+            let pet = null;
+            let map = null;      // 걷기·카메라·부딪힘은 공용 모듈(scripts/walk-map.js)이 맡는다
+            let focusI = -1;
+            const el = () => $('walk');
+
+            const kidSvg = () => `<svg viewBox="0 0 48 64" aria-hidden="true">
+                <ellipse cx="24" cy="61" rx="13" ry="3.5" fill="#000" opacity=".18"/>
+                <g class="kid-leg l"><rect x="16" y="46" width="6" height="12" rx="3" fill="#3b4a6b"/><ellipse cx="19" cy="58.5" rx="4.6" ry="2.6" fill="#7a4a2c"/></g>
+                <g class="kid-leg r"><rect x="26" y="46" width="6" height="12" rx="3" fill="#3b4a6b"/><ellipse cx="29" cy="58.5" rx="4.6" ry="2.6" fill="#7a4a2c"/></g>
+                <path d="M12 30q12-8 24 0l2 18q-14 5-28 0z" fill="#c2414b"/>
+                <path d="M24 30v18" stroke="#9f2f38" stroke-width="1.2"/>
+                <g class="kid-arm"><path d="M12 32q-5 6-3 12" stroke="#c2414b" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="9" cy="45" r="3" fill="#2f7d4a"/></g>
+                <path d="M36 32q5 6 3 12" stroke="#c2414b" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="39" cy="45" r="3" fill="#2f7d4a"/>
+                <path d="M13 29q11 6 22 0v4q-11 6-22 0z" fill="#2f7d4a"/><path d="M30 31l3 9-4 1-2-8z" fill="#2f7d4a"/>
+                <circle cx="24" cy="19" r="11" fill="#fde2c8"/>
+                <circle cx="20" cy="20" r="1.4" fill="#2b1d16"/><circle cx="28" cy="20" r="1.4" fill="#2b1d16"/>
+                <path d="M21 24q3 2 6 0" stroke="#c2414b" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+                <circle cx="17" cy="23" r="2" fill="#ff8fa3" opacity=".5"/><circle cx="31" cy="23" r="2" fill="#ff8fa3" opacity=".5"/>
+                <path d="M12 17q12-16 24 0z" fill="#c2414b"/><rect x="11.5" y="14.5" width="25" height="5" rx="2.5" fill="#f8f1e6"/><circle cx="24" cy="4" r="3.4" fill="#f8f1e6"/>
+            </svg>`;
+            const pineSvg = (h) => `<svg viewBox="0 0 60 90" aria-hidden="true"><ellipse cx="30" cy="87" rx="20" ry="4" fill="#000" opacity=".12"/><rect x="26" y="70" width="8" height="16" rx="2" fill="#6b4a32"/>
+                <path d="M30 4l18 26h-8l14 20h-9l13 22H2l13-22H6l14-20h-8z" fill="${h > 1 ? '#2d6a4f' : '#3f7d5e'}"/>
+                <path d="M30 4l9 13q-9 4-18 0zM14 34q16 6 32 0l5 7q-21 7-42 0zM7 54q23 7 46 0l5 7q-28 8-56 0z" fill="#fff" opacity=".92"/></svg>`;
+            const lampSvg = '<svg viewBox="0 0 30 80" aria-hidden="true"><ellipse cx="15" cy="78" rx="9" ry="2.5" fill="#000" opacity=".15"/><rect x="13" y="22" width="4" height="56" fill="#3b3b4f"/><rect x="8" y="8" width="14" height="16" rx="3" fill="#3b3b4f"/><rect x="10" y="10" width="10" height="11" rx="2" fill="#fde68a"/><path d="M6 8h18l-4-6h-10z" fill="#3b3b4f"/></svg>';
+            const snowmanSvg = '<svg viewBox="0 0 50 70" aria-hidden="true"><ellipse cx="25" cy="67" rx="16" ry="3.5" fill="#000" opacity=".12"/><circle cx="25" cy="50" r="16" fill="#fff" stroke="#d5deea"/><circle cx="25" cy="25" r="11" fill="#fff" stroke="#d5deea"/><circle cx="21" cy="23" r="1.4" fill="#222"/><circle cx="29" cy="23" r="1.4" fill="#222"/><path d="M25 26l7 1.5-7 1.5z" fill="#f97316"/><path d="M15 33q10 5 20 0v3q-10 5-20 0z" fill="#2563eb"/><rect x="17" y="9" width="16" height="4" rx="2" fill="#222"/><rect x="20" y="0" width="10" height="11" rx="2" fill="#222"/></svg>';
+
+            // 숲 지도 만들기: 내 트리는 가운데, 멤버 트리는 둘레에 고르게, 그 밖에 전나무·가로등·눈사람
+            function build(f) {
+                const rnd = mulberry32(hash32(`walk|${f.id}`));
+                const cx = WW / 2;
+                const cy = WH / 2 - 20;
+                const members = Object.entries(f.members || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, MAX_FOREST - 1);
+                const n = members.length;
+                trees = [{ me: true, name: S.owner, v: viewOf(S), x: cx, y: cy }];
+                members.forEach(([id, m], i) => {
+                    const a = (i / Math.max(n, 1)) * Math.PI * 2 - Math.PI / 2 + (rnd() - 0.5) * 0.35;
+                    const r = (n <= 4 ? 300 : 310 + (i % 2) * 130) + rnd() * 40;
+                    trees.push({ id, name: m.name, w: Number(m.w) || 0, v: unsnap(m.snap) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' }, x: cx + Math.cos(a) * r * 1.2, y: cy + Math.sin(a) * r * 0.9 });
+                });
+                const decor = [];
+                const free = (x, y, gap) => trees.every((t) => Math.hypot(t.x - x, t.y - y) > gap) && decor.every((d) => Math.hypot(d.x - x, d.y - y) > 70);
+                for (let k = 0; k < 400 && decor.filter((d) => d.k === 'pine').length < 48; k++) {
+                    const x = 30 + rnd() * (WW - 60);
+                    const y = 60 + rnd() * (WH - 70);
+                    if (free(x, y, 200) && Math.hypot(x - cx, y - (cy + 150)) > 160) decor.push({ k: 'pine', x, y, s: 0.8 + rnd() * 0.7 });
+                }
+                [[-0.9, 0.35], [0.95, -0.2], [0.1, 1.15]].forEach(([dx, dy]) => { const x = cx + dx * 380; const y = cy + dy * 300; if (free(x, y, 120)) decor.push({ k: 'snowman', x, y, s: 1 }); });
+                for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; const x = cx + Math.cos(a) * 190; const y = cy + Math.sin(a) * 150 + 30; if (free(x, y, 90) && Math.hypot(x - cx, y - (cy + 160)) > 80) decor.push({ k: 'lamp', x, y, s: 1 }); }
+                solids = [...trees.map((t) => ({ x: t.x, y: t.y - 8, r: 46 })), ...decor.map((d) => ({ x: d.x, y: d.y - 6, r: d.k === 'pine' ? 22 * d.s : 14 }))];
+                me = { x: cx, y: cy + 160, face: 1, moving: false };
+                pet = { x: cx - 50, y: cy + 170, face: 1, moving: false };
+                return decor;
+            }
+
+            function open() {
+                const f = curForest();
+                if (!f) return;
+                const decor = build(f);
+                const paths = trees.slice(1).map((t) => `<path d="M${trees[0].x} ${trees[0].y + 40}Q${(trees[0].x + t.x) / 2 + 40} ${(trees[0].y + t.y) / 2} ${t.x} ${t.y + 30}" />`).join('');
+                const box = el();
+                const pk = petKind();
+                box.innerHTML = `<div class="walk-view" id="walk-view">
+                        <div class="walk-world" id="walk-world" style="width:${WW}px;height:${WH}px">
+                            <svg class="walk-paths" viewBox="0 0 ${WW} ${WH}" aria-hidden="true"><g stroke="#d7e2f0" stroke-width="46" fill="none" stroke-linecap="round" opacity=".8">${paths}</g><circle cx="${trees[0].x}" cy="${trees[0].y + 30}" r="130" fill="#dfe8f4" opacity=".7"/></svg>
+                            <div class="walk-steps" id="walk-steps"></div>
+                            ${decor.map((d) => `<div class="walk-obj ${d.k}" style="left:${(d.x - (d.k === 'pine' ? 34 : d.k === 'lamp' ? 15 : 25) * d.s).toFixed(0)}px;top:${(d.y - (d.k === 'pine' ? 102 : d.k === 'lamp' ? 80 : 70) * d.s).toFixed(0)}px;width:${((d.k === 'pine' ? 68 : d.k === 'lamp' ? 30 : 50) * d.s).toFixed(0)}px;z-index:${Math.round(d.y)}">${d.k === 'pine' ? pineSvg(d.s) : d.k === 'lamp' ? lampSvg : snowmanSvg}</div>`).join('')}
+                            ${trees.map((t, i) => `<div class="walk-tree ${t.me ? 'mine' : ''}" data-i="${i}" style="left:${t.x - (t.me ? 100 : 88)}px;top:${t.y - (t.me ? 255 : 225)}px;width:${t.me ? 200 : 176}px;z-index:${Math.round(t.y)}">${treeSvg(t.v, { lite: true }, t.name)}
+                                <b class="walk-name">${esc(t.name)}${t.me ? ' (나)' : ''}</b>
+                                <button class="walk-zoom" data-act="walk-zoom" data-i="${i}" style="top:${Math.round((1 - (STAGE_SCALE[t.v.stage] ?? 0.5)) * 80 - 6)}%" type="button" aria-label="${esc(t.name)}의 트리 자세히 보기">🔍 자세히 보기</button></div>`).join('')}
+                            <div class="walk-pet" id="walk-pet">${petSvg(pk, true, 0)}</div>
+                            <div class="walk-kid" id="walk-kid">${kidSvg()}<b>${esc(S.owner)}</b></div>
+                        </div>
+                    </div>
+                    <div class="walk-snowfall" aria-hidden="true"></div>
+                    <i class="walk-joy" id="walk-joy" hidden><i></i></i>
+                    <div class="walk-top"><div><b>🌲 ${esc(f.name)}</b><small>${trees.length}그루 · 화면을 끌거나 눌러서 걸어요</small></div><button class="walk-close" data-act="walk-close" type="button" aria-label="숲 산책 끝내기">✕</button></div>
+                    <div class="walk-bottom"><button class="btn btn-festive btn-block" id="walk-act" data-act="walk-zoom" data-i="-1" type="button" disabled>🌲 트리 가까이 가 보세요</button></div>
+                    ${trees.length === 1 ? '<p class="walk-alone">아직 나 혼자인 숲이에요. 초대 링크나 참여 ID를 보내 친구들을 불러 보세요</p>' : ''}`;
+                box.hidden = false;
+                document.body.classList.add('walking');
+                focusI = -1;
+                map?.destroy();
+                map = WalkMap.create({
+                    input: box,
+                    view: $('walk-view'),
+                    world: $('walk-world'),
+                    me: { el: $('walk-kid'), ax: 30, ay: 80 },
+                    joy: $('walk-joy'),
+                    steps: $('walk-steps'),
+                    w: WW,
+                    h: WH,
+                    spawn: me,
+                    speed: SPEED,
+                    near: NEAR,
+                    solids,
+                    spots: trees.map((t) => ({ x: t.x, y: t.y + 20 })),
+                    onNear: focus,
+                    onAct: zoom,
+                    onEscape: close,
+                    keys: () => $('sheet-bg').hidden,
+                    // 트리를 톡하면 그 트리 앞까지 걸어간다
+                    tapTarget(target) {
+                        const i = target.closest?.('.walk-tree')?.dataset.i;
+                        if (i == null) return null;
+                        const t = trees[Number(i)];
+                        return { x: t.x, y: t.y + 70 };
+                    },
+                    onFrame: petStep
+                });
+                me = map.me;
+                placePet();
+                map.start();
+                box.querySelector('.walk-close').focus();
+            }
+
+            function close() {
+                map?.destroy();
+                map = null;
+                const box = el();
+                box.hidden = true;
+                box.innerHTML = '';
+                document.body.classList.remove('walking');
+            }
+
+            function placePet() {
+                const pt = $('walk-pet');
+                if (!pt) return;
+                pt.style.transform = `translate(${(pet.x - 26).toFixed(1)}px, ${(pet.y - 38).toFixed(1)}px)`;
+                pt.style.zIndex = String(Math.round(pet.y));
+                pt.classList.toggle('flip', pet.face > 0);
+                pt.classList.toggle('moving', pet.moving);
+            }
+
+            // 동물 친구는 뒤에서 졸졸
+            function petStep(dt) {
+                const tx = me.x - me.face * 46;
+                const ty = me.y + 8;
+                const pd = Math.hypot(tx - pet.x, ty - pet.y);
+                pet.moving = pd > 8;
+                if (pet.moving) {
+                    const a = Math.min(1, dt * 4.5);
+                    if (Math.abs(tx - pet.x) > 2) pet.face = tx > pet.x ? 1 : -1;
+                    pet.x += (tx - pet.x) * a;
+                    pet.y += (ty - pet.y) * a;
+                    map.collide(pet, 10);
+                }
+                placePet();
+                return pet.moving;
+            }
+
+            // 가장 가까운 트리가 바뀌면 이름표와 아래 버튼을 바꾼다
+            function focus(best) {
+                focusI = best;
+                el().querySelectorAll('.walk-tree').forEach((nd) => nd.classList.toggle('focus', Number(nd.dataset.i) === best));
+                const btn = $('walk-act');
+                if (btn) {
+                    btn.disabled = best < 0;
+                    btn.dataset.i = String(best);
+                    btn.textContent = best < 0 ? '🌲 트리 가까이 가 보세요' : `🔍 ${trees[best].me ? '내' : `${trees[best].name}의`} 트리 자세히 보기`;
+                }
+            }
+
+            function zoom(i) {
+                const t = trees[i];
+                if (!t) return;
+                if (t.me) { openBig(viewOf(S), S.owner, { title: `🎄 ${esc(S.owner)}의 트리`, rot: UI.rot, mine: true }); return; }
+                ACT.member({ dataset: { id: t.id } });
+            }
+            return { open, close, zoom, on: () => !el().hidden };
+        })();
+
         // 장면 바로 아래: 고른 모임의 정보·버튼
         function groupPanel(tab) {
             if (tab === 'couple') {
@@ -4651,6 +5161,7 @@
                 <div class="goal"><div class="goal-bar"><i style="width:${pct}%"></i></div>
                 <div class="goal-text"><span>${f.goalDone ? '🌨️ 목표 달성! 숲에 눈이 내려요' : '숲 공동 목표: 모두 합쳐 물 주기'}</span><b>${Math.min(total, target)}/${target}</b></div></div>
                 ${f.code ? `<button class="f-code" data-act="forest-code" type="button" aria-label="참여 ID ${esc(f.code)} 복사">참여 ID <b>${esc(f.code)}</b> 📋 복사</button>` : ''}
+                <button class="btn btn-festive btn-block" data-act="walk" type="button" style="margin-top:10px">🚶 숲 산책하며 둘러보기</button>
                 <div class="share-grid" style="margin-top:10px">
                     ${live ? '' : `<button class="btn btn-water wide" data-act="share-news" type="button">🌲 단톡방에 트리 소식 올리기${needNews ? '<span class="badge-dot"></span>' : ''}</button>`}
                     <button class="btn btn-ghost" data-act="share-forest" type="button">🔗 숲 초대 링크</button>
@@ -5778,6 +6289,9 @@
             'zoom-in'() { UI.big?.zoomBy(1.5); },
             'zoom-out'() { UI.big?.zoomBy(1 / 1.5); },
             'zoom-reset'() { UI.big?.reset(); },
+            walk() { Walk.open(); },
+            'walk-close'() { Walk.close(); },
+            'walk-zoom'(el) { const i = Number(el.dataset.i); if (i >= 0) Walk.zoom(i); },
             'forest-add'() { openForestAdd(); },
             'group-add'() { openForestAdd(); },
             'tab-me'() { closeSheet(); setTab('me'); renderTree(); },
