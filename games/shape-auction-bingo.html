@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>도형 경매 빙고 - 미니게임 천국</title>
+    <meta name="description" content="도형 상자에 이름표를 걸고 동전으로 몰래 입찰해서 3×3 빙고판을 채우는 4~8명 경매 게임. 봇과 연습 또는 각자 폰으로.">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <script src="../scripts/game-common.js?v=6ae26142"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-1: #120b1e;
+            --bg-2: #1a1030;
+            --ink: #f4f6fb;
+            --muted: #a3acc2;
+            --accent: #fbbf24;
+            --accent-2: #d97706;
+            --up: #f87171;
+            --down: #60a5fa;
+            --good: #4ade80;
+            --bad: #f87171;
+            --line: rgba(255, 255, 255, .12);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            min-height: 100dvh;
+            margin: 0;
+            padding: max(.9rem, env(safe-area-inset-top)) 16px max(3rem, env(safe-area-inset-bottom));
+            background: radial-gradient(ellipse 120% 55% at 50% 0%, #6d28d9, transparent 70%), linear-gradient(180deg, var(--bg-1), var(--bg-2));
+            color: var(--ink);
+            font-family: var(--font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .wrap {
+            position: relative;
+            max-width: 560px;
+            margin: 0 auto;
+        }
+
+        .game-header {
+            text-align: center;
+            margin: 6px 0 10px;
+        }
+
+        .game-title {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--ink);
+        }
+
+        .game-description {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: .9rem;
+        }
+
+        body.playing .game-header {
+            display: none;
+        }
+
+        body.playing .back-button {
+            margin-bottom: 8px;
+        }
+
+        .panel {
+            margin-top: 12px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg, 18px);
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 1.02rem;
+        }
+
+        .hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: .9rem;
+            line-height: 1.55;
+        }
+
+        .txt {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 10px;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 255, 255, .2);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .btn {
+            min-height: 46px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 12px;
+            font: inherit;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            color: var(--ink);
+            touch-action: manipulation;
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: default;
+        }
+
+        .btn-main {
+            background: linear-gradient(180deg, #fde68a, var(--accent-2));
+            color: #1c1204;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, .1);
+            border: 1px solid rgba(255, 255, 255, .16);
+        }
+
+        .btn-block {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-row .btn {
+            flex: 1;
+        }
+
+        .error {
+            min-height: 1.2em;
+            margin: 6px 0 0;
+            color: var(--bad);
+            font-size: .88rem;
+        }
+
+        .rule-mini {
+            margin: 0;
+            padding-left: 1.1em;
+            color: var(--muted);
+            font-size: .88rem;
+            line-height: 1.6;
+        }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            margin: 10px 0 0;
+        }
+
+        .stepper button {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, .2);
+            background: rgba(255, 255, 255, .08);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1.3rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .stepper div {
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .stepper div b {
+            font-size: 1.4rem;
+            color: var(--accent);
+        }
+
+        .opt {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .opt>span {
+            flex: none;
+            width: 4.6em;
+            color: var(--muted);
+            font-size: .85rem;
+            font-weight: 800;
+        }
+
+        .seg {
+            flex: 1;
+            display: flex;
+            gap: 4px;
+            padding: 3px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+        }
+
+        .seg button {
+            flex: 1;
+            min-height: 38px;
+            border: 0;
+            border-radius: 9px;
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-weight: 800;
+            font-size: .9rem;
+            cursor: pointer;
+        }
+
+        .seg button.on {
+            background: var(--accent);
+            color: #1c1204;
+        }
+
+        /* ── 진행 표시 ── */
+        .banner {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            margin: 0 -4px 10px;
+            padding: 8px 12px 9px;
+            border-radius: 14px;
+            background: rgba(15, 18, 24, .94);
+            border: 1px solid var(--line);
+            backdrop-filter: blur(6px);
+        }
+
+        .banner .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .banner b {
+            font-size: 1rem;
+        }
+
+        .banner span {
+            color: var(--muted);
+            font-size: .85rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bar {
+            height: 5px;
+            margin-top: 6px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .1);
+            overflow: hidden;
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            width: 100%;
+            background: var(--accent);
+            transform-origin: left;
+        }
+
+        .bar.late i {
+            background: var(--bad);
+        }
+
+        .ev {
+            margin: 6px 0 0;
+            min-height: 1.3em;
+            font-size: .86rem;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+
+        .ev.new {
+            animation: evIn .5s ease-out;
+        }
+
+        @keyframes evIn {
+            from {
+                color: var(--accent);
+                transform: translateY(4px);
+                opacity: .2;
+            }
+        }
+
+        /* ── 내 지갑 ── */
+        .wallet {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            text-align: center;
+        }
+
+        .wallet div {
+            padding: 8px 4px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .22);
+        }
+
+        .wallet small {
+            display: block;
+            color: var(--muted);
+            font-size: .74rem;
+            font-weight: 800;
+        }
+
+        .wallet b {
+            font-size: 1.02rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .say {
+            margin: 10px 0 0;
+            font-size: .95rem;
+            line-height: 1.5;
+        }
+
+        .say b {
+            color: var(--accent);
+        }
+
+        .tip {
+            margin: 8px 0 0;
+            color: var(--muted);
+            font-size: .84rem;
+            line-height: 1.5;
+        }
+
+
+        /* ── 테이블 ── */
+        .sh-t {
+            --c: #fb923c;
+        }
+
+        .sh-o {
+            --c: #38bdf8;
+        }
+
+        .sh-s {
+            --c: #facc15;
+        }
+
+        .mine {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .bingo {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            width: 150px;
+        }
+
+        .bingo.sm {
+            width: 84px;
+            gap: 3px;
+        }
+
+        .bingo i {
+            display: grid;
+            place-items: center;
+            aspect-ratio: 1;
+            border-radius: 10px;
+            border: 2px dashed color-mix(in srgb, var(--c) 55%, transparent);
+            color: color-mix(in srgb, var(--c) 70%, transparent);
+            font-style: normal;
+            font-size: 1.35rem;
+            line-height: 1;
+        }
+
+        .bingo.sm i {
+            border-radius: 6px;
+            border-width: 1.5px;
+            font-size: .75rem;
+        }
+
+        .bingo i.on {
+            border: 2px solid var(--c);
+            background: color-mix(in srgb, var(--c) 30%, transparent);
+            color: #fff;
+            text-shadow: 0 0 8px var(--c);
+        }
+
+        .bingo i.ln {
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, .55) inset;
+        }
+
+        .stock {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: .92rem;
+        }
+
+        .stock .tiles {
+            display: flex;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 1.05rem;
+        }
+
+        .stock .tiles span {
+            color: var(--c);
+        }
+
+        .stock small {
+            color: var(--muted);
+        }
+
+        .boxes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            min-height: 132px;
+            padding: 10px 6px;
+            border-radius: 16px;
+            border: 2px solid color-mix(in srgb, var(--c) 40%, transparent);
+            background: color-mix(in srgb, var(--c) 10%, rgba(255, 255, 255, .03));
+            color: var(--ink);
+            font: inherit;
+            text-align: center;
+        }
+
+        .box:disabled {
+            opacity: 1;
+        }
+
+        .box.on {
+            border-color: var(--c);
+            background: color-mix(in srgb, var(--c) 26%, transparent);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent);
+        }
+
+        .box .g {
+            font-size: 2rem;
+            line-height: 1;
+            color: var(--c);
+        }
+
+        .box b {
+            font-size: .95rem;
+        }
+
+        .box small {
+            color: var(--muted);
+            font-size: .74rem;
+            line-height: 1.35;
+            word-break: keep-all;
+        }
+
+        .box .tags {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 3px;
+            margin-top: 2px;
+        }
+
+        .box .tags em {
+            padding: 1px 6px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .1);
+            font-style: normal;
+            font-size: .7rem;
+            font-weight: 700;
+        }
+
+        .box .tags em.me {
+            background: var(--accent);
+            color: #1c1917;
+        }
+
+        .coins {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            justify-content: center;
+            margin: 10px 0 6px;
+        }
+
+        .coin {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 3px solid #b45309;
+            background: radial-gradient(circle at 35% 30%, #fde68a, #f59e0b 70%);
+            color: #451a03;
+            font: inherit;
+            font-weight: 900;
+            font-size: 1.05rem;
+            box-shadow: 0 3px 0 #92400e;
+            transition: transform .12s;
+        }
+
+        .coin.big {
+            width: 56px;
+            height: 56px;
+            font-size: 1.15rem;
+        }
+
+        .coin.on {
+            transform: translateY(-6px);
+            box-shadow: 0 0 0 3px #fff, 0 6px 0 #92400e;
+        }
+
+        .bidsum {
+            text-align: center;
+            font-weight: 800;
+            font-size: 1.1rem;
+            margin: 4px 0 10px;
+        }
+
+        .seats2 {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .seats2 li {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 7px 10px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .05);
+            font-size: .86rem;
+        }
+
+        .seats2 li.me {
+            outline: 1.5px solid var(--accent);
+        }
+
+        .seats2 li span:first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .seats2 li span:last-child {
+            flex: none;
+            color: var(--muted);
+        }
+
+        .rs {
+            display: grid;
+            gap: 8px;
+        }
+
+        .rs .row {
+            display: grid;
+            grid-template-columns: 54px 1fr auto;
+            gap: 8px;
+            align-items: center;
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, .05);
+            font-size: .88rem;
+        }
+
+        .rs .row .g {
+            color: var(--c);
+            font-weight: 900;
+            font-size: 1.05rem;
+        }
+
+        .rs .row .pr {
+            font-weight: 800;
+        }
+
+        .mylast {
+            margin: 10px 0 0;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(251, 191, 36, .12);
+            border: 1px solid rgba(251, 191, 36, .35);
+            font-size: .92rem;
+            line-height: 1.5;
+        }
+
+        .final li {
+            display: grid !important;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .final li .st {
+            font-size: .78rem;
+            color: var(--muted);
+            line-height: 1.45;
+        }
+        .log {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .log li {
+            padding: 6px 2px;
+            border-top: 1px solid var(--line);
+            font-size: .86rem;
+            line-height: 1.45;
+        }
+
+        .log li:first-child {
+            border-top: 0;
+            font-weight: 800;
+        }
+
+        .log li small {
+            color: var(--muted);
+        }
+
+        .res {
+            list-style: none;
+            margin: 10px 0 0;
+            padding: 0;
+        }
+
+        .res li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 4px;
+            border-top: 1px solid var(--line);
+            font-size: .9rem;
+        }
+
+        .res .nm {
+            flex: 1;
+            min-width: 0;
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .res .tag {
+            font-size: .76rem;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: rgba(74, 222, 128, .16);
+            color: var(--good);
+        }
+
+        .res .tag.out {
+            background: rgba(248, 113, 113, .16);
+            color: var(--bad);
+        }
+
+        .res li.me {
+            background: rgba(251, 191, 36, .1);
+            border-radius: 8px;
+        }
+
+
+        .members {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .members li {
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .08);
+            font-size: .86rem;
+            font-weight: 700;
+        }
+
+        .members li.off {
+            opacity: .5;
+        }
+
+        .members li.bot {
+            color: var(--muted);
+        }
+
+        .room-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+        }
+
+        .room-head h3 {
+            margin: 0;
+        }
+
+        #room-status {
+            color: var(--muted);
+            font-size: .82rem;
+        }
+
+        #qr {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #fff;
+            text-align: center;
+        }
+
+        #qr img,
+        #qr canvas {
+            display: inline-block !important;
+            width: min(240px, 70vw);
+            height: auto;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: max(24px, env(safe-area-inset-bottom));
+            z-index: 50;
+            max-width: calc(100vw - 32px);
+            box-sizing: border-box;
+            padding: 10px 16px;
+            border-radius: 999px;
+            background: rgba(15, 18, 24, .96);
+            border: 1px solid rgba(255, 255, 255, .16);
+            font-weight: 700;
+            text-align: center;
+            opacity: 0;
+            transform: translate(-50%, 12px);
+            transition: opacity .2s, transform .2s;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .toast {
+                transition: none;
+            }
+
+            .ev.new {
+                animation: none;
+            }
+        }
+    </style>
+
+<body>
+    <div class="wrap">
+        <a href="../index.html" class="back-button">← 메인</a>
+        <header class="game-header">
+            <h1 class="game-title">🔺 도형 경매 빙고</h1>
+            <p class="game-description">도형 상자를 골라 동전으로 몰래 입찰하고, 빙고 줄을 가장 많이 만들어요</p>
+        </header>
+
+        <!-- 처음 화면 -->
+        <section id="v-home">
+            <div class="panel" id="solo-panel">
+                <h3>🤖 봇과 연습</h3>
+                <p class="hint">나 + 봇으로 해요. 4~8명이 할 수 있어요.</p>
+                <div class="stepper">
+                    <button type="button" id="solo-minus" aria-label="인원 줄이기">−</button>
+                    <div><b id="solo-n">5</b>명</div>
+                    <button type="button" id="solo-plus" aria-label="인원 늘리기">+</button>
+                </div>
+                <div class="opts"></div>
+                <button class="btn btn-main btn-block" id="solo-go" type="button">봇과 시작</button>
+            </div>
+            <div class="panel" id="room-panel-home">
+                <h3 id="home-room-title">🔺 각자 폰으로 하기</h3>
+                <p class="hint" id="home-room-hint">입찰은 몰래 해야 해서 각자 폰으로 해요. 4~8명, 사람이 모자라면 방장이 봇을 넣을 수 있어요.</p>
+                <input class="txt" id="nick" maxlength="20" placeholder="내 이름" autocomplete="off">
+                <p class="error" id="home-error"></p>
+                <button class="btn btn-ghost btn-block" id="room-go" type="button">방 만들기</button>
+            </div>
+            <div class="panel">
+                <h3>📏 한눈에 보는 규칙</h3>
+                <ul class="rule-mini">
+                    <li>3×3 빙고판(▲3·●4·★2)과 <b>동전 30원</b>(1·1·1·2·2·2·3·3·5·10)으로 시작해요. 동전은 쪼갤 수 없어요.</li>
+                    <li>7라운드. ① 도형 상자에 이름표를 <b>공개로</b> 걸고 ② 동전을 <b>몰래</b> 내요. 낸 동전은 이기든 지든 사라져요.</li>
+                    <li>상자마다 가장 많이 낸 사람이 <b>그 상자를 고른 사람 수만큼</b> 타일을 가져가요. 누가 이겼는지는 비밀!</li>
+                    <li>끝나면 타일을 빙고 줄이 가장 많게 자동으로 놓아요. <b>빙고 줄 → 채운 칸 → 남은 동전</b> 순으로 순위.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 놀이 화면 -->
+        <section id="v-play" hidden>
+            <div id="game">
+                <div class="banner">
+                    <div class="row"><b id="ph"></b><span id="ph-time"></span></div>
+                    <div class="row" style="margin-top:2px"><span id="ph-sub"></span></div>
+                    <div class="bar" id="bar"><i id="bar-i"></i></div>
+                    <p class="ev" id="ph-ev" aria-live="polite"></p>
+                </div>
+                <div class="panel" id="act" aria-live="polite" style="margin-top:0"></div>
+                <div class="panel" id="me-box">
+                    <h3>🧩 내 빙고판</h3>
+                    <div id="mine"></div>
+                </div>
+                <div class="panel">
+                    <h3>👥 참가자</h3>
+                    <ul class="seats2" id="seats"></ul>
+                </div>
+                <div class="panel">
+                    <h3>📜 라운드 기록 <small style="color:var(--muted);font-weight:700">(가장 비싼 낙찰가는 ??)</small></h3>
+                    <ul class="log" id="log"></ul>
+                </div>
+            </div>
+
+            <div class="btn-row" id="solo-bar" hidden>
+                <button class="btn btn-ghost" id="solo-home" type="button">처음으로</button>
+            </div>
+
+            <div class="panel" id="room-box" hidden>
+                <div class="room-head">
+                    <h3>🔺 <span id="m-count"></span></h3>
+                    <span id="room-status"></span>
+                </div>
+                <ul class="members" id="members"></ul>
+                <div id="lobby-box" hidden>
+                    <p class="hint" id="lobby-hint" style="margin-top:10px"></p>
+                    <div id="host-lobby" hidden>
+                        <div class="stepper">
+                            <button type="button" id="bot-minus" aria-label="봇 빼기">−</button>
+                            <div>🤖 봇 <b id="bot-n">0</b>명</div>
+                            <button type="button" id="bot-plus" aria-label="봇 넣기">+</button>
+                        </div>
+                        <div class="opts"></div>
+                        <button class="btn btn-main btn-block" id="host-start" type="button">▶ 시작</button>
+                    </div>
+                </div>
+                <div id="claim-box" hidden>
+                    <p class="hint" style="margin-top:10px">방장이 자리를 비웠어요. 이어받으면 내 폰이 진행을 맡아요.</p>
+                    <button class="btn btn-ghost btn-block" id="claim" type="button">👑 내가 방장 이어받기</button>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-ghost" id="share" type="button">🔗 초대 링크</button>
+                    <button class="btn btn-ghost" id="qr-toggle" type="button">QR 보기</button>
+                </div>
+                <div id="qr" hidden></div>
+                <button class="btn btn-ghost btn-block" id="leave" type="button">방 나가기</button>
+            </div>
+        </section>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => escapeHtml(String(s ?? ''));
+        const SLUG = 'shape-auction-bingo';
+
+
+        // ════════════════════════════════════════════════════════════
+        //  규칙 엔진 (방장 폰이 심판)
+        //  방장만 아는 hs: 동전 coins, 타일 tiles, 이번 입찰 bids, 내 결과 last, 누가 이겼는지 hist
+        //  공개 상태: 누가 어느 상자를 골랐는지, 입찰을 냈는지, 낙찰가(가장 비싼 값은 숨김)
+        // ════════════════════════════════════════════════════════════
+        // ENGINE-START
+        const SB = (() => {
+            const ROUNDS = 7, PICK = 25_000, BID = 30_000, SHOW = 9_000, MIN = 4, MAX = 8;
+            const COINS = [1, 1, 1, 2, 2, 2, 3, 3, 5, 10];
+            const SH = ['t', 'o', 's'];
+            const SHAPE = { t: { ch: '▲', name: '세모' }, o: { ch: '●', name: '동그라미' }, s: { ch: '★', name: '별' } };
+            const BOARD = ['t', 't', 't', 'o', 'o', 'o', 'o', 's', 's'];
+            const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+            const ev = (t, text) => ({ at: t, text });
+            const sum = (a) => a.reduce((x, y) => x + y, 0);
+            const blank3 = () => ({ t: 0, o: 0, s: 0 });
+            function shuffle(a, rnd) {
+                const b = [...a];
+                for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+                return b;
+            }
+            const boardOf = (s, i) => (s.diff ? s.boards[i] : s.boards[0]);
+
+            // ── 자동 배치: 도형마다 놓을 칸을 모두 골라 보고 빙고 줄이 가장 많은 배치 ──
+            function combos(arr, k) {
+                if (k <= 0) return [[]];
+                if (k >= arr.length) return [arr.slice()];
+                const out = [];
+                const go = (st, cur) => {
+                    if (cur.length === k) { out.push(cur.slice()); return; }
+                    for (let i = st; i < arr.length; i++) { cur.push(arr[i]); go(i + 1, cur); cur.pop(); }
+                };
+                go(0, []);
+                return out;
+            }
+            function best(board, tiles) {
+                const per = SH.map((x) => {
+                    const cells = board.map((b, k) => (b === x ? k : -1)).filter((k) => k >= 0);
+                    return combos(cells, Math.min(tiles[x] || 0, cells.length));
+                });
+                let top = null;
+                for (const a of per[0]) for (const b of per[1]) for (const c of per[2]) {
+                    const on = new Set([...a, ...b, ...c]);
+                    const lines = LINES.filter((L) => L.every((k) => on.has(k))).length;
+                    if (!top || lines > top.lines) top = { lines, cells: [...on].sort((x, y) => x - y) };
+                }
+                return { lines: top.lines, filled: top.cells.length, cells: top.cells };
+            }
+            // 타일 하나 더 받으면 얼마나 좋아지나 (봇 판단용)
+            const worth = (board, tiles) => { const b = best(board, tiles); return b.lines * 10 + b.filled; };
+
+            function newGame(players, t, rnd, keep, hs) {
+                const N = players.length;
+                const g = Math.floor(rnd() * 2 ** 31) + 1;
+                const diff = keep?.diff ? 1 : 0;
+                const boards = diff ? players.map(() => shuffle(BOARD, rnd)) : [shuffle(BOARD, rnd)];
+                for (const k of Object.keys(hs)) delete hs[k];
+                Object.assign(hs, { g, coins: players.map(() => COINS.slice()), tiles: players.map(blank3), bids: {}, last: Array(N).fill(null), hist: [] });
+                return {
+                    v: 1, g, phase: 'pick', N, round: 1,
+                    players: players.map((p) => ({ id: String(p.id), name: String(p.name || '').slice(0, 20), bot: p.bot ? 1 : 0 })),
+                    picks: Array(N).fill(null), ready: Array(N).fill(0), sub: Array(N).fill(0),
+                    at: t, until: t + PICK, diff, boards, hist: [],
+                    bots: keep?.bots || 0, wins: keep?.wins || {}, res: null,
+                    ev: ev(t, '🏷 1라운드! 갖고 싶은 도형 상자에 이름표를 걸어요')
+                };
+            }
+            const live = (hs, s) => Boolean(hs && s && hs.g === s.g && Array.isArray(hs.coins) && hs.coins.length === s.N && Array.isArray(hs.tiles));
+            function priv(hs, s, i) {
+                if (!live(hs, s) || !(i >= 0 && i < s.N)) return null;
+                const b = hs.bids[i];
+                return { g: s.g, r: s.round, coins: hs.coins[i].slice(), tiles: { ...hs.tiles[i] }, bid: s.phase === 'bid' && s.sub[i] && b ? sum(b.map((k) => hs.coins[i][k])) : null, last: hs.last[i] };
+            }
+            const inGroup = (s, x) => s.picks.map((p, i) => (p === x ? i : -1)).filter((i) => i >= 0);
+
+            function toBid(s, hs, t) {
+                if (!s.picks.some(Boolean)) { resolve(s, hs, t); return; }
+                s.phase = 'bid'; s.at = t; s.until = t + BID;
+                s.sub = s.picks.map((p) => (p ? 0 : 1));
+                hs.bids = {};
+                const g = SH.map((x) => `${SHAPE[x].ch}${inGroup(s, x).length}명`).join(' · ');
+                s.ev = ev(t, `🪙 몰래 입찰! ${g} — 이긴 사람이 그 도형을 고른 사람 수만큼 가져가요`);
+            }
+            function resolve(s, hs, t) {
+                const pub = { r: s.round, g: {}, price: {} }, sec = { r: s.round, win: {}, bid: {} };
+                hs.last = Array(s.N).fill(null);
+                for (const x of SH) {
+                    const grp = inGroup(s, x), k = grp.length;
+                    pub.g[x] = grp; sec.win[x] = []; sec.bid[x] = [];
+                    if (!k) continue;
+                    const amt = {};
+                    for (const i of grp) {
+                        const pick = (hs.bids[i] || []).slice().sort((a, b) => b - a);
+                        amt[i] = sum(pick.map((c) => hs.coins[i][c]));
+                        for (const c of pick) hs.coins[i].splice(c, 1);
+                    }
+                    const M = Math.max(...grp.map((i) => amt[i]));
+                    const win = M > 0 ? grp.filter((i) => amt[i] === M) : [];
+                    const each = win.length ? Math.floor(k / win.length) : 0;
+                    for (const i of grp) {
+                        const got = win.includes(i) ? each : 0;
+                        hs.tiles[i][x] += got;
+                        hs.last[i] = { x, paid: amt[i], got, k, tie: win.length > 1 && win.includes(i) };
+                    }
+                    pub.price[x] = M;
+                    sec.win[x] = win; sec.bid[x] = grp.map((i) => [i, amt[i]]);
+                }
+                // 낙찰가는 공개, 그중 가장 비싼 값만 비밀
+                const ps = SH.filter((x) => pub.price[x] > 0), top = Math.max(0, ...ps.map((x) => pub.price[x]));
+                pub.hide = ps.filter((x) => pub.price[x] === top);
+                for (const x of pub.hide) pub.price[x] = null;
+                hs.hist.push(sec);
+                s.hist = [...s.hist, pub];
+                s.phase = 'show'; s.at = t; s.until = t + SHOW;
+                const said = SH.filter((x) => pub.g[x].length).map((x) => `${SHAPE[x].ch} ${pub.price[x] === null ? '??' : pub.price[x] ? `${pub.price[x]}원` : '아무도 안 냄'}`).join(' · ');
+                s.ev = ev(t, `📢 ${s.round}라운드 낙찰가: ${said || '아무도 안 골랐어요'}`);
+            }
+            function next(st, hs, t) {
+                if (!st || st.phase !== 'show' || !live(hs, st)) return null;
+                const s = structuredClone(st);
+                if (s.round >= ROUNDS) { finish(s, hs, t); return s; }
+                s.round++;
+                s.phase = 'pick'; s.at = t; s.until = t + PICK;
+                s.picks = Array(s.N).fill(null); s.ready = Array(s.N).fill(0); s.sub = Array(s.N).fill(0);
+                hs.bids = {}; hs.last = Array(s.N).fill(null);
+                s.ev = ev(t, `🏷 ${s.round}라운드! ${s.round === ROUNDS ? '마지막 라운드예요. ' : ''}도형 상자를 골라요`);
+                return s;
+            }
+            const rank = (res) => res.lines.map((_, i) => i).sort((a, b) => res.lines[b] - res.lines[a] || res.filled[b] - res.filled[a] || res.coins[b] - res.coins[a]);
+            const sameRank = (res, a, b) => res.lines[a] === res.lines[b] && res.filled[a] === res.filled[b] && res.coins[a] === res.coins[b];
+            function finish(s, hs, t) {
+                const B = s.players.map((_, i) => best(boardOf(s, i), hs.tiles[i]));
+                const res = { tiles: hs.tiles.map((x) => ({ ...x })), coins: hs.coins.map(sum), lines: B.map((b) => b.lines), filled: B.map((b) => b.filled), cells: B.map((b) => b.cells), hist: structuredClone(hs.hist) };
+                res.order = rank(res);
+                const w0 = res.order[0];
+                res.top = res.order.filter((i) => sameRank(res, i, w0));
+                const wins = { ...s.wins };
+                for (const i of res.top) wins[s.players[i].id] = (wins[s.players[i].id] || 0) + 1;
+                s.wins = wins; s.res = res;
+                s.phase = 'over'; s.at = t; s.until = 0;
+                s.ev = ev(t, `🏁 끝! 1등 ${res.top.map((i) => s.players[i].name).join(', ')} · 빙고 ${res.lines[w0]}줄`);
+            }
+
+            function apply(st, hs, i, m, t) {
+                if (!st || !m || typeof m !== 'object' || !live(hs, st) || !(i >= 0 && i < st.N)) return null;
+                if (m.t === 'pick') {
+                    if (st.phase !== 'pick' || st.ready[i] || !SH.includes(m.x) || st.picks[i] === m.x) return null;
+                    const s = structuredClone(st);
+                    s.picks[i] = m.x;
+                    return s;
+                }
+                if (m.t === 'ready') {
+                    if (st.phase !== 'pick' || st.ready[i] || !st.picks[i]) return null;
+                    const s = structuredClone(st);
+                    s.ready[i] = 1;
+                    if (s.ready.every(Boolean)) toBid(s, hs, t);
+                    return s;
+                }
+                if (m.t === 'bid') {
+                    if (st.phase !== 'bid' || st.sub[i] || !st.picks[i] || !Array.isArray(m.c)) return null;
+                    const mine = hs.coins[i];
+                    if (m.c.length > mine.length || new Set(m.c).size !== m.c.length || !m.c.every((k) => Number.isInteger(k) && k >= 0 && k < mine.length)) return null;
+                    const s = structuredClone(st);
+                    hs.bids[i] = m.c.slice();
+                    s.sub[i] = 1;
+                    if (s.sub.every(Boolean)) resolve(s, hs, t);
+                    return s;
+                }
+                return null;
+            }
+
+            // ── 봇 ──
+            function botPick(s, hs, i, rnd) {
+                const board = boardOf(s, i), tiles = hs.tiles[i], base = worth(board, tiles);
+                let top = null;
+                for (const x of SH) {
+                    const others = s.picks.filter((p, j) => p === x && j !== i).length, k = others + 1;
+                    const gain = worth(board, { ...tiles, [x]: tiles[x] + k }) - base;
+                    const v = gain / (1 + others * 0.7) + rnd() * 3;
+                    if (!top || v > top.v) top = { x, v };
+                }
+                return top.x;
+            }
+            // 목표 금액에 가장 가까운 동전 묶음 (같으면 동전 적게)
+            function coinsFor(coins, target) {
+                let top = null;
+                const n = coins.length;
+                for (let m = 1; m < 1 << n; m++) {
+                    let v = 0, c = 0;
+                    for (let k = 0; k < n; k++) if (m & (1 << k)) { v += coins[k]; c++; }
+                    const d = Math.abs(v - target) + (v < target ? 0.4 : 0);
+                    if (!top || d < top.d || (d === top.d && c < top.c)) top = { m, d, c };
+                }
+                if (!top) return [];
+                return [...Array(n).keys()].filter((k) => top.m & (1 << k));
+            }
+            function botBid(s, hs, i, rnd) {
+                const x = s.picks[i], coins = hs.coins[i];
+                if (!x || !coins.length) return [];
+                const board = boardOf(s, i), tiles = hs.tiles[i], k = inGroup(s, x).length;
+                const gain = worth(board, { ...tiles, [x]: tiles[x] + k }) - worth(board, tiles);
+                if (gain <= 0 && rnd() < 0.85) return [];
+                const left = sum(coins), rounds = ROUNDS - s.round + 1;
+                if (rounds === 1) return coinsFor(coins, left);
+                const target = Math.max(1, Math.round((left / rounds) * (0.55 + rnd() * 0.9) * (1 + Math.max(0, gain) / 14) * (k > 1 ? 1.15 : 0.8)));
+                return coinsFor(coins, Math.min(left, target));
+            }
+            const botWait = (s, i) => 1600 + ((i * 977 + s.round * 389 + (s.phase === 'bid' ? 211 : 0)) % 7000);
+
+            // 방장이 바뀌어 hs를 잃었을 때: 동전·타일을 알 수 없으니 처음부터 다시
+            function recover(st, hs, rnd, t) {
+                const s = newGame(st.players, t, rnd, { bots: st.bots, wins: st.wins, diff: st.diff }, hs);
+                s.ev = ev(t, '👑 방장이 바뀌어서 비밀 정보(동전·타일)를 잃었어요. 처음부터 다시 해요');
+                return s;
+            }
+
+            // 방장 폰이 0.2초마다 부른다. auto(i, st): 봇 0, 자리 비움 ms, 사람 -1
+            function tick(st, hs, t, rnd, auto) {
+                if (!st || !live(hs, st)) return null;
+                if (st.phase === 'pick') {
+                    for (let i = 0; i < st.N; i++) {
+                        if (st.ready[i]) continue;
+                        const a = auto(i, st);
+                        if (st.players[i].bot && t >= st.at + botWait(st, i)) {
+                            const s = structuredClone(st);
+                            s.picks[i] = botPick(s, hs, i, rnd); s.ready[i] = 1;
+                            if (s.ready.every(Boolean)) toBid(s, hs, t);
+                            return s;
+                        }
+                        if (a > 0 && t >= st.at + a) {
+                            const s = structuredClone(st);
+                            s.ready[i] = 1;
+                            if (s.ready.every(Boolean)) toBid(s, hs, t);
+                            return s;
+                        }
+                    }
+                    if (t >= st.until) { const s = structuredClone(st); toBid(s, hs, t); return s; }
+                    return null;
+                }
+                if (st.phase === 'bid') {
+                    for (let i = 0; i < st.N; i++) {
+                        if (st.sub[i]) continue;
+                        const a = auto(i, st);
+                        if ((st.players[i].bot && t >= st.at + botWait(st, i)) || (a > 0 && t >= st.at + a)) {
+                            const c = st.players[i].bot ? botBid(st, hs, i, rnd) : [];
+                            return apply(st, hs, i, { t: 'bid', c }, t);
+                        }
+                    }
+                    if (t >= st.until) {
+                        const s = structuredClone(st);
+                        s.sub.forEach((v, i) => { if (!v) { hs.bids[i] = []; s.sub[i] = 1; } });
+                        resolve(s, hs, t);
+                        return s;
+                    }
+                    return null;
+                }
+                if (st.phase === 'show' && t >= st.until) return next(st, hs, t);
+                return null;
+            }
+            return { ROUNDS, PICK, BID, SHOW, MIN, MAX, COINS, SH, SHAPE, BOARD, LINES, sum, best, boardOf, inGroup, newGame, live, priv, apply, next, tick, botPick, botBid, coinsFor, recover, rank };
+        })();
+        // ENGINE-END
+
+        // ════════════════════════════════════════════════════════════
+        //  소리·알림
+        // ════════════════════════════════════════════════════════════
+        let ac = null;
+        function audio() {
+            try {
+                ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                if (ac.state === 'suspended') ac.resume();
+            } catch { /* 소리 없이 진행 */ }
+        }
+        function beep(f, d = 0.12, type = 'sine', v = 0.14, when = 0) {
+            if (!ac) return;
+            try {
+                const t = ac.currentTime + when;
+                const o = ac.createOscillator();
+                const gn = ac.createGain();
+                o.type = type;
+                o.frequency.value = f;
+                gn.gain.setValueAtTime(v, t);
+                gn.gain.exponentialRampToValueAtTime(0.001, t + d);
+                o.connect(gn).connect(ac.destination);
+                o.start(t);
+                o.stop(t + d + 0.02);
+            } catch { /* 무시 */ }
+        }
+        function vibrate(p) {
+            if ('vibrate' in navigator && navigator.userActivation?.hasBeenActive !== false) { try { navigator.vibrate(p); } catch { /* 무시 */ } }
+        }
+        const sfx = {
+            tap: () => beep(720, 0.05, 'triangle', 0.07),
+            coin: () => { beep(1320, 0.05, 'square', 0.04); beep(1760, 0.08, 'triangle', 0.05, 0.04); },
+            bid: () => { [880, 1175, 1568].forEach((f, i) => beep(f, 0.08, 'triangle', 0.07, i * 0.05)); vibrate(40); },
+            turn: () => { beep(660, 0.1, 'triangle', 0.1); beep(990, 0.16, 'triangle', 0.1, 0.1); vibrate(60); },
+            reveal: () => { [392, 523, 659].forEach((f, i) => beep(f, 0.14, 'triangle', 0.1, i * 0.09)); },
+            end: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.22, 'triangle', 0.12, i * 0.12)); }
+        };
+        let toastTimer = 0;
+        function toast(text) {
+            const el = $('toast');
+            el.textContent = text;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  화면
+        // ════════════════════════════════════════════════════════════
+        let offset = 0;
+        const now = () => Date.now() + offset;
+        const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+        const BOTS = ['🐿 다람', '🐰 토토', '🦔 꼬미', '🐻 보리', '🐥 콩이', '🦊 여울', '🐼 몽이'];
+        const G = { mode: 'solo', me: 'me', st: null, hs: {}, pv: null, soloN: 5, diff: 0, sel: new Set(), selKey: '', seenEv: 0, sentKey: '', lastAct: '' };
+        try { G.diff = localStorage.getItem(`${SLUG}:diff`) === '1' ? 1 : 0; } catch { /* 무시 */ }
+        const meIdx = () => (G.st?.players ? G.st.players.findIndex((p) => p.id === G.me) : -1);
+        const isRef = () => G.mode === 'solo' || Room.isHost();
+        const nameOf = (i) => G.st?.players?.[i]?.name ?? '';
+        const autoDelay = (i, st) => (st.players[i].bot ? 0 : G.mode === 'room' ? Room.awayDelay(st.players[i].id) : -1);
+        const S = SB.SHAPE;
+        const gl = (x) => `<span class="sh-${x}" style="color:var(--c)">${S[x].ch}</span>`;
+        const phKey = (st) => `${st.g}:${st.round}:${st.phase}`;
+
+        function mine() {
+            const st = G.st;
+            if (!st?.players) return null;
+            if (isRef()) return SB.priv(G.hs, st, meIdx());
+            return G.pv && G.pv.g === st.g && G.pv.r === st.round ? G.pv : null;
+        }
+        function saveHs() {
+            if (G.mode === 'room') { try { localStorage.setItem(`${SLUG}:hs:${Room.id()}`, JSON.stringify(G.hs)); } catch { /* 무시 */ } }
+        }
+        function act(m) {
+            audio();
+            const st = G.st;
+            if (!st?.players) return;
+            if (isRef()) {
+                const s2 = SB.apply(st, G.hs, meIdx(), m, now());
+                if (!s2) { if (m.t === 'bid') toast('지금은 낼 수 없어요'); render(); return; }
+                commit(s2);
+            } else {
+                if (m.t === 'bid' || m.t === 'ready') G.sentKey = `${phKey(st)}:${m.t}`;
+                Room.send({ ...m, g: st.g, r: st.round });
+                render();
+            }
+        }
+        function commit(s) {
+            if (G.mode === 'room') { saveHs(); Room.push(s); Room.sendPvs(); }
+            else take(s);
+        }
+        function take(s) {
+            const prev = G.st;
+            G.st = s;
+            if (!s.players) { render(); return; }
+            const fresh = Boolean(s.ev && s.ev.at !== G.seenEv);
+            if (fresh) G.seenEv = s.ev.at;
+            if (!prev?.players || phKey(prev) !== phKey(s)) {
+                G.sel = new Set();
+                if (s.phase === 'pick' || s.phase === 'bid') sfx.turn();
+                if (s.phase === 'show') sfx.reveal();
+            }
+            if (s.phase === 'over' && prev?.phase !== 'over') { sfx.end(); if (meIdx() >= 0) markGameCompleted(SLUG); }
+            if (G.mode === 'room' && !isRef() && s.phase !== 'over' && (!G.pv || G.pv.g !== s.g || G.pv.r !== s.round)) Room.hello();
+            render();
+            if (fresh && prev) { const el = $('ph-ev'); el.classList.remove('new'); void el.offsetWidth; el.classList.add('new'); }
+        }
+
+        function render() {
+            const st = G.st;
+            if (!st || $('v-play').hidden) return;
+            const inGame = Boolean(st.players);
+            $('game').hidden = !inGame;
+            if (inGame) { renderBanner(); renderAction(); renderMine(); renderSeats(); renderLog(); }
+            if (G.mode === 'room') Room.renderRoom();
+        }
+        const PH = { pick: '🏷 도형 고르기', bid: '🪙 몰래 입찰', show: '📢 낙찰 결과', over: '🏁 최종 결과' };
+        function renderBanner() {
+            const st = G.st, pv = mine();
+            $('ph').textContent = st.phase === 'over' ? PH.over : `${st.round}/${SB.ROUNDS}라운드 · ${PH[st.phase]}`;
+            $('ph-sub').textContent = pv && st.phase !== 'over' ? `🪙 내 동전 ${SB.sum(pv.coins)}원 (${pv.coins.length}개) · 타일 ▲${pv.tiles.t} ●${pv.tiles.o} ★${pv.tiles.s}` : '';
+            $('ph-ev').textContent = st.ev?.text || '';
+            renderTimer();
+        }
+        function renderTimer() {
+            const st = G.st;
+            const live = st?.players && st.phase !== 'over' && st.until;
+            $('bar').hidden = !live;
+            if (!live) { $('ph-time').textContent = ''; return; }
+            const left = Math.max(0, st.until - now());
+            $('ph-time').textContent = `⏱ ${Math.ceil(left / 1000)}초`;
+            $('bar-i').style.transform = `scaleX(${left / Math.max(1, st.until - st.at)})`;
+            $('bar').className = `bar${left < 6000 && st.phase !== 'show' ? ' late' : ''}`;
+        }
+        function boardHtml(board, cells, small = false) {
+            const on = new Set(cells || []);
+            const lines = new Set(SB.LINES.filter((L) => L.every((k) => on.has(k))).flat());
+            return `<div class="bingo${small ? ' sm' : ''}">${board.map((x, k) => `<i class="sh-${x}${on.has(k) ? ' on' : ''}${lines.has(k) ? ' ln' : ''}">${S[x].ch}</i>`).join('')}</div>`;
+        }
+        function renderMine() {
+            const st = G.st, me = meIdx(), pv = mine();
+            $('me-box').hidden = me < 0 || st.phase === 'over';
+            if (me < 0 || st.phase === 'over') return;
+            const board = SB.boardOf(st, me);
+            if (!pv) { $('mine').innerHTML = `<div class="mine">${boardHtml(board, [])}<p class="say">내 정보를 받아오는 중…</p></div>`; return; }
+            const b = SB.best(board, pv.tiles);
+            const need = SB.SH.map((x) => `${S[x].name} ${board.filter((y) => y === x).length}칸`).join(' · ');
+            $('mine').innerHTML = `<div class="mine">${boardHtml(board, b.cells)}<div class="stock">
+                <div class="tiles">${SB.SH.map((x) => `<span class="sh-${x}">${S[x].ch} ${pv.tiles[x]}</span>`).join('')}</div>
+                <div>지금 놓으면 <b>빙고 ${b.lines}줄</b> · ${b.filled}칸</div>
+                <small>${need}${st.diff ? ' · 판은 사람마다 달라요' : ' · 모두 같은 판'}</small>
+                <small>🪙 ${pv.coins.slice().sort((x, y) => x - y).join(' · ') || '동전 없음'}</small>
+            </div></div>`;
+        }
+        function renderSeats() {
+            const st = G.st, me = meIdx();
+            $('seats').innerHTML = st.players.map((p, i) => {
+                let tag = '';
+                if (st.phase === 'pick') tag = `${st.picks[i] ? S[st.picks[i]].ch : '…'}${st.ready[i] ? ' ✅' : ''}`;
+                else if (st.phase === 'bid') tag = st.picks[i] ? `${S[st.picks[i]].ch} ${st.sub[i] ? '🪙✅' : '🤔'}` : '쉼';
+                else if (st.phase === 'show') tag = st.picks[i] ? S[st.picks[i]].ch : '쉼';
+                else if (st.res) tag = `빙고 ${st.res.lines[i]}`;
+                return `<li class="${i === me ? 'me' : ''}"><span>${st.wins?.[p.id] ? `🏆${st.wins[p.id]} ` : ''}${esc(p.name)}${i === me && G.mode === 'room' ? '(나)' : ''}</span><span>${tag}</span></li>`;
+            }).join('');
+        }
+        function renderLog() {
+            const st = G.st;
+            const rows = [...st.hist].reverse().map((h) => `<li><small>${h.r}R</small> ${SB.SH.map((x) => `${gl(x)} ${h.g[x].length}명 ${!h.g[x].length ? '' : h.price[x] === null ? '<b>??</b>' : h.price[x] ? `${h.price[x]}원` : '0원'}`).join(' · ')}</li>`);
+            $('log').innerHTML = rows.join('') || '<li>아직 끝난 라운드가 없어요.</li>';
+        }
+        function boxes(st, me, canPick) {
+            return `<div class="boxes">${SB.SH.map((x) => {
+                const grp = SB.inGroup(st, x);
+                const tags = grp.map((i) => `<em class="${i === me ? 'me' : ''}">${esc([...nameOf(i)].slice(0, 5).join(''))}</em>`).join('');
+                return `<button type="button" class="box sh-${x}${st.picks[me] === x ? ' on' : ''}" data-x="${x}" ${canPick ? '' : 'disabled'} aria-pressed="${st.picks[me] === x}"><span class="g">${S[x].ch}</span><b>${S[x].name}</b><small>${grp.length}명 → 이기면 ${grp.length || 1}장</small><span class="tags">${tags}</span></button>`;
+            }).join('')}</div>`;
+        }
+        function renderAction() {
+            const st = G.st, me = meIdx(), pv = mine();
+            let h = '';
+            if (st.phase === 'over') h = finalHtml(st, me);
+            else if (st.phase === 'show') h = showHtml(st, me, pv);
+            else if (me < 0) h = `${boxes(st, -1, false)}<p class="tip">구경 중이에요.</p>`;
+            else if (st.phase === 'pick') {
+                const ready = st.ready[me] || G.sentKey === `${phKey(st)}:ready`;
+                h = boxes(st, me, !ready);
+                const done = st.ready.filter(Boolean).length;
+                if (ready) h += `<p class="say" style="text-align:center;margin:10px 0 0">✅ ${S[st.picks[me]]?.ch || ''} 상자로 확정했어요 · 기다리는 중 ${done}/${st.N}</p>`;
+                else h += `<button class="btn btn-main btn-block" type="button" data-act="ready" ${st.picks[me] ? '' : 'disabled'} style="margin-top:10px">${st.picks[me] ? `✅ ${S[st.picks[me]].name} 상자로 확정` : '상자를 골라요'}</button><p class="tip">이름표는 모두에게 보여요. 확정 전엔 바꿀 수 있어요. 고르지 않으면 이번 라운드는 쉬어요.</p>`;
+            } else if (st.phase === 'bid') {
+                const x = st.picks[me];
+                if (!x) h = '<p class="say" style="margin:0">이번 라운드는 상자를 안 골라서 쉬어요.</p>';
+                else if (!pv) h = '<p class="say" style="margin:0">내 동전 정보를 받아오는 중…</p>';
+                else {
+                    const k = SB.inGroup(st, x).length;
+                    const head = `<p class="say" style="margin:0">${gl(x)} <b>${S[x].name}</b> 상자 · ${k}명이 골랐어요 → 가장 많이 내면 <b>${k}장</b>${k > 1 ? ' (같은 값이면 나눠 가져요)' : ''}</p>`;
+                    if (st.sub[me] || G.sentKey === `${phKey(st)}:bid`) {
+                        h = `${head}<p class="bidsum">${pv.bid === null || pv.bid === undefined ? '보내는 중…' : pv.bid ? `🤫 ${pv.bid}원을 냈어요` : '이번엔 안 냈어요'}</p><p class="tip" style="text-align:center">다른 사람 기다리는 중 ${st.sub.filter(Boolean).length}/${st.N}</p>`;
+                    } else {
+                        const key = `${phKey(st)}:${pv.coins.join(',')}`;
+                        if (G.selKey !== key) { G.sel = new Set(); G.selKey = key; }
+                        const total = [...G.sel].reduce((a, k2) => a + pv.coins[k2], 0);
+                        h = `${head}<div class="coins">${pv.coins.map((c, k2) => `<button type="button" class="coin${c >= 5 ? ' big' : ''}${G.sel.has(k2) ? ' on' : ''}" data-c="${k2}" aria-pressed="${G.sel.has(k2)}" aria-label="${c}원 동전">${c}</button>`).join('') || '<p class="tip">동전이 없어요</p>'}</div>
+                            <p class="bidsum">입찰 ${total}원 · 남는 동전 ${SB.sum(pv.coins) - total}원</p>
+                            <div class="btn-row"><button class="btn btn-ghost" type="button" data-act="pass">안 내기</button><button class="btn btn-main" type="button" data-act="bid" ${total ? '' : 'disabled'}>🤫 ${total}원 내기</button></div>
+                            <p class="tip">낸 동전은 이기든 지든 사라져요. 동전은 쪼갤 수 없어요. ${st.round === SB.ROUNDS ? '<b>마지막 라운드</b>예요!' : `남은 라운드 ${SB.ROUNDS - st.round}번`}</p>`;
+                    }
+                }
+            }
+            if (G.lastAct !== h) { morph($('act'), h); G.lastAct = h; }
+        }
+        // 버튼을 새로 만들지 않고 바뀐 곳만 고친다(봇이 움직일 때 누르던 버튼이 사라져서 탭이 씹히지 않게)
+        function morph(el, html) {
+            const t = document.createElement('template');
+            t.innerHTML = html;
+            const sync = (a, b) => {
+                if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b.cloneNode(true)); return; }
+                if (a.nodeType === 3) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+                if (a.nodeType !== 1) return;
+                for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+                for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+                kids(a, b);
+            };
+            const kids = (a, b) => {
+                const A = [...a.childNodes], B = [...b.childNodes];
+                B.forEach((n, k) => { if (A[k]) sync(A[k], n); else a.appendChild(n.cloneNode(true)); });
+                for (let k = B.length; k < A.length; k++) A[k].remove();
+            };
+            kids(el, t.content);
+        }
+        function showHtml(st, me, pv) {
+            const hh = st.hist[st.hist.length - 1];
+            const left = Math.max(0, Math.ceil((st.until - now()) / 1000));
+            let h = `<div class="rs">${SB.SH.map((x) => {
+                const grp = hh.g[x];
+                const pr = !grp.length ? '—' : hh.price[x] === null ? '?? 원 (가장 비쌈)' : hh.price[x] ? `${hh.price[x]}원` : '아무도 안 냄';
+                return `<div class="row sh-${x}"><span class="g">${S[x].ch} ${grp.length}장</span><span>${grp.map((i) => esc(nameOf(i))).join(', ') || '아무도 안 골랐어요'}</span><span class="pr">${pr}</span></div>`;
+            }).join('')}</div>`;
+            const L = pv?.last;
+            if (me >= 0 && L) h += `<p class="mylast">🤫 나만 보여요: ${gl(L.x)} 상자에 <b>${L.paid}원</b> 냈고 ${L.got ? `<b>${S[L.x].name} ${L.got}장</b>을 받았어요!${L.tie ? ' (같은 값이 있어서 나눴어요)' : ''}` : L.paid ? '<b>졌어요</b>. 동전만 사라졌어요.' : '안 내서 못 받았어요.'}</p>`;
+            else if (me >= 0 && pv) h += '<p class="mylast">이번 라운드는 쉬었어요.</p>';
+            h += `<p class="tip">누가 이겼는지는 비밀이에요. ${left}초 뒤 ${st.round < SB.ROUNDS ? `${st.round + 1}라운드` : '최종 결과'}.</p>`;
+            if (isRef()) h += `<button class="btn btn-ghost btn-block" type="button" data-act="next">▶ 바로 ${st.round < SB.ROUNDS ? '다음 라운드' : '결과 보기'}</button>`;
+            return h;
+        }
+        function finalHtml(st, me) {
+            const r = st.res, top = new Set(r.top);
+            const place = (i) => r.order.findIndex((j) => r.lines[j] === r.lines[i] && r.filled[j] === r.filled[i] && r.coins[j] === r.coins[i]) + 1;
+            let h = `<h2 style="margin:0 0 6px;text-align:center">${me < 0 ? '🏁 결과' : top.has(me) ? '🏆 1등!' : `${place(me)}등`}</h2>`;
+            h += `<ul class="res final">${r.order.map((i) => `<li class="${i === me ? 'me' : ''}">${boardHtml(SB.boardOf(st, i), r.cells[i], true)}<span><span class="nm">${top.has(i) ? '🏆 ' : `${place(i)}. `}${esc(nameOf(i))}</span><br><span class="st">▲${r.tiles[i].t} ●${r.tiles[i].o} ★${r.tiles[i].s} · ${r.filled[i]}칸 · 🪙${r.coins[i]}원</span></span><span class="tag">빙고 ${r.lines[i]}</span></li>`).join('')}</ul>`;
+            h += `<p class="tip">이제 공개! ${r.hist.map((hh) => `${hh.r}R ${SB.SH.filter((x) => (hh.bid[x] || []).length).map((x) => `${S[x].ch}${(hh.win[x] || []).map((i) => esc([...nameOf(i)].slice(0, 4).join(''))).join('·') || '없음'}`).join(' ')}`).join(' / ')}</p>`;
+            if (G.mode === 'solo') h += '<div class="btn-row"><button class="btn btn-ghost" type="button" data-act="home">처음으로</button><button class="btn btn-main" type="button" data-act="again">▶ 다시 하기</button></div>';
+            else if (Room.isHost()) h += '<div class="btn-row"><button class="btn btn-ghost" type="button" data-act="lobby">대기실로</button><button class="btn btn-main" type="button" data-act="again">▶ 한 판 더</button></div>';
+            else h += '<p class="tip">방장이 한 판 더를 누르면 다시 시작해요.</p>';
+            return h;
+        }
+
+        $('act').addEventListener('click', (e) => {
+            const st = G.st;
+            if (!st?.players) return;
+            const box = e.target.closest('[data-x]');
+            if (box && !box.disabled) { audio(); sfx.tap(); if (st.picks[meIdx()] !== box.dataset.x) act({ t: 'pick', x: box.dataset.x }); return; }
+            const cb = e.target.closest('[data-c]');
+            if (cb) {
+                audio(); sfx.coin();
+                const k = Number(cb.dataset.c);
+                if (G.sel.has(k)) G.sel.delete(k); else G.sel.add(k);
+                G.lastAct = ''; renderAction();
+                return;
+            }
+            const b = e.target.closest('[data-act]');
+            if (!b || b.disabled) return;
+            audio();
+            const a = b.dataset.act;
+            if (a === 'ready') act({ t: 'ready' });
+            else if (a === 'bid') { const c = [...G.sel]; if (c.length) { sfx.bid(); act({ t: 'bid', c }); } }
+            else if (a === 'pass') act({ t: 'bid', c: [] });
+            else if (a === 'next') { if (isRef()) { const s2 = SB.next(G.st, G.hs, now()); if (s2) commit(s2); } }
+            else if (a === 'again') { if (G.mode === 'solo') soloStart(); else Room.hostStart(); }
+            else if (a === 'lobby') Room.hostLobby();
+            else if (a === 'home') goHome();
+        });
+
+        // ── 판 옵션: 모두 같은 판 / 각자 다른 판 ──
+        function renderOpts() {
+            const d = G.mode === 'room' && G.st?.phase === 'lobby' ? G.st.diff || 0 : G.diff;
+            const h = `<div class="opt"><span>빙고판</span><div class="seg"><button type="button" data-diff="0" class="${d ? '' : 'on'}">모두 같은 판</button><button type="button" data-diff="1" class="${d ? 'on' : ''}">각자 다른 판</button></div></div>`;
+            document.querySelectorAll('.opts').forEach((el) => { el.innerHTML = h; });
+        }
+        document.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-diff]');
+            if (!b) return;
+            G.diff = b.dataset.diff === '1' ? 1 : 0;
+            try { localStorage.setItem(`${SLUG}:diff`, String(G.diff)); } catch { /* 무시 */ }
+            Room.setDiff(G.diff);
+            renderOpts();
+        });
+
+        // ════════════════════════════════════════════════════════════
+        //  혼자
+        // ════════════════════════════════════════════════════════════
+        function show(view) {
+            $('v-home').hidden = view !== 'v-home';
+            $('v-play').hidden = view !== 'v-play';
+            document.body.classList.toggle('playing', view === 'v-play');
+            window.scrollTo(0, 0);
+        }
+        function soloStart() {
+            audio();
+            const players = [{ id: 'me', name: '나' }, ...BOTS.slice(0, G.soloN - 1).map((nm, k) => ({ id: `bot${k + 1}`, name: nm, bot: true }))];
+            G.mode = 'solo'; G.me = 'me'; G.hs = {}; G.sel = new Set(); G.sentKey = '';
+            const wins = G.st?.players && G.st.N === players.length ? G.st.wins : {};
+            show('v-play');
+            $('solo-bar').hidden = false;
+            $('room-box').hidden = true;
+            take(SB.newGame(players, now(), rnd, { wins, diff: G.diff }, G.hs));
+        }
+        function goHome() { G.st = null; initHome(); show('v-home'); }
+        // ════════════════════════════════════════════════════════════
+        //  방 — 방장 폰이 심판. 내 동전·타일·결과는 방장이 각자에게 따로 보낸다
+        // ════════════════════════════════════════════════════════════
+        const Room = (() => {
+            const R = { conn: null, roomId: '', me: '', host: false, members: [], hostOfflineAt: 0, graceMs: 60_000, pvKey: {}, helloAt: 0 };
+            const blank = (keep = {}) => ({ v: 1, phase: 'lobby', bots: keep.bots || 0, diff: keep.diff ? 1 : 0, wins: keep.wins || {} });
+            const online = () => R.members.filter((m) => m.online !== false);
+            function valid(st) {
+                if (!st || typeof st !== 'object') return false;
+                if (st.phase === 'lobby') return Number.isFinite(st.bots);
+                return ['pick', 'bid', 'show', 'over'].includes(st.phase) && Array.isArray(st.players) && Array.isArray(st.picks) && Array.isArray(st.hist) && Array.isArray(st.boards);
+            }
+            function push(st) { R.conn?.setState(st); take(st); }
+            function hostId() { return R.members.find((x) => x.host)?.id; }
+            function send(m) {
+                const h = R.members.find((x) => x.host);
+                if (!h || h.online === false) { toast('방장이 자리를 비웠어요. 잠시 뒤 다시 해 주세요'); G.sentKey = ''; return; }
+                R.conn?.sendTo(h.id, m);
+            }
+            function hello() {
+                if (R.host || Date.now() - R.helloAt < 1500) return;
+                R.helloAt = Date.now();
+                send({ t: 'hello', g: G.st?.g });
+            }
+            function sendPvs(force = null, no = false) {
+                const st = G.st;
+                if (!R.host || !st?.players) return;
+                st.players.forEach((p, i) => {
+                    if (p.bot || p.id === R.me) return;
+                    const pv = SB.priv(G.hs, st, i);
+                    if (!pv) return;
+                    const key = JSON.stringify(pv);
+                    if (force !== p.id && R.pvKey[p.id] === key) return;
+                    R.pvKey[p.id] = key;
+                    R.conn?.sendTo(p.id, { pv, ...(no && force === p.id ? { no: 1 } : {}) });
+                });
+            }
+            function awayDelay(id) {
+                const m = R.members.find((x) => x.id === id);
+                return !m || m.online === false ? 5_000 : -1;
+            }
+            function lineup(st) {
+                const people = online().slice(0, SB.MAX).map((m) => ({ id: m.id, name: m.nickname }));
+                const nb = Math.max(0, Math.min(st.bots || 0, SB.MAX - people.length));
+                return [...people, ...BOTS.slice(0, nb).map((nm, k) => ({ id: `bot${k + 1}`, name: nm, bot: true }))];
+            }
+            function hostStart() {
+                if (!R.host) return;
+                const st = G.st || blank();
+                const ps = lineup(st);
+                if (ps.length < SB.MIN) { toast(`${SB.MIN}명 이상이어야 해요. 봇을 넣어 보세요`); return; }
+                G.sel = new Set(); G.sentKey = ''; R.pvKey = {};
+                commit(SB.newGame(ps, now(), rnd, { bots: st.bots, wins: st.wins, diff: st.diff }, G.hs));
+            }
+            function hostLobby() { if (R.host) push(blank(G.st || {})); }
+            function setBots(d) {
+                const st = G.st;
+                if (!R.host || !st || st.phase !== 'lobby') return;
+                push({ ...st, bots: Math.max(0, Math.min(SB.MAX - Math.min(SB.MAX, online().length), (st.bots || 0) + d)) });
+            }
+            function setDiff(v) {
+                const st = G.st;
+                if (G.mode !== 'room' || !R.host || !st || st.phase !== 'lobby') return;
+                push({ ...st, diff: v ? 1 : 0 });
+            }
+            function renderRoom() {
+                const st = G.st || blank();
+                const inGame = Boolean(st.players);
+                $('m-count').textContent = `방에 ${online().length}명`;
+                const botN = inGame ? st.players.filter((p) => p.bot).length : Math.min(st.bots || 0, Math.max(0, SB.MAX - online().length));
+                $('members').innerHTML = R.members.map((m) => `<li class="${m.online === false ? 'off' : ''}">${m.host ? '👑 ' : ''}${esc(m.nickname)}${m.id === R.me ? ' (나)' : ''}</li>`).join('')
+                    + (botN ? `<li class="bot">🤖 봇 ${botN}명</li>` : '');
+                $('lobby-box').hidden = inGame;
+                if (!inGame) {
+                    const total = Math.min(SB.MAX, online().length) + botN;
+                    $('lobby-hint').textContent = R.host ? `👑 내가 방장이에요. 지금 ${total}명이에요. ${SB.MIN}~${SB.MAX}명이 할 수 있어요.` : `방장이 시작하면 같이 해요. 지금 ${total}명 · ${st.diff ? '각자 다른 판' : '모두 같은 판'}이에요.`;
+                    $('host-lobby').hidden = !R.host;
+                    $('bot-n').textContent = String(botN);
+                    $('host-start').disabled = total < SB.MIN;
+                    renderOpts();
+                    $('game').hidden = true;
+                }
+                const hostM = R.members.find((m) => m.host);
+                $('claim-box').hidden = R.host || !hostM || hostM.online !== false || !R.hostOfflineAt || Date.now() - R.hostOfflineAt < R.graceMs;
+            }
+            function setStatus(text) { $('room-status').textContent = text; }
+            function loadHs() { try { G.hs = JSON.parse(localStorage.getItem(`${SLUG}:hs:${R.roomId}`) || '{}') || {}; } catch { G.hs = {}; } }
+            function ensureHs() {
+                const st = G.st;
+                if (!R.host || !st?.players || st.phase === 'over' || SB.live(G.hs, st)) return;
+                R.pvKey = {};
+                commit(SB.recover(st, G.hs, rnd, now()));
+            }
+            function connect(roomId) {
+                G.mode = 'room'; G.st = null; G.pv = null; G.sel = new Set(); G.sentKey = '';
+                R.roomId = roomId; R.pvKey = {};
+                loadHs();
+                $('room-box').hidden = false;
+                $('solo-bar').hidden = true;
+                $('game').hidden = true;
+                show('v-play');
+                R.conn = RoomClient.connect(roomId, {
+                    onWelcome(msg) {
+                        if (Number.isFinite(msg.now)) offset = msg.now - Date.now();
+                        R.me = msg.you.id; G.me = R.me;
+                        R.host = Boolean(msg.you.host);
+                        R.members = msg.room.members;
+                        R.graceMs = Number.isFinite(msg.hostGraceMs) ? msg.hostGraceMs : 60_000;
+                        R.hostOfflineAt = Number.isFinite(msg.hostOfflineMs) ? Date.now() - msg.hostOfflineMs : 0;
+                        if (valid(msg.state)) { G.seenEv = msg.state.ev?.at || 0; take(msg.state); ensureHs(); }
+                        else if (R.host) push(blank());
+                        render();
+                    },
+                    onMessage(data, from) {
+                        if (!data || typeof data !== 'object') return;
+                        if (!R.host) {
+                            if (from !== hostId()) return;
+                            if (data.pv && typeof data.pv === 'object') { G.pv = data.pv; render(); }
+                            if (data.no) { G.sentKey = ''; toast('지금은 할 수 없어요'); render(); }
+                            return;
+                        }
+                        const st = G.st;
+                        if (!st?.players || data.g !== st.g) return;
+                        const i = st.players.findIndex((p) => p.id === from);
+                        if (i < 0) return;
+                        if (data.t === 'hello') { R.pvKey[from] = ''; sendPvs(from); return; }
+                        if (data.r !== st.round) { sendPvs(from, true); return; }
+                        const s2 = SB.apply(st, G.hs, i, data, now());
+                        if (s2) commit(s2); else sendPvs(from, data.t === 'bid' || data.t === 'ready');
+                    },
+                    onState(st) { if (valid(st)) { if (!G.st?.players || !st.players || phKey(st) !== phKey(G.st)) G.sentKey = ''; take(st); } },
+                    onMembers(msg) {
+                        if (msg.type === 'member_joined') R.members = [...R.members.filter((m) => m.id !== msg.member.id), msg.member];
+                        if (msg.type === 'member_left') R.members = R.members.filter((m) => m.id !== msg.memberId);
+                        if (msg.type === 'presence') {
+                            R.members = R.members.map((m) => (m.id === msg.memberId ? { ...m, online: msg.online } : m));
+                            if (R.members.find((m) => m.id === msg.memberId)?.host) R.hostOfflineAt = msg.online ? 0 : Date.now();
+                            if (R.host && msg.online) sendPvs(msg.memberId);
+                        }
+                        render();
+                    },
+                    onHostChanged(msg) {
+                        R.members = R.members.map((m) => ({ ...m, host: m.id === msg.to }));
+                        R.host = msg.to === R.me;
+                        R.hostOfflineAt = 0;
+                        if (R.host) { loadHs(); R.pvKey = {}; toast('👑 이제 내가 방장이에요'); ensureHs(); sendPvs(); }
+                        render();
+                    },
+                    onStatus(status, reason) {
+                        setStatus({ connecting: '연결 중…', online: '🟢 연결됨', offline: '🔴 다시 연결하는 중', ended: '방이 닫혔어요' }[status] || '');
+                        if (status === 'ended' && reason !== 'replaced') toast('방이 닫혔어요');
+                    },
+                    onError(text) { toast(text); }
+                });
+            }
+            async function enter() {
+                audio();
+                const name = $('nick').value.trim();
+                const err = (m) => { $('home-error').textContent = m; };
+                if (!name) { err('이름을 적어 주세요.'); $('nick').focus(); return; }
+                err('');
+                try { localStorage.setItem(`${SLUG}:nick`, name); } catch { /* 무시 */ }
+                const btn = $('room-go');
+                btn.disabled = true;
+                try {
+                    const hashRoom = RoomClient.roomIdFromHash();
+                    if (hashRoom) {
+                        if (!RoomClient.hasJoined(hashRoom)) await RoomClient.join(hashRoom, name);
+                        connect(hashRoom);
+                    } else {
+                        const { room } = await RoomClient.create(SLUG, name, `${name}의 도형 경매 빙고`);
+                        history.replaceState(null, '', `#room=${room.id}`);
+                        connect(room.id);
+                    }
+                } catch (e) {
+                    err(e.message || '방에 들어가지 못했어요.');
+                } finally {
+                    btn.disabled = false;
+                }
+            }
+            function leave() {
+                R.conn?.close();
+                R.conn = null; R.members = []; R.host = false;
+                G.mode = 'solo'; G.me = 'me'; G.pv = null; offset = 0;
+                history.replaceState(null, '', location.pathname + location.search);
+                goHome();
+            }
+            $('bot-minus').addEventListener('click', () => setBots(-1));
+            $('bot-plus').addEventListener('click', () => setBots(1));
+            $('host-start').addEventListener('click', hostStart);
+            $('claim').addEventListener('click', () => R.conn?.claimHost());
+            $('leave').addEventListener('click', leave);
+            $('share').addEventListener('click', async () => {
+                const url = RoomClient.shareUrl(R.roomId);
+                try {
+                    if (navigator.share) await navigator.share({ title: '도형 경매 빙고', text: '동전 30원으로 몰래 입찰! 빙고 줄을 가장 많이 만들 사람은? 🔺', url });
+                    else { await navigator.clipboard.writeText(url); toast('🔗 링크를 복사했어요'); }
+                } catch { /* 취소 */ }
+            });
+            $('qr-toggle').addEventListener('click', () => {
+                const box = $('qr');
+                box.hidden = !box.hidden;
+                $('qr-toggle').textContent = box.hidden ? 'QR 보기' : 'QR 닫기';
+                if (!box.hidden && !box.childElementCount && window.QRCode) new QRCode(box, { text: RoomClient.shareUrl(R.roomId), width: 360, height: 360 });
+            });
+            return { enter, connect, push, send, hello, sendPvs, awayDelay, hostStart, hostLobby, setDiff, renderRoom, isHost: () => G.mode === 'room' && R.host, id: () => R.roomId };
+        })();
+
+        function initHome() {
+            $('solo-n').textContent = String(G.soloN);
+            renderOpts();
+            try { $('nick').value = localStorage.getItem(`${SLUG}:nick`) || ''; } catch { /* 무시 */ }
+            const invited = Boolean(RoomClient.roomIdFromHash());
+            $('home-room-title').textContent = invited ? '🔺 도형 경매 빙고에 초대받았어요' : '🔺 각자 폰으로 하기';
+            $('room-go').textContent = invited ? '들어가기' : '방 만들기';
+            $('room-go').className = `btn ${invited ? 'btn-main' : 'btn-ghost'} btn-block`;
+            const home = $('v-home');
+            if (invited) home.prepend($('room-panel-home')); else home.prepend($('solo-panel'));
+        }
+        $('solo-minus').addEventListener('click', () => { G.soloN = Math.max(SB.MIN, G.soloN - 1); initHome(); });
+        $('solo-plus').addEventListener('click', () => { G.soloN = Math.min(SB.MAX, G.soloN + 1); initHome(); });
+        $('solo-go').addEventListener('click', soloStart);
+        $('solo-home').addEventListener('click', goHome);
+        $('room-go').addEventListener('click', Room.enter);
+        $('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') Room.enter(); });
+
+        setInterval(() => {
+            const st = G.st;
+            if (st?.players && isRef() && !$('v-play').hidden) {
+                const s2 = SB.tick(st, G.hs, now(), rnd, autoDelay);
+                if (s2) commit(s2);
+            }
+            if (G.st?.players && !$('v-play').hidden) {
+                renderTimer();
+                if (G.st.phase === 'show') renderAction();
+            }
+            if (G.mode === 'room') Room.renderRoom();
+        }, 200);
+
+        window.addEventListener('hashchange', () => { if (!$('v-home').hidden) initHome(); });
+        initHome();
+        const hashRoom = RoomClient.roomIdFromHash();
+        if (hashRoom && RoomClient.hasJoined(hashRoom)) Room.connect(hashRoom);
+    </script>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "도형 경매 빙고",
+ "goal": "7라운드 동안 도형 상자 경매에서 타일을 모아, 내 3×3 빙고판에 빙고 줄을 가장 많이 만들어요.",
+ "steps": [
+  "모두 3×3 빙고판(▲세모 3칸 · ●동그라미 4칸 · ★별 2칸)과 동전 10개(1·1·1·2·2·2·3·3·5·10원, 합 30원)로 시작해요. 동전은 쪼갤 수 없어요.",
+  "① 도형 고르기(25초): ▲·●·★ 상자 중 하나에 이름표를 걸어요. 누가 어디에 걸었는지 모두 보여요. 확정 전엔 바꿀 수 있고, 안 고르면 그 라운드는 쉬어요.",
+  "② 몰래 입찰(30초): 내 동전을 골라 몰래 내요(안 내도 돼요). 낸 동전은 이기든 지든 사라져요.",
+  "③ 낙찰: 상자마다 가장 많이 낸 사람이 그 상자를 고른 사람 수만큼 타일을 가져가요. 같은 값이면 똑같이 나누고 남는 건 버려요. 아무도 안 내면 아무도 못 가져가요.",
+  "누가 이겼는지는 비밀이고, 상자별 낙찰가만 공개돼요. 단, 그중 가장 비싼 낙찰가는 ??로 숨겨요.",
+  "7라운드가 끝나면 받은 타일을 같은 도형 칸에 빙고 줄이 가장 많게 자동으로 놓아요. 칸보다 많은 타일은 버려요.",
+  "순위: 빙고 줄(가로·세로·대각선 8줄 중) → 채운 칸 수 → 남은 동전 순이에요.",
+  "빙고판은 '모두 같은 판' 또는 '각자 다른 판'(도형 배치가 사람마다 다름)을 고를 수 있어요."
+ ],
+ "tips": [
+  "여럿이 몰린 상자는 이기면 타일을 많이 받지만 경쟁이 세요. 혼자 고른 상자는 1원만 내도 1장!",
+  "★은 2칸뿐이라 별이 꼭 필요한 줄을 노리면 경쟁자가 적을 수 있어요.",
+  "공개된 낙찰가로 다른 사람의 남은 동전을 짐작해 보세요. 마지막 라운드엔 남은 동전도 순위에 들어가요."
+ ],
+ "players": "4~8명 (봇과 연습 또는 각자 폰)",
+ "time": "8~12분"
+}
+    </script>
+</body>
+
+</html>
