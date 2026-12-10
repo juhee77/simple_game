@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>그라데이션 상자 - 미니게임 천국</title>
+    <meta name="description" content="검정·은색·회색·흰색 상자 7개에 숫자 큐브를 몰래 넣고(오름차순, 합 30 이하), 색만 보고 하나씩 맞대결해요. 봇과 또는 각자 폰으로 2~3명.">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <script src="../scripts/game-common.js?v=6ae26142"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-1: #0b0d12;
+            --bg-2: #161a22;
+            --ink: #f4f6fb;
+            --muted: #a3acc2;
+            --accent: #a5b4fc;
+            --accent-2: #6366f1;
+            --up: #f87171;
+            --down: #60a5fa;
+            --good: #4ade80;
+            --bad: #f87171;
+            --line: rgba(255, 255, 255, .12);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            min-height: 100dvh;
+            margin: 0;
+            padding: max(.9rem, env(safe-area-inset-top)) 16px max(3rem, env(safe-area-inset-bottom));
+            background: radial-gradient(ellipse 120% 55% at 50% 0%, #334155, transparent 70%), linear-gradient(180deg, var(--bg-1), var(--bg-2));
+            color: var(--ink);
+            font-family: var(--font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .wrap {
+            position: relative;
+            max-width: 560px;
+            margin: 0 auto;
+        }
+
+        .game-header {
+            text-align: center;
+            margin: 6px 0 10px;
+        }
+
+        .game-title {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--ink);
+        }
+
+        .game-description {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: .9rem;
+        }
+
+        body.playing .game-header {
+            display: none;
+        }
+
+        body.playing .back-button {
+            margin-bottom: 8px;
+        }
+
+        .panel {
+            margin-top: 12px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg, 18px);
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 1.02rem;
+        }
+
+        .hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: .9rem;
+            line-height: 1.55;
+        }
+
+        .txt {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 10px;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 255, 255, .2);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .btn {
+            min-height: 46px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 12px;
+            font: inherit;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            color: var(--ink);
+            touch-action: manipulation;
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: default;
+        }
+
+        .btn-main {
+            background: linear-gradient(180deg, #fde68a, var(--accent-2));
+            color: #1c1204;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, .1);
+            border: 1px solid rgba(255, 255, 255, .16);
+        }
+
+        .btn-block {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-row .btn {
+            flex: 1;
+        }
+
+        .error {
+            min-height: 1.2em;
+            margin: 6px 0 0;
+            color: var(--bad);
+            font-size: .88rem;
+        }
+
+        .rule-mini {
+            margin: 0;
+            padding-left: 1.1em;
+            color: var(--muted);
+            font-size: .88rem;
+            line-height: 1.6;
+        }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            margin: 10px 0 0;
+        }
+
+        .stepper button {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, .2);
+            background: rgba(255, 255, 255, .08);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1.3rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .stepper div {
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .stepper div b {
+            font-size: 1.4rem;
+            color: var(--accent);
+        }
+
+        .opt {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .opt>span {
+            flex: none;
+            width: 4.6em;
+            color: var(--muted);
+            font-size: .85rem;
+            font-weight: 800;
+        }
+
+        .seg {
+            flex: 1;
+            display: flex;
+            gap: 4px;
+            padding: 3px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+        }
+
+        .seg button {
+            flex: 1;
+            min-height: 38px;
+            border: 0;
+            border-radius: 9px;
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-weight: 800;
+            font-size: .9rem;
+            cursor: pointer;
+        }
+
+        .seg button.on {
+            background: var(--accent);
+            color: #1c1204;
+        }
+
+        /* ── 진행 표시 ── */
+        .banner {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            margin: 0 -4px 10px;
+            padding: 8px 12px 9px;
+            border-radius: 14px;
+            background: rgba(15, 18, 24, .94);
+            border: 1px solid var(--line);
+            backdrop-filter: blur(6px);
+        }
+
+        .banner .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .banner b {
+            font-size: 1rem;
+        }
+
+        .banner span {
+            color: var(--muted);
+            font-size: .85rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bar {
+            height: 5px;
+            margin-top: 6px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .1);
+            overflow: hidden;
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            width: 100%;
+            background: var(--accent);
+            transform-origin: left;
+        }
+
+        .bar.late i {
+            background: var(--bad);
+        }
+
+        .ev {
+            margin: 6px 0 0;
+            min-height: 1.3em;
+            font-size: .86rem;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+
+        .ev.new {
+            animation: evIn .5s ease-out;
+        }
+
+        @keyframes evIn {
+            from {
+                color: var(--accent);
+                transform: translateY(4px);
+                opacity: .2;
+            }
+        }
+
+        /* ── 내 지갑 ── */
+        .wallet {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            text-align: center;
+        }
+
+        .wallet div {
+            padding: 8px 4px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .22);
+        }
+
+        .wallet small {
+            display: block;
+            color: var(--muted);
+            font-size: .74rem;
+            font-weight: 800;
+        }
+
+        .wallet b {
+            font-size: 1.02rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .say {
+            margin: 10px 0 0;
+            font-size: .95rem;
+            line-height: 1.5;
+        }
+
+        .say b {
+            color: var(--accent);
+        }
+
+        .tip {
+            margin: 8px 0 0;
+            color: var(--muted);
+            font-size: .84rem;
+            line-height: 1.5;
+        }
+
+
+        /* ── 테이블 ── */
+
+        /* ── 그라데이션 상자 ── */
+        .vs {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 8px;
+            text-align: center;
+        }
+
+        .vs .nm {
+            font-weight: 800;
+            word-break: keep-all;
+        }
+
+        .vs .pt {
+            display: block;
+            font-size: 2rem;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .vs .lead .nm::after {
+            content: ' 선';
+            padding: 1px 6px;
+            margin-left: 4px;
+            border-radius: 999px;
+            background: var(--accent);
+            color: #111;
+            font-size: .68rem;
+            vertical-align: middle;
+        }
+
+        .vs .mid {
+            color: var(--muted);
+            font-size: .8rem;
+        }
+
+        .row7 {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            margin-top: 8px;
+        }
+
+        .bx {
+            position: relative;
+            aspect-ratio: 3 / 4;
+            border: 0;
+            border-radius: 8px;
+            font: inherit;
+            font-size: 1.35rem;
+            font-weight: 900;
+            display: grid;
+            place-items: center;
+            box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), 0 1px 0 rgba(255, 255, 255, .08);
+            cursor: default;
+            padding: 0;
+        }
+
+        .bx.s0 {
+            background: linear-gradient(180deg, #1f2937, #030712);
+            color: #f9fafb;
+            outline: 1px solid rgba(255, 255, 255, .25);
+            outline-offset: -1px;
+        }
+
+        .bx.s1 {
+            background: linear-gradient(180deg, #e5e7eb, #9ca3af);
+            color: #111827;
+        }
+
+        .bx.s2 {
+            background: linear-gradient(180deg, #6b7280, #4b5563);
+            color: #f9fafb;
+        }
+
+        .bx.s3 {
+            background: linear-gradient(180deg, #ffffff, #e5e7eb);
+            color: #111827;
+        }
+
+        .bx.empty {
+            opacity: .55;
+            color: transparent;
+        }
+
+        .bx.used {
+            opacity: .28;
+        }
+
+        .bx.can {
+            cursor: pointer;
+            box-shadow: 0 0 0 3px var(--accent), inset 0 -4px 0 rgba(0, 0, 0, .25);
+        }
+
+        .bx.can:active {
+            transform: translateY(2px);
+        }
+
+        .bx .mk {
+            position: absolute;
+            top: -7px;
+            right: -5px;
+            font-size: .8rem;
+        }
+
+        .bx.big {
+            width: 64px;
+            font-size: 1.8rem;
+        }
+
+        .duel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            min-height: 120px;
+            margin-top: 12px;
+            padding: 10px;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, .22);
+        }
+
+        .duel .side {
+            display: grid;
+            justify-items: center;
+            gap: 4px;
+            font-size: .78rem;
+            color: var(--muted);
+        }
+
+        .duel .slot {
+            width: 64px;
+            aspect-ratio: 3 / 4;
+            border-radius: 8px;
+            border: 2px dashed rgba(255, 255, 255, .25);
+        }
+
+        .duel .res {
+            font-weight: 900;
+            font-size: 1.1rem;
+            color: var(--accent);
+            text-align: center;
+            min-width: 54px;
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            align-items: center;
+            margin-top: 6px;
+            font-size: .8rem;
+            color: var(--muted);
+        }
+
+        .chip {
+            width: 16px;
+            height: 20px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .chip.gone {
+            opacity: .2;
+        }
+
+        .pad {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .pad button {
+            position: relative;
+            padding: 10px 0;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, .18);
+            background: rgba(255, 255, 255, .08);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1.25rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .pad button small {
+            position: absolute;
+            top: 2px;
+            right: 6px;
+            font-size: .62rem;
+            font-weight: 700;
+            color: var(--muted);
+        }
+
+        .pad button:disabled {
+            opacity: .3;
+            cursor: default;
+        }
+
+        .sumline {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-weight: 800;
+        }
+
+        .sumline .over {
+            color: var(--bad);
+        }
+
+        .rounds {
+            margin: 8px 0 0;
+            padding: 0;
+            list-style: none;
+            font-size: .85rem;
+        }
+
+        .rounds li {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .rounds li:first-child {
+            border-top: 0;
+        }
+
+        .rounds .chip {
+            width: 14px;
+            height: 18px;
+        }
+
+        .rounds b {
+            margin-left: auto;
+        }
+
+        .score-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .score-row:first-child {
+            border-top: 0;
+        }
+
+        .score-row.me b {
+            color: var(--accent);
+        }
+
+        .score-row .pts {
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .lbl {
+            margin-top: 12px;
+            font-size: .8rem;
+            font-weight: 800;
+            color: var(--muted);
+        }
+
+        .log {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .log li {
+            padding: 6px 2px;
+            border-top: 1px solid var(--line);
+            font-size: .86rem;
+            line-height: 1.45;
+        }
+
+        .log li:first-child {
+            border-top: 0;
+            font-weight: 800;
+        }
+
+        .log li small {
+            color: var(--muted);
+        }
+
+        .res {
+            list-style: none;
+            margin: 10px 0 0;
+            padding: 0;
+        }
+
+        .res li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 4px;
+            border-top: 1px solid var(--line);
+            font-size: .9rem;
+        }
+
+        .res .nm {
+            flex: 1;
+            min-width: 0;
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .res .tag {
+            font-size: .76rem;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: rgba(74, 222, 128, .16);
+            color: var(--good);
+        }
+
+        .res .tag.out {
+            background: rgba(248, 113, 113, .16);
+            color: var(--bad);
+        }
+
+        .res li.me {
+            background: rgba(251, 191, 36, .1);
+            border-radius: 8px;
+        }
+
+        .boom {
+            animation: boom .6s ease-out;
+        }
+
+        @keyframes boom {
+            from {
+                transform: scale(1.6);
+                opacity: 0;
+            }
+        }
+
+        .members {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .members li {
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .08);
+            font-size: .86rem;
+            font-weight: 700;
+        }
+
+        .members li.off {
+            opacity: .5;
+        }
+
+        .members li.bot {
+            color: var(--muted);
+        }
+
+        .room-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+        }
+
+        .room-head h3 {
+            margin: 0;
+        }
+
+        #room-status {
+            color: var(--muted);
+            font-size: .82rem;
+        }
+
+        #qr {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #fff;
+            text-align: center;
+        }
+
+        #qr img,
+        #qr canvas {
+            display: inline-block !important;
+            width: min(240px, 70vw);
+            height: auto;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: max(24px, env(safe-area-inset-bottom));
+            z-index: 50;
+            max-width: calc(100vw - 32px);
+            box-sizing: border-box;
+            padding: 10px 16px;
+            border-radius: 999px;
+            background: rgba(15, 18, 24, .96);
+            border: 1px solid rgba(255, 255, 255, .16);
+            font-weight: 700;
+            text-align: center;
+            opacity: 0;
+            transform: translate(-50%, 12px);
+            transition: opacity .2s, transform .2s;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .toast {
+                transition: none;
+            }
+
+            .ev.new {
+                animation: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <a href="../index.html" class="back-button">← 메인</a>
+        <header class="game-header">
+            <h1 class="game-title">🎨 그라데이션 상자</h1>
+            <p class="game-description">상자 7개에 숫자 큐브를 몰래 넣고, 상자 색만 보고 하나씩 맞대결해요</p>
+        </header>
+
+        <!-- 처음 화면 -->
+        <section id="v-home">
+            <div class="panel" id="solo-panel">
+                <h3>🎨 봇과 하기</h3>
+                <p class="hint" id="solo-hint"></p>
+                <div class="stepper">
+                    <button type="button" id="solo-minus" aria-label="인원 줄이기">−</button>
+                    <div><b id="solo-n">2</b>명</div>
+                    <button type="button" id="solo-plus" aria-label="인원 늘리기">+</button>
+                </div>
+                <div class="opt"><span>난이도</span>
+                    <div class="seg" id="solo-lv"><button type="button" data-lv="0">쉬움</button><button type="button" data-lv="1">보통</button><button type="button" data-lv="2">어려움</button></div>
+                </div>
+                <button class="btn btn-main btn-block" id="solo-go" type="button">시작</button>
+            </div>
+            <div class="panel" id="room-panel-home">
+                <h3 id="home-room-title">🎨 각자 폰으로 하기</h3>
+                <p class="hint">넣은 큐브는 나만 봐야 해서 각자 폰으로 해요. 2~3명, 사람이 모자라면 방장이 봇을 넣을 수 있어요.</p>
+                <input class="txt" id="nick" maxlength="20" placeholder="내 이름" autocomplete="off">
+                <p class="error" id="home-error"></p>
+                <button class="btn btn-ghost btn-block" id="room-go" type="button">방 만들기</button>
+            </div>
+            <div class="panel">
+                <h3>📏 한눈에 보는 규칙</h3>
+                <ul class="rule-mini">
+                    <li>상자 7개는 <b>검정·은색·회색·흰색·회색·은색·검정</b>, 가운데로 갈수록 밝아요. 0~9 큐브는 숫자마다 2개씩.</li>
+                    <li>상자마다 큐브를 하나씩 몰래 넣어요. <b>왼쪽 → 오른쪽으로 커지게</b>, <b>합은 30 이하</b>.</li>
+                    <li>선이 상자를 내면 상대는 <b>색만 보고</b> 받을 상자를 내요. 큰 숫자가 1점, 7판 뒤 점수가 많으면 대결 승리. 3명이면 <b>2연승</b>, 2명이면 <b>먼저 2승</b>이 우승!</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 놀이 화면 -->
+        <section id="v-play" hidden>
+            <div id="game">
+                <div class="banner">
+                    <div class="row"><b id="ph"></b><span id="ph-time"></span></div>
+                    <div class="row" style="margin-top:2px"><span id="ph-sub"></span></div>
+                    <div class="bar" id="bar"><i id="bar-i"></i></div>
+                    <p class="ev" id="ph-ev" aria-live="polite"></p>
+                </div>
+                <div class="panel" id="stage"></div>
+                <div class="panel" id="act" aria-live="polite" hidden></div>
+                <div class="panel">
+                    <h3>🏅 대결 승리</h3>
+                    <div id="score"></div>
+                </div>
+                <div class="panel">
+                    <h3>📜 지금까지</h3>
+                    <ul class="log" id="log"></ul>
+                </div>
+            </div>
+
+            <div class="btn-row" id="solo-bar" hidden>
+                <button class="btn btn-ghost" id="solo-home" type="button">처음으로</button>
+            </div>
+
+            <div class="panel" id="room-box" hidden>
+                <div class="room-head">
+                    <h3>🎨 <span id="m-count"></span></h3>
+                    <span id="room-status"></span>
+                </div>
+                <ul class="members" id="members"></ul>
+                <div id="lobby-box" hidden>
+                    <p class="hint" id="lobby-hint" style="margin-top:10px"></p>
+                    <div id="host-lobby" hidden>
+                        <div class="stepper">
+                            <button type="button" id="bot-minus" aria-label="봇 빼기">−</button>
+                            <div>🤖 봇 <b id="bot-n">0</b>명</div>
+                            <button type="button" id="bot-plus" aria-label="봇 넣기">+</button>
+                        </div>
+                        <div class="opt"><span>난이도</span>
+                            <div class="seg" id="room-lv"><button type="button" data-lv="0">쉬움</button><button type="button" data-lv="1">보통</button><button type="button" data-lv="2">어려움</button></div>
+                        </div>
+                        <button class="btn btn-main btn-block" id="host-start" type="button">▶ 시작</button>
+                    </div>
+                </div>
+                <div id="claim-box" hidden>
+                    <p class="hint" style="margin-top:10px">방장이 자리를 비웠어요. 이어받으면 내 폰이 진행을 맡아요.</p>
+                    <button class="btn btn-ghost btn-block" id="claim" type="button">👑 내가 방장 이어받기</button>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-ghost" id="share" type="button">🔗 초대 링크</button>
+                    <button class="btn btn-ghost" id="qr-toggle" type="button">QR 보기</button>
+                </div>
+                <div id="qr" hidden></div>
+                <button class="btn btn-ghost btn-block" id="leave" type="button">방 나가기</button>
+            </div>
+        </section>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => escapeHtml(String(s ?? ''));
+        const SLUG = 'gradient-boxes';
+
+        // ════════════════════════════════════════════════════════════
+        //  규칙 엔진 (방장 폰이 심판)
+        //  방장만 아는 hs: 각자 넣은 큐브 pl, 낸 상자 자리 used, 판마다 숫자 rounds
+        // ════════════════════════════════════════════════════════════
+        // ENGINE-START
+        const GB = (() => {
+            const MIN = 2, MAX = 3, BOX = 7, CAP = 30, COPIES = 2, MAXM = 9;
+            const TIME = { place: 300_000, play: 30_000, flip: 2_400, result: 10_000 };
+            const LV = ['쉬움', '보통', '어려움'];
+            // 상자 색: 0 검정 · 1 은색 · 2 회색 · 3 흰색 (가운데로 갈수록 밝음)
+            const SHADE = [0, 1, 2, 3, 2, 1, 0];
+            const SHADE_NAME = ['검정', '은색', '회색', '흰색'];
+            const sum = (a) => a.reduce((x, y) => x + y, 0);
+            const say = (s, t, text) => { s.ev = { at: t, text }; };
+            const name = (s, i) => s.players[i].name;
+            const other = (s, i) => (s.pair[0] === i ? s.pair[1] : s.pair[0]);
+            function checkPlace(v) {
+                if (!Array.isArray(v) || v.length !== BOX) return '상자 7개를 모두 채워 주세요';
+                if (!v.every((x) => Number.isInteger(x) && x >= 0 && x <= 9)) return '0~9 큐브만 넣을 수 있어요';
+                for (let k = 1; k < BOX; k++) if (v[k] < v[k - 1]) return '왼쪽에서 오른쪽으로 커지게 넣어야 해요';
+                const cnt = Array(10).fill(0); v.forEach((x) => { cnt[x]++; });
+                if (cnt.some((c) => c > COPIES)) return '같은 숫자 큐브는 2개뿐이에요';
+                if (sum(v) > CAP) return `합이 ${CAP}을 넘었어요`;
+                return '';
+            }
+            function randPlace(rnd, lv = 1) {
+                const lo = [18, 24, 27][lv] ?? 24;
+                for (let k = 0; k < 2000; k++) {
+                    const pool = []; for (let d = 0; d < 10; d++) pool.push(d, d);
+                    for (let a = pool.length - 1; a > 0; a--) { const j = Math.floor(rnd() * (a + 1)); [pool[a], pool[j]] = [pool[j], pool[a]]; }
+                    const v = pool.slice(0, BOX).sort((a, b) => a - b), s = sum(v);
+                    if (s <= CAP && s >= lo) return v;
+                }
+                return [0, 1, 2, 4, 6, 8, 9];
+            }
+            // 자리별 숫자 분포 (봇이 색만 보고 짐작할 때 씀)
+            const DIST = (() => {
+                let seed = 7; const r = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+                const d = [...Array(BOX)].map(() => Array(10).fill(0));
+                const n = 3000;
+                for (let k = 0; k < n; k++) randPlace(r, k % 3).forEach((x, p) => { d[p][x] += 1 / n; });
+                return d;
+            })();
+            const posOf = (sh) => (sh === 3 ? [3] : [sh, 6 - sh]);
+
+            function startMatch(s, hs, t, rnd) {
+                s.m++;
+                s.phase = 'place'; s.cur = -1; s.step = '';
+                s.pts = s.players.map(() => 0);
+                s.ready = s.players.map(() => 0);
+                s.played = s.players.map(() => []);
+                s.rounds = []; s.round = 1; s.ls = -1; s.last = null; s.reveal = null; s.revRounds = null; s.res = null;
+                s.lead = s.pair[rnd() < 0.5 ? 0 : 1];
+                s.at = t; s.dl = t + TIME.place; s.turn++;
+                hs.key = `${s.g}:${s.m}`;
+                hs.pl = s.players.map(() => null);
+                hs.used = s.players.map(() => []);
+                hs.rounds = []; hs.lp = -1;
+                s.pair.forEach((i) => { if (s.players[i].bot) hs.pl[i] = randPlace(rnd, s.lv); });
+                say(s, t, `${s.m}번째 대결: ${name(s, s.pair[0])} vs ${name(s, s.pair[1])}${s.wait >= 0 ? ` · ${name(s, s.wait)} 기다림` : ''} · 큐브를 넣어 주세요`);
+                return s;
+            }
+            function startPlay(s, t) {
+                s.phase = 'play'; s.step = 'lead'; s.cur = s.lead; s.ls = -1;
+                s.at = t; s.dl = t + TIME.play; s.turn++;
+                return s;
+            }
+            function newGame(players, t, rnd, keep = {}, hs = {}) {
+                const N = players.length;
+                const s = { v: 1, g: Math.floor(rnd() * 1e9) + 1, players, N, lv: keep.lv ?? 1, bots: keep.bots || 0, wins: keep.wins || {},
+                    mw: Array(N).fill(0), streak: { i: -1, n: 0 }, m: 0, turn: 1, hist: [], log: [] };
+                const o = [...Array(N).keys()];
+                for (let a = N - 1; a > 0; a--) { const j = Math.floor(rnd() * (a + 1)); [o[a], o[j]] = [o[j], o[a]]; }
+                s.pair = [o[0], o[1]]; s.wait = N === 3 ? o[2] : -1;
+                for (const k of Object.keys(hs)) delete hs[k];
+                return startMatch(s, hs, t, rnd);
+            }
+            const live = (hs, st) => hs.key === `${st.g}:${st.m}` && Array.isArray(hs.pl);
+            const priv = (hs, st, i) => ({ g: st.g, t: st.turn, m: st.m, mine: live(hs, st) ? hs.pl[i] : null, used: live(hs, st) ? hs.used[i] : [] });
+            const logAct = (s, text) => { s.log.push({ m: s.m, text }); if (s.log.length > 60) s.log.shift(); };
+
+            function endMatch(s, hs, t) {
+                const [a, b] = s.pair;
+                const W = s.pts[a] > s.pts[b] ? a : s.pts[b] > s.pts[a] ? b : -1;
+                s.reveal = s.players.map((_, i) => (s.pair.includes(i) ? hs.pl[i] : null));
+                s.revRounds = hs.rounds.slice();
+                s.hist.push({ m: s.m, pair: s.pair.slice(), pts: [s.pts[a], s.pts[b]], win: W });
+                s.champ = -1;
+                if (W < 0) {
+                    s.next = { pair: s.pair.slice(), wait: s.wait };
+                    say(s, t, `🤝 ${s.pts[a]} : ${s.pts[b]} 동점! 같은 둘이 다시 대결해요`);
+                } else {
+                    const L = other(s, W);
+                    s.mw = s.mw.slice(); s.mw[W]++;
+                    s.streak = s.streak.i === W ? { i: W, n: s.streak.n + 1 } : { i: W, n: 1 };
+                    const champ = s.N === 3 ? s.streak.n >= 2 : s.mw[W] >= 2;
+                    if (champ) s.champ = W;
+                    s.next = s.N === 3 ? { pair: [W, s.wait], wait: L } : { pair: s.pair.slice(), wait: -1 };
+                    say(s, t, `🏅 ${name(s, W)} 대결 승리 (${s.pts[W]} : ${s.pts[L]})${champ ? ' — 우승!' : s.N === 3 ? ` · ${s.streak.n}연승` : ` · ${s.mw[W]}승`}`);
+                }
+                s.phase = 'result'; s.cur = -1; s.at = t; s.dl = t + TIME.result; s.turn++;
+                return s;
+            }
+            function finish(s, t) {
+                let top;
+                if (s.champ >= 0) top = [s.champ];
+                else { const best = Math.max(...s.mw); top = s.players.map((_, i) => i).filter((i) => s.mw[i] === best); }
+                s.top = top;
+                s.wins = { ...s.wins };
+                top.forEach((i) => { const id = s.players[i].id; s.wins[id] = (s.wins[id] || 0) + 1; });
+                s.phase = 'over'; s.cur = -1; s.dl = 0; s.at = t; s.turn++;
+                say(s, t, `🏁 ${top.map((i) => name(s, i)).join(', ')} 우승!${s.champ < 0 ? ` (${MAXM}번 대결 끝, 승리 수가 가장 많음)` : ''}`);
+                return s;
+            }
+            function nextMatch(s, hs, t, rnd) {
+                if (s.champ >= 0 || s.m >= MAXM) return finish(s, t);
+                s.pair = s.next.pair; s.wait = s.next.wait;
+                return startMatch(s, hs, t, rnd);
+            }
+            function nextRound(s, t) {
+                if (s.rounds.length >= BOX) return null;
+                s.round++;
+                return startPlay(s, t);
+            }
+            function apply(st, hs, i, m, t, rnd = Math.random) {
+                if (!m || i < 0 || i >= st.N || !live(hs, st)) return null;
+                if (m.t === 'next') {
+                    if (st.phase !== 'result') return null;
+                    return nextMatch(structuredClone(st), hs, t, rnd);
+                }
+                if (m.t === 'place') {
+                    if (st.phase !== 'place' || !st.pair.includes(i) || st.ready[i]) return null;
+                    const v = Array.isArray(m.v) ? m.v.map(Number) : null;
+                    if (checkPlace(v)) return null;
+                    const s = structuredClone(st);
+                    hs.pl[i] = v; s.ready[i] = 1;
+                    logAct(s, `${name(s, i)} 큐브를 다 넣었어요`);
+                    if (s.pair.every((j) => s.ready[j])) { say(s, t, `모두 넣었어요! ${name(s, s.lead)}이(가) 먼저 상자를 내요`); return startPlay(s, t); }
+                    return s; // 둘이 동시에 낼 수 있어서 차례 번호는 그대로
+                }
+                if (m.t !== 'play' || st.phase !== 'play' || st.cur !== i) return null;
+                const p = m.p | 0;
+                if (p < 0 || p >= BOX || hs.used[i].includes(p)) return null;
+                const s = structuredClone(st);
+                hs.used[i] = hs.used[i].concat(p);
+                s.played[i] = s.played[i].concat(SHADE[p]);
+                if (s.step === 'lead') {
+                    hs.lp = p; s.ls = SHADE[p];
+                    s.step = 'follow'; s.cur = other(s, i);
+                    s.at = t; s.dl = t + TIME.play; s.turn++;
+                    logAct(s, `${s.round}R ${name(s, i)} ${SHADE_NAME[SHADE[p]]} 상자를 냈어요`);
+                    return s;
+                }
+                const L = s.lead, F = i;
+                const a = hs.pl[L][hs.lp], b = hs.pl[F][p];
+                const win = a > b ? L : b > a ? F : -1;
+                if (win >= 0) { s.pts = s.pts.slice(); s.pts[win]++; }
+                const r = { lead: L, f: F, ls: SHADE[hs.lp], fs: SHADE[p], win };
+                s.rounds = s.rounds.concat(r);
+                hs.rounds = hs.rounds.concat({ lp: hs.lp, fp: p, a, b });
+                s.last = r;
+                if (win >= 0) s.lead = win;
+                s.phase = 'flip'; s.cur = -1; s.at = t; s.dl = t + TIME.flip; s.turn++;
+                logAct(s, `${s.round}R ${name(s, F)} ${SHADE_NAME[SHADE[p]]} 상자로 받음 → ${win < 0 ? '비김' : `${name(s, win)} +1`}`);
+                say(s, t, `${name(s, L)} ${SHADE_NAME[r.ls]} vs ${name(s, F)} ${SHADE_NAME[r.fs]} → ${win < 0 ? '비겼어요 (선 그대로)' : `${name(s, win)} 승!`}`);
+                return s;
+            }
+            // ── 봇 ──
+            function botPlace(rnd, lv) { return randPlace(rnd, lv); }
+            // 상대 배치를 지금까지 본 것(색·승패)과 맞게 여러 번 지어 본다
+            function guessOpp(st, hs, i, rnd, n) {
+                const opp = other(st, i);
+                const obs = st.rounds.map((r, k) => {
+                    const myPos = r.lead === i ? hs.rounds[k].lp : hs.rounds[k].fp;
+                    return { sh: r.lead === opp ? r.ls : r.fs, my: hs.pl[i][myPos], res: r.win === opp ? 1 : r.win === i ? -1 : 0 };
+                });
+                const out = [];
+                for (let k = 0; k < n * 4 && out.length < n; k++) {
+                    const v = randPlace(rnd, k % 3);
+                    const used = [];
+                    const fit = (j) => {
+                        if (j === obs.length) return true;
+                        const o = obs[j];
+                        for (const q of posOf(o.sh)) {
+                            if (used.includes(q)) continue;
+                            const c = Math.sign(v[q] - o.my);
+                            if (c !== o.res) continue;
+                            used.push(q);
+                            if (fit(j + 1)) return true;
+                            used.pop();
+                        }
+                        return false;
+                    };
+                    if (!fit(0)) continue;
+                    const rest = [...Array(BOX).keys()].filter((q) => !used.includes(q));
+                    let cur = null;
+                    if (st.step === 'follow' && st.ls >= 0) {
+                        const c = posOf(st.ls).filter((q) => rest.includes(q));
+                        if (!c.length) continue;
+                        const q = c[Math.floor(rnd() * c.length)];
+                        cur = v[q]; rest.splice(rest.indexOf(q), 1);
+                    }
+                    out.push({ cur, rest: rest.map((q) => v[q]).sort((x, y) => x - y) });
+                }
+                return out;
+            }
+            function botPlay(st, hs, i, rnd, lv = st.lv ?? 1) {
+                const mine = hs.pl[i];
+                const avail = [...Array(BOX).keys()].filter((p) => !hs.used[i].includes(p));
+                const byVal = avail.slice().sort((x, y) => mine[x] - mine[y] || x - y);
+                const smart = lv >= 1 ? guessOpp(st, hs, i, rnd, lv >= 2 ? 160 : 40) : [];
+                if (st.step === 'lead') {
+                    if (smart.length >= 20 && !(lv === 1 && rnd() < 0.3)) {
+                        // 상대가 이길 수 있으면 가장 작은 걸로 이기고, 못 이기면 가장 작은 걸 버린다고 보고 고름
+                        let best = byVal[0], bs = -1e9;
+                        for (const p of byVal) {
+                            const v = mine[p];
+                            let sc = 0;
+                            for (const g of smart) {
+                                const x = g.rest.find((y) => y > v);
+                                if (x !== undefined) sc += -1 + 0.07 * (x - v);
+                                else sc += g.rest[0] < v ? 1 : 0;
+                            }
+                            sc = sc / smart.length - 0.025 * v;
+                            if (sc > bs) { bs = sc; best = p; }
+                        }
+                        return { t: 'play', p: best };
+                    }
+                    return { t: 'play', p: avail[Math.floor(rnd() * avail.length)] };
+                }
+                // 받는 쪽: 색으로 상대 숫자를 짐작
+                if (lv === 0 && rnd() < 0.45) return { t: 'play', p: avail[Math.floor(rnd() * avail.length)] };
+                const L = st.lead;
+                let pWin;
+                if (smart.length >= 15) pWin = (v) => smart.filter((g) => g.cur < v).length / smart.length;
+                else {
+                    const cand = posOf(st.ls), pr = Array(10).fill(0);
+                    cand.forEach((q) => DIST[q].forEach((w, x) => { pr[x] += w / cand.length; }));
+                    pWin = (v) => pr.slice(0, v).reduce((a, b) => a + b, 0);
+                }
+                const th = [0.45, 0.55, 0.72][lv] + (rnd() - 0.5) * [0.5, 0.3, 0.06][lv];
+                const ok = byVal.find((p) => pWin(mine[p]) >= th);
+                if (ok !== undefined) return { t: 'play', p: ok };
+                const need = BOX - st.rounds.length;
+                const gap = st.pts[i] - st.pts[L];
+                if (lv >= 1 && gap < 0 && -gap >= need - 1) return { t: 'play', p: byVal[byVal.length - 1] };
+                return { t: 'play', p: byVal[0] };
+            }
+            function tick(st, hs, t, rnd, autoDelay) {
+                if (st.phase === 'over' || !live(hs, st)) return null;
+                if (st.phase === 'flip') {
+                    if (t < st.dl) return null;
+                    const s = structuredClone(st);
+                    return s.rounds.length >= BOX ? endMatch(s, hs, t) : nextRound(s, t);
+                }
+                if (st.phase === 'result') return t >= st.dl ? nextMatch(structuredClone(st), hs, t, rnd) : null;
+                if (st.phase === 'place') {
+                    for (const i of st.pair) {
+                        if (st.ready[i]) continue;
+                        if (st.players[i].bot) { if (t >= st.at + 1800 + i * 900) return apply(st, hs, i, { t: 'place', v: hs.pl[i] || botPlace(rnd, st.lv) }, t, rnd) || null; continue; }
+                        const d = autoDelay(i, st);
+                        if (t >= st.dl || (d > 0 && t >= st.at + d)) return apply(st, hs, i, { t: 'place', v: randPlace(rnd, 1) }, t, rnd);
+                    }
+                    return null;
+                }
+                const i = st.cur;
+                if (i < 0) return null;
+                if (st.players[i].bot) return t >= st.at + 900 + (i * 137) % 600 ? apply(st, hs, i, botPlay(st, hs, i, rnd), t, rnd) : null;
+                const d = autoDelay(i, st);
+                if (t >= st.dl || (d > 0 && t >= st.at + d)) return apply(st, hs, i, botPlay(st, hs, i, rnd, 1), t, rnd);
+                return null;
+            }
+            function recover(st, hs, rnd, t) {
+                if (live(hs, st) || st.phase === 'over') return null;
+                // 넣은 큐브를 잃으면 이번 대결을 처음부터
+                const s = structuredClone(st);
+                s.m--;
+                startMatch(s, hs, t, rnd);
+                say(s, t, '방장이 바뀌어 이번 대결을 처음부터 다시 해요');
+                return s;
+            }
+            return { MIN, MAX, BOX, CAP, COPIES, MAXM, TIME, LV, SHADE, SHADE_NAME, DIST, sum, checkPlace, randPlace, newGame, apply, tick, botPlay, recover, live, priv, other };
+        })();
+        // ENGINE-END
+
+        // ════════════════════════════════════════════════════════════
+        //  소리·알림
+        // ════════════════════════════════════════════════════════════
+        let ac = null;
+        function audio() {
+            try {
+                ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                if (ac.state === 'suspended') ac.resume();
+            } catch { /* 소리 없이 진행 */ }
+        }
+        function beep(f, d = 0.12, type = 'sine', v = 0.14, when = 0) {
+            if (!ac) return;
+            try {
+                const t = ac.currentTime + when;
+                const o = ac.createOscillator();
+                const gn = ac.createGain();
+                o.type = type;
+                o.frequency.value = f;
+                gn.gain.setValueAtTime(v, t);
+                gn.gain.exponentialRampToValueAtTime(0.001, t + d);
+                o.connect(gn).connect(ac.destination);
+                o.start(t);
+                o.stop(t + d + 0.02);
+            } catch { /* 무시 */ }
+        }
+        function vibrate(p) {
+            if ('vibrate' in navigator && navigator.userActivation?.hasBeenActive !== false) { try { navigator.vibrate(p); } catch { /* 무시 */ } }
+        }
+        const sfx = {
+            tap: () => beep(720, 0.05, 'triangle', 0.07),
+            cube: () => beep(520, 0.06, 'square', 0.05),
+            turn: () => { beep(660, 0.1, 'triangle', 0.1); beep(990, 0.16, 'triangle', 0.1, 0.1); vibrate(60); },
+            box: () => { beep(300, 0.08, 'triangle', 0.1); beep(220, 0.1, 'triangle', 0.08, 0.06); },
+            right: () => { [523, 659, 784].forEach((f, i) => beep(f, 0.16, 'triangle', 0.11, i * 0.08)); vibrate([40, 30, 40]); },
+            wrong: () => { beep(330, 0.16, 'sawtooth', 0.06); beep(247, 0.22, 'sawtooth', 0.06, 0.14); },
+            tie: () => beep(440, 0.2, 'sine', 0.08),
+            end: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, 0.24, 'triangle', 0.12, i * 0.12)); }
+        };
+        let toastTimer = 0;
+        function toast(text) {
+            const el = $('toast');
+            el.textContent = text;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  화면
+        // ════════════════════════════════════════════════════════════
+        let offset = 0;
+        const now = () => Date.now() + offset;
+        const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+        const BOTS = ['🦉 부엉', '🐢 거북'];
+        const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+        const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 무시 */ } };
+        const G = { mode: 'solo', me: 'me', st: null, hs: {}, pv: null, soloN: 2, soloLv: 1, seenEv: 0, sentKey: '', draft: [], draftKey: '' };
+        { const n = Number(lsGet(`${SLUG}:n`)); if (n >= GB.MIN && n <= GB.MAX) G.soloN = n; }
+        { const raw = lsGet(`${SLUG}:lv`), v = Number(raw); if (raw !== null && [0, 1, 2].includes(v)) G.soloLv = v; }
+        const meIdx = () => (G.st?.players ? G.st.players.findIndex((p) => p.id === G.me) : -1);
+        const isRef = () => G.mode === 'solo' || Room.isHost();
+        const nameOf = (i) => G.st?.players?.[i]?.name ?? '';
+        const meTag = (i) => (G.mode === 'room' && i === meIdx() ? ' (나)' : '');
+        const autoDelay = (i, st) => (st.players[i].bot ? 0 : G.mode === 'room' ? Room.awayDelay(st.players[i].id) : -1);
+        // 내 배치·쓴 상자: 방장·혼자는 hs, 손님은 방장이 보내 준 pv
+        function mine() {
+            const st = G.st, me = meIdx();
+            if (me < 0) return { pl: null, used: [] };
+            if (isRef()) return GB.live(G.hs, st) ? { pl: G.hs.pl[me], used: G.hs.used[me] || [] } : { pl: null, used: [] };
+            return G.pv && G.pv.g === st.g && G.pv.m === st.m ? { pl: G.pv.mine, used: G.pv.used || [] } : { pl: null, used: [] };
+        }
+        const SH = GB.SHADE;
+        const box = (p, v, cls = '', attr = '') => `<button type="button" class="bx s${SH[p]}${cls ? ` ${cls}` : ''}" ${attr} aria-label="${GB.SHADE_NAME[SH[p]]} 상자${v === null || v === undefined ? '' : ` ${v}`}">${v === null || v === undefined ? '?' : v}</button>`;
+        const shadeBox = (sh, v = null, cls = '') => `<span class="bx s${sh} big${cls ? ` ${cls}` : ''}" aria-label="${GB.SHADE_NAME[sh]} 상자">${v === null ? '?' : v}</span>`;
+        const chip = (sh, gone = false) => `<i class="chip bx s${sh}${gone ? ' gone' : ''}" title="${GB.SHADE_NAME[sh]}"></i>`;
+        // 상대가 아직 안 낸 색 (자리는 모르니 색만)
+        function leftChips(st, i) {
+            const played = st.played[i].slice();
+            return [0, 0, 1, 1, 2, 2, 3].map((sh) => { const k = played.indexOf(sh); if (k >= 0) { played.splice(k, 1); return chip(sh, true); } return chip(sh); }).join('');
+        }
+
+        function saveHs() {
+            if (G.mode === 'room') { try { localStorage.setItem(`${SLUG}:hs:${Room.id()}`, JSON.stringify(G.hs)); } catch { /* 무시 */ } }
+        }
+        function act(m) {
+            audio();
+            const st = G.st;
+            if (!st?.players) return;
+            if (isRef()) {
+                const s2 = GB.apply(st, G.hs, meIdx(), m, now(), rnd);
+                if (!s2) { toast('지금은 할 수 없어요'); render(); return; }
+                commit(s2);
+            } else {
+                G.sentKey = `${st.g}:${st.turn}:${m.t}`;
+                Room.send({ ...m, g: st.g, turn: st.turn });
+                render();
+            }
+        }
+        function commit(s) {
+            if (G.mode === 'room') { saveHs(); Room.push(s); Room.sendPvs(); }
+            else take(s);
+        }
+        function take(s) {
+            const prev = G.st;
+            G.st = s;
+            if (!s.players) { render(); return; }
+            const fresh = Boolean(s.ev && s.ev.at !== G.seenEv);
+            if (fresh) G.seenEv = s.ev.at;
+            const me = meIdx();
+            if (G.draftKey !== `${s.g}:${s.m}`) { G.draftKey = `${s.g}:${s.m}`; G.draft = []; }
+            if (prev?.players && prev.g === s.g) {
+                if (s.phase === 'play' && (prev.phase !== 'play' || prev.step !== s.step)) sfx.box();
+                if (s.cur === me && me >= 0 && (prev.cur !== me || prev.phase !== s.phase)) sfx.turn();
+                if (s.phase === 'flip' && prev.phase !== 'flip' && s.pair.includes(me)) { const w = s.last.win; if (w === me) sfx.right(); else if (w < 0) sfx.tie(); else sfx.wrong(); }
+            }
+            if (G.sentKey && !G.sentKey.startsWith(`${s.g}:${s.turn}:`)) G.sentKey = '';
+            if (s.phase === 'over' && prev?.phase !== 'over') { sfx.end(); if (me >= 0) markGameCompleted(SLUG); if (G.mode === 'solo' && s.top.includes(me)) lsSet(`${SLUG}:wins`, (Number(lsGet(`${SLUG}:wins`)) || 0) + 1); }
+            render();
+            if (fresh && prev) { const el = $('ph-ev'); el.classList.remove('new'); void el.offsetWidth; el.classList.add('new'); }
+        }
+
+        function render() {
+            const st = G.st;
+            if (!st || $('v-play').hidden) return;
+            const inGame = Boolean(st.players);
+            $('game').hidden = !inGame;
+            if (inGame) { renderBanner(); renderStage(); renderAction(); renderScore(); renderLog(); }
+            if (G.mode === 'room') Room.renderRoom();
+        }
+        const PH = { place: '큐브 넣기', play: '상자 내기', flip: '상자 내기', result: '대결 결과', over: '' };
+        function renderBanner() {
+            const st = G.st, me = meIdx();
+            $('ph').textContent = st.phase === 'over' ? '🏁 최종 결과' : `${st.m}번째 대결 · ${PH[st.phase]}${st.phase === 'play' || st.phase === 'flip' ? ` ${Math.min(st.round, GB.BOX)}/${GB.BOX}` : ''}`;
+            let sub = '';
+            if (st.phase === 'place') sub = st.pair.map((i) => `${nameOf(i)} ${st.ready[i] ? '✅' : '…'}`).join(' · ');
+            else if (st.phase === 'play') sub = st.cur === me ? `👉 내 차례 (${st.step === 'lead' ? '먼저 내기' : '받기'})` : `${nameOf(st.cur)} 차례`;
+            $('ph-sub').textContent = sub;
+            $('ph-ev').textContent = st.ev?.text || '';
+            renderTimer();
+        }
+        function renderTimer() {
+            const st = G.st;
+            const on = st?.players && (st.phase === 'place' || st.phase === 'play') && st.dl;
+            $('bar').hidden = !on;
+            if (!on) { $('ph-time').textContent = ''; return; }
+            const left = Math.max(0, st.dl - now());
+            const sec = Math.ceil(left / 1000);
+            $('ph-time').textContent = `⏱ ${sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : `${sec}초`}`;
+            $('bar-i').style.transform = `scaleX(${left / Math.max(1, st.dl - st.at)})`;
+            const mineNow = (st.phase === 'play' && st.cur === meIdx()) || (st.phase === 'place' && st.pair.includes(meIdx()) && !st.ready[meIdx()]);
+            $('bar').className = `bar${left < 10_000 && mineNow ? ' late' : ''}`;
+        }
+        function vsHead(st) {
+            const [a, b] = st.pair;
+            const side = (i) => `<div class="${st.lead === i && st.phase !== 'place' ? 'lead' : ''}"><span class="nm">${esc(nameOf(i))}${meTag(i)}</span><span class="pt">${st.pts[i]}</span></div>`;
+            return `<div class="vs">${side(a)}<div class="mid">vs<br>${st.wait >= 0 ? `⏳ ${esc(nameOf(st.wait))}` : ''}</div>${side(b)}</div>`;
+        }
+        function roundsList(st, rev = null) {
+            if (!st.rounds.length) return '';
+            return `<ul class="rounds">${st.rounds.map((r, k) => `<li><small>${k + 1}</small> ${esc(nameOf(r.lead))} ${chip(r.ls)}${rev ? ` ${rev[k].a}` : ''} vs ${chip(r.fs)}${rev ? ` ${rev[k].b}` : ''} ${esc(nameOf(r.f))}<b>${r.win < 0 ? '비김' : `${esc(nameOf(r.win))} +1`}</b></li>`).join('')}</ul>`;
+        }
+        function renderStage() {
+            const st = G.st, me = meIdx();
+            const host = G.mode === 'solo' || Room.isHost();
+            if (st.phase === 'over') {
+                const ord = [...st.players.keys()].sort((a, b) => st.mw[b] - st.mw[a]);
+                $('stage').innerHTML = `<h3>🏆 ${st.top.map((i) => esc(nameOf(i))).join(', ')} 우승!</h3>
+                    <div>${ord.map((i, k) => `<div class="score-row${i === me ? ' me' : ''}"><b>${k + 1}. ${esc(nameOf(i))}${meTag(i)}</b><span class="pts">${st.mw[i]}승</span></div>`).join('')}</div>
+                    <p class="hint" style="margin-top:8px">대결 ${st.hist.length}번 · ${st.hist.map((h) => `${h.pts[0]}:${h.pts[1]}`).join(' / ')}</p>
+                    <div class="btn-row">${host ? '<button class="btn btn-main" type="button" data-act="again">🔁 다시 하기</button>' : '<p class="hint">방장이 다시 시작하면 같이 해요.</p>'}${G.mode === 'room' && Room.isHost() ? '<button class="btn btn-ghost" type="button" data-act="lobby">로비로</button>' : ''}${G.mode === 'solo' ? '<button class="btn btn-ghost" type="button" data-act="home">처음으로</button>' : ''}</div>`;
+                return;
+            }
+            const inPair = st.pair.includes(me);
+            const my = mine();
+            if (st.phase === 'place') {
+                if (inPair && !st.ready[me] && !(G.sentKey && G.sentKey.endsWith(':place'))) { $('stage').innerHTML = placeEditor(); return; }
+                $('stage').innerHTML = `${vsHead(st)}
+                    <p class="hint" style="margin-top:10px">${inPair ? '✅ 큐브를 다 넣었어요. 상대를 기다려요.' : `${esc(nameOf(st.pair[0]))}와(과) ${esc(nameOf(st.pair[1]))}이(가) 큐브를 넣고 있어요. 이긴 사람과 다음에 겨뤄요.`}</p>
+                    ${inPair && my.pl ? `<p class="lbl">내 상자</p><div class="row7">${my.pl.map((v, p) => box(p, v)).join('')}</div>` : ''}`;
+                return;
+            }
+            if (st.phase === 'result') {
+                const [a, b] = st.pair;
+                const rowOf = (i) => `<p class="lbl">${esc(nameOf(i))}${meTag(i)} · 합 ${GB.sum(st.reveal[i])}</p><div class="row7">${st.reveal[i].map((v, p) => box(p, v)).join('')}</div>`;
+                const W = st.hist[st.hist.length - 1].win;
+                $('stage').innerHTML = `${vsHead(st)}
+                    <h3 style="margin-top:10px">${W < 0 ? '🤝 동점 — 같은 둘이 다시 대결해요' : `🏅 ${esc(nameOf(W))} 대결 승리${st.champ >= 0 ? ' — 우승!' : ''}`}</h3>
+                    ${rowOf(a)}${rowOf(b)}
+                    <p class="lbl">판마다 낸 상자 (숫자 공개)</p>${roundsList(st, st.revRounds)}
+                    ${host ? `<button class="btn btn-main btn-block" type="button" data-act="next" style="margin-top:10px">${st.champ >= 0 || st.m >= GB.MAXM ? '최종 결과 ▶' : '다음 대결 ▶'}</button>` : ''}`;
+                return;
+            }
+            // play · flip
+            const opp = inPair ? GB.other(st, me) : -1;
+            const L = st.phase === 'flip' ? st.last.lead : st.lead;
+            const F = st.pair[0] === L ? st.pair[1] : st.pair[0];
+            const lsh = st.phase === 'flip' ? st.last.ls : st.ls;
+            const fsh = st.phase === 'flip' ? st.last.fs : -1;
+            // 이번 판에 낸 내 상자 숫자 (내 쪽만 보임)
+            const myUsed = my.used || [];
+            const lastMine = myUsed.length ? my.pl?.[myUsed[myUsed.length - 1]] ?? null : null;
+            const lv = L === me && lsh >= 0 ? lastMine : null;
+            const fv = F === me && fsh >= 0 ? lastMine : null;
+            const res = st.phase === 'flip' ? (st.last.win < 0 ? '비김' : `${esc(nameOf(st.last.win))}<br>+1`) : 'vs';
+            const duel = `<div class="duel"><div class="side">${lsh >= 0 ? shadeBox(lsh, lv) : '<span class="slot"></span>'}<span>${esc(nameOf(L))} · 선</span></div><div class="res">${res}</div><div class="side">${fsh >= 0 ? shadeBox(fsh, fv) : '<span class="slot"></span>'}<span>${esc(nameOf(F))}</span></div></div>`;
+            const canPlay = st.phase === 'play' && st.cur === me && !G.sentKey;
+            const myRow = inPair && my.pl ? `<p class="lbl">내 상자${canPlay ? ' — 낼 상자를 눌러요' : ''}</p><div class="row7">${my.pl.map((v, p) => {
+                const used = myUsed.includes(p);
+                return box(p, v, used ? 'used' : canPlay ? 'can' : '', canPlay && !used ? `data-p="${p}"` : 'disabled');
+            }).join('')}</div>` : '';
+            const others = (inPair ? [opp] : st.pair).map((i) => `<div class="chips">${esc(nameOf(i))}의 남은 상자 ${leftChips(st, i)}</div>`).join('');
+            $('stage').innerHTML = `${vsHead(st)}${duel}${others}${myRow}`;
+        }
+        function placeEditor() {
+            const d = G.draft.slice().sort((a, b) => a - b);
+            const s = GB.sum(d), cnt = Array(10).fill(0);
+            d.forEach((x) => { cnt[x]++; });
+            const err = d.length === GB.BOX ? GB.checkPlace(d) : '';
+            const boxes = [...Array(GB.BOX).keys()].map((p) => (p < d.length ? box(p, d[p], 'can', `data-rm="${p}"`) : box(p, null, 'empty', 'disabled'))).join('');
+            const pad = [...Array(10).keys()].map((n) => `<button type="button" data-n="${n}" ${cnt[n] >= GB.COPIES || d.length >= GB.BOX || s + n > GB.CAP ? 'disabled' : ''}>${n}<small>${GB.COPIES - cnt[n]}</small></button>`).join('');
+            return `<h3>🎨 상자 7개에 큐브를 넣어요</h3>
+                <p class="hint">숫자를 누르면 작은 것부터 왼쪽에 차례로 들어가요. 상자를 누르면 빼요. 같은 숫자는 2개까지, 합은 ${GB.CAP} 이하.</p>
+                <div class="row7">${boxes}</div>
+                <div class="sumline"><span>${d.length} / ${GB.BOX}개</span><span class="${s > GB.CAP ? 'over' : ''}">합 ${s} / ${GB.CAP}</span></div>
+                <div class="pad">${pad}</div>
+                <div class="btn-row"><button class="btn btn-ghost" type="button" data-act="rand">🎲 아무거나</button><button class="btn btn-ghost" type="button" data-act="clear">지우기</button></div>
+                ${err ? `<p class="error">${esc(err)}</p>` : ''}
+                <button class="btn btn-main btn-block" type="button" data-act="place" ${d.length === GB.BOX && !err ? '' : 'disabled'}>✅ 이대로 넣기</button>`;
+        }
+        function renderAction() {
+            const st = G.st, me = meIdx(), box2 = $('act');
+            let h = '';
+            if (st.phase === 'play' || st.phase === 'flip') {
+                const inPair = st.pair.includes(me);
+                if (st.phase === 'play' && st.cur === me && !G.sentKey) h = st.step === 'lead' ? '<p class="hint">👉 먼저 낼 상자를 골라요. 상대는 <b>색만</b> 보고 받아요.</p>' : `<p class="hint">👉 ${esc(nameOf(st.lead))}이(가) <b>${GB.SHADE_NAME[st.ls]}</b> 상자를 냈어요. 받을 상자를 골라요. 숫자가 크면 1점!</p>`;
+                else if (st.phase === 'play' && G.sentKey) h = '<p class="hint">⏳ 보냈어요…</p>';
+                else if (st.phase === 'play') h = `<p class="hint">${esc(nameOf(st.cur))}이(가) 고르는 중이에요.${inPair ? '' : ' (구경 중)'}</p>`;
+                h += st.rounds.length ? `<p class="lbl">이번 대결</p>${roundsList(st)}` : '';
+            }
+            box2.innerHTML = h;
+            box2.hidden = !h;
+        }
+        function renderScore() {
+            const st = G.st, me = meIdx();
+            const goal = st.N === 3 ? '2연승하면 우승' : '먼저 2승하면 우승';
+            $('score').innerHTML = st.players.map((p, i) => `<div class="score-row${i === me ? ' me' : ''}"><b>${esc(p.name)}${meTag(i)}${st.wait === i && st.phase !== 'over' ? ' ⏳' : ''}${st.streak.i === i && st.N === 3 ? ` 🔥${st.streak.n}연승` : ''}</b><span class="pts">${st.mw[i]}승</span></div>`).join('') + `<p class="hint" style="margin-top:6px">${goal} · 최대 ${GB.MAXM}번 대결</p>`;
+        }
+        function renderLog() {
+            const st = G.st;
+            const items = st.hist.slice().reverse().map((h) => `<li><small>${h.m}번째</small> ${esc(nameOf(h.pair[0]))} ${h.pts[0]} : ${h.pts[1]} ${esc(nameOf(h.pair[1]))} → ${h.win < 0 ? '동점' : `${esc(nameOf(h.win))} 승`}</li>`).join('');
+            $('log').innerHTML = items || '<li>아직 끝난 대결이 없어요.</li>';
+        }
+        $('stage').addEventListener('click', (e) => {
+            const st = G.st;
+            if (!st) return;
+            const n = e.target.closest('[data-n]');
+            if (n && !n.disabled) { audio(); G.draft.push(Number(n.dataset.n)); G.draft.sort((a, b) => a - b); sfx.cube(); renderStage(); return; }
+            const rm = e.target.closest('[data-rm]');
+            if (rm) { const d = G.draft.slice().sort((a, b) => a - b); d.splice(Number(rm.dataset.rm), 1); G.draft = d; sfx.tap(); renderStage(); return; }
+            const pb = e.target.closest('[data-p]');
+            if (pb) { sfx.tap(); act({ t: 'play', p: Number(pb.dataset.p) }); return; }
+            const b = e.target.closest('[data-act]');
+            if (!b || b.disabled) return;
+            audio();
+            const a = b.dataset.act;
+            if (a === 'rand') { G.draft = GB.randPlace(rnd, Math.floor(rnd() * 3)); sfx.cube(); renderStage(); }
+            else if (a === 'clear') { G.draft = []; renderStage(); }
+            else if (a === 'place') act({ t: 'place', v: G.draft.slice().sort((x, y) => x - y) });
+            else if (a === 'next') { if (isRef()) { const s2 = GB.apply(st, G.hs, Math.max(0, meIdx()), { t: 'next' }, now(), rnd); if (s2) commit(s2); } }
+            else if (a === 'again') { if (G.mode === 'solo') soloStart(); else Room.hostStart(); }
+            else if (a === 'lobby') Room.hostLobby();
+            else if (a === 'home') goHome();
+        });
+
+        // ════════════════════════════════════════════════════════════
+        //  혼자 (봇과)
+        // ════════════════════════════════════════════════════════════
+        function show(view) {
+            $('v-home').hidden = view !== 'v-home';
+            $('v-play').hidden = view !== 'v-play';
+            document.body.classList.toggle('playing', view === 'v-play');
+            window.scrollTo(0, 0);
+        }
+        function soloStart() {
+            audio();
+            const players = [{ id: 'me', name: '나' }, ...BOTS.slice(0, G.soloN - 1).map((nm, k) => ({ id: `bot${k + 1}`, name: nm, bot: true }))];
+            G.mode = 'solo'; G.me = 'me'; G.sentKey = ''; G.hs = {}; G.draft = []; G.draftKey = '';
+            show('v-play');
+            $('solo-bar').hidden = false;
+            $('room-box').hidden = true;
+            take(GB.newGame(players, now(), rnd, { lv: G.soloLv }, G.hs));
+        }
+        function goHome() { G.st = null; initHome(); show('v-home'); }
+
+        // ════════════════════════════════════════════════════════════
+        //  방 — 방장 폰이 심판. 넣은 큐브와 낸 상자 자리는 방장만 알고, 각자에게 자기 것만 보낸다
+        // ════════════════════════════════════════════════════════════
+        const Room = (() => {
+            const R = { conn: null, roomId: '', me: '', host: false, members: [], hostOfflineAt: 0, graceMs: 60_000, pvKey: {}, helloAt: 0 };
+            const blank = (keep = {}) => ({ v: 1, phase: 'lobby', bots: keep.bots || 0, lv: keep.lv ?? 1, wins: keep.wins || {} });
+            const online = () => R.members.filter((m) => m.online !== false);
+            function valid(st) {
+                if (!st || typeof st !== 'object') return false;
+                if (st.phase === 'lobby') return Number.isFinite(st.bots);
+                return ['place', 'play', 'flip', 'result', 'over'].includes(st.phase) && Array.isArray(st.players) && Array.isArray(st.pair) && Array.isArray(st.pts) && Array.isArray(st.mw) && Array.isArray(st.played) && Array.isArray(st.rounds) && Array.isArray(st.hist);
+            }
+            function push(st) { R.conn?.setState(st); take(st); }
+            function hostId() { return R.members.find((x) => x.host)?.id; }
+            function send(m) {
+                const h = R.members.find((x) => x.host);
+                if (!h || h.online === false) { toast('방장이 자리를 비웠어요. 잠시 뒤 다시 해 주세요'); G.sentKey = ''; return; }
+                R.conn?.sendTo(h.id, m);
+            }
+            function hello() {
+                if (R.host || Date.now() - R.helloAt < 1500) return;
+                R.helloAt = Date.now();
+                send({ t: 'hello', g: G.st?.g });
+            }
+            function sendPvs(force = null, no = false) {
+                const st = G.st;
+                if (!R.host || !st?.players) return;
+                st.players.forEach((p, i) => {
+                    if (p.bot || p.id === R.me) return;
+                    const pv = GB.priv(G.hs, st, i);
+                    if (!pv) return;
+                    const key = JSON.stringify(pv);
+                    if (force !== p.id && R.pvKey[p.id] === key) return;
+                    R.pvKey[p.id] = key;
+                    R.conn?.sendTo(p.id, { pv, ...(no && force === p.id ? { no: 1 } : {}) });
+                });
+            }
+            function awayDelay(id) {
+                const m = R.members.find((x) => x.id === id);
+                return !m || m.online === false ? 5_000 : -1;
+            }
+            function lineup(st) {
+                const people = online().slice(0, GB.MAX).map((m) => ({ id: m.id, name: m.nickname }));
+                const nb = Math.max(0, Math.min(st.bots || 0, GB.MAX - people.length));
+                return [...people, ...BOTS.slice(0, nb).map((nm, k) => ({ id: `bot${k + 1}`, name: nm, bot: true }))];
+            }
+            function hostStart() {
+                if (!R.host) return;
+                const st = G.st || blank();
+                const ps = lineup(st);
+                if (ps.length < 2) { toast('2명 이상이어야 해요. 봇을 넣어 보세요'); return; }
+                G.draft = []; R.pvKey = {};
+                commit(GB.newGame(ps, now(), rnd, { bots: st.bots, wins: st.wins, lv: st.lv ?? 1 }, G.hs));
+            }
+            function hostLobby() { if (R.host) push(blank(G.st || {})); }
+            function setBots(d) {
+                const st = G.st;
+                if (!R.host || !st || st.phase !== 'lobby') return;
+                push({ ...st, bots: Math.max(0, Math.min(GB.MAX - Math.min(GB.MAX, online().length), (st.bots || 0) + d)) });
+            }
+            function setOpt(k, v) {
+                const st = G.st;
+                if (!R.host || !st || st.phase !== 'lobby') return;
+                push({ ...st, [k]: v });
+            }
+            function renderRoom() {
+                const st = G.st || blank();
+                const inGame = Boolean(st.players);
+                $('m-count').textContent = `방에 ${online().length}명`;
+                const botN = inGame ? st.players.filter((p) => p.bot).length : Math.min(st.bots || 0, Math.max(0, GB.MAX - online().length));
+                $('members').innerHTML = R.members.map((m) => `<li class="${m.online === false ? 'off' : ''}">${m.host ? '👑 ' : ''}${esc(m.nickname)}${m.id === R.me ? ' (나)' : ''}</li>`).join('')
+                    + (botN ? `<li class="bot">🤖 봇 ${botN}명</li>` : '');
+                $('lobby-box').hidden = inGame;
+                if (!inGame) {
+                    const total = Math.min(GB.MAX, online().length) + botN;
+                    $('lobby-hint').textContent = R.host ? `👑 내가 방장이에요. 지금 ${total}명이에요. 2~${GB.MAX}명이 할 수 있어요. 3명이면 2연승, 2명이면 먼저 2승이 우승이에요.` : `방장이 시작하면 같이 해요. 지금 ${total}명이에요.${botN ? ` 봇 난이도 ${GB.LV[st.lv ?? 1]}.` : ''}`;
+                    $('host-lobby').hidden = !R.host;
+                    $('bot-n').textContent = String(botN);
+                    $('host-start').disabled = total < 2;
+                    document.querySelectorAll('#room-lv [data-lv]').forEach((b) => b.classList.toggle('on', Number(b.dataset.lv) === (st.lv ?? 1)));
+                    $('game').hidden = true;
+                }
+                const hostM = R.members.find((m) => m.host);
+                $('claim-box').hidden = R.host || !hostM || hostM.online !== false || !R.hostOfflineAt || Date.now() - R.hostOfflineAt < R.graceMs;
+            }
+            function setStatus(text) { $('room-status').textContent = text; }
+            function loadHs() { try { G.hs = JSON.parse(localStorage.getItem(`${SLUG}:hs:${R.roomId}`) || '{}') || {}; } catch { G.hs = {}; } }
+            function ensureHs() {
+                const st = G.st;
+                if (!R.host || !st?.players || st.phase === 'over' || GB.live(G.hs, st)) return;
+                R.pvKey = {};
+                const s2 = GB.recover(st, G.hs, rnd, now());
+                if (s2) commit(s2);
+            }
+            function connect(roomId) {
+                G.mode = 'room'; G.st = null; G.pv = null; G.draft = []; G.draftKey = ''; G.sentKey = ''; G.hs = {};
+                R.roomId = roomId; R.pvKey = {};
+                loadHs();
+                $('room-box').hidden = false;
+                $('solo-bar').hidden = true;
+                $('game').hidden = true;
+                show('v-play');
+                R.conn = RoomClient.connect(roomId, {
+                    onWelcome(msg) {
+                        if (Number.isFinite(msg.now)) offset = msg.now - Date.now();
+                        R.me = msg.you.id; G.me = R.me;
+                        R.host = Boolean(msg.you.host);
+                        R.members = msg.room.members;
+                        R.graceMs = Number.isFinite(msg.hostGraceMs) ? msg.hostGraceMs : 60_000;
+                        R.hostOfflineAt = Number.isFinite(msg.hostOfflineMs) ? Date.now() - msg.hostOfflineMs : 0;
+                        if (valid(msg.state)) { G.seenEv = msg.state.ev?.at || 0; take(msg.state); ensureHs(); }
+                        else if (R.host) push(blank());
+                        render();
+                    },
+                    onMessage(data, from) {
+                        if (!data || typeof data !== 'object') return;
+                        if (!R.host) {
+                            if (from !== hostId()) return;
+                            if (data.pv && typeof data.pv === 'object') { G.pv = data.pv; render(); }
+                            if (data.no) { G.sentKey = ''; toast('지금은 할 수 없어요'); render(); }
+                            return;
+                        }
+                        const st = G.st;
+                        if (!st?.players || data.g !== st.g) return;
+                        const i = st.players.findIndex((p) => p.id === from);
+                        if (i < 0) return;
+                        if (data.t === 'hello') { R.pvKey[from] = ''; sendPvs(from); return; }
+                        if (data.turn !== st.turn) { sendPvs(from, true); return; }
+                        const s2 = GB.apply(st, G.hs, i, data, now(), rnd);
+                        if (s2) commit(s2); else sendPvs(from, true);
+                    },
+                    onState(st) { if (valid(st)) { if (st.turn !== G.st?.turn) G.sentKey = ''; take(st); } },
+                    onMembers(msg) {
+                        if (msg.type === 'member_joined') R.members = [...R.members.filter((m) => m.id !== msg.member.id), msg.member];
+                        if (msg.type === 'member_left') R.members = R.members.filter((m) => m.id !== msg.memberId);
+                        if (msg.type === 'presence') {
+                            R.members = R.members.map((m) => (m.id === msg.memberId ? { ...m, online: msg.online } : m));
+                            if (R.members.find((m) => m.id === msg.memberId)?.host) R.hostOfflineAt = msg.online ? 0 : Date.now();
+                            if (R.host && msg.online) sendPvs(msg.memberId);
+                        }
+                        render();
+                    },
+                    onHostChanged(msg) {
+                        R.members = R.members.map((m) => ({ ...m, host: m.id === msg.to }));
+                        R.host = msg.to === R.me;
+                        R.hostOfflineAt = 0;
+                        if (R.host) { loadHs(); R.pvKey = {}; toast('👑 이제 내가 방장이에요'); ensureHs(); sendPvs(); }
+                        render();
+                    },
+                    onStatus(status, reason) {
+                        setStatus({ connecting: '연결 중…', online: '🟢 연결됨', offline: '🔴 다시 연결하는 중', ended: '방이 닫혔어요' }[status] || '');
+                        if (status === 'ended' && reason !== 'replaced') toast('방이 닫혔어요');
+                    },
+                    onError(text) { toast(text); }
+                });
+            }
+            async function enter() {
+                audio();
+                const name = $('nick').value.trim();
+                const err = (m) => { $('home-error').textContent = m; };
+                if (!name) { err('이름을 적어 주세요.'); $('nick').focus(); return; }
+                err('');
+                try { localStorage.setItem(`${SLUG}:nick`, name); } catch { /* 무시 */ }
+                const btn = $('room-go');
+                btn.disabled = true;
+                try {
+                    const hashRoom = RoomClient.roomIdFromHash();
+                    if (hashRoom) {
+                        if (!RoomClient.hasJoined(hashRoom)) await RoomClient.join(hashRoom, name);
+                        connect(hashRoom);
+                    } else {
+                        const { room } = await RoomClient.create(SLUG, name, `${name}의 그라데이션 상자`);
+                        history.replaceState(null, '', `#room=${room.id}`);
+                        connect(room.id);
+                    }
+                } catch (e) {
+                    err(e.message || '방에 들어가지 못했어요.');
+                } finally {
+                    btn.disabled = false;
+                }
+            }
+            function leave() {
+                R.conn?.close();
+                R.conn = null; R.members = []; R.host = false;
+                G.mode = 'solo'; G.me = 'me'; G.pv = null; offset = 0;
+                history.replaceState(null, '', location.pathname + location.search);
+                goHome();
+            }
+            $('bot-minus').addEventListener('click', () => setBots(-1));
+            $('bot-plus').addEventListener('click', () => setBots(1));
+            $('room-lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (b) setOpt('lv', Number(b.dataset.lv)); });
+            $('host-start').addEventListener('click', hostStart);
+            $('claim').addEventListener('click', () => R.conn?.claimHost());
+            $('leave').addEventListener('click', leave);
+            $('share').addEventListener('click', async () => {
+                const url = RoomClient.shareUrl(R.roomId);
+                try {
+                    if (navigator.share) await navigator.share({ title: '그라데이션 상자', text: '색만 보고 맞붙는 숫자 상자 대결! 🎨', url });
+                    else { await navigator.clipboard.writeText(url); toast('🔗 링크를 복사했어요'); }
+                } catch { /* 취소 */ }
+            });
+            $('qr-toggle').addEventListener('click', () => {
+                const box = $('qr');
+                box.hidden = !box.hidden;
+                $('qr-toggle').textContent = box.hidden ? 'QR 보기' : 'QR 닫기';
+                if (!box.hidden && !box.childElementCount && window.QRCode) new QRCode(box, { text: RoomClient.shareUrl(R.roomId), width: 360, height: 360 });
+            });
+            return { enter, connect, push, send, hello, sendPvs, awayDelay, hostStart, hostLobby, renderRoom, isHost: () => G.mode === 'room' && R.host, id: () => R.roomId };
+        })();
+
+        function initHome() {
+            $('solo-n').textContent = String(G.soloN);
+            const wins = Number(lsGet(`${SLUG}:wins`)) || 0;
+            $('solo-hint').textContent = `${G.soloN === 3 ? '봇 2명과 3인전(2연승 우승)' : '봇 1명과 1:1(먼저 2승)'} · 난이도 ${GB.LV[G.soloLv]}${wins ? ` · 지금까지 ${wins}번 우승` : ''}`;
+            document.querySelectorAll('#solo-lv [data-lv]').forEach((b) => b.classList.toggle('on', Number(b.dataset.lv) === G.soloLv));
+            $('nick').value = lsGet(`${SLUG}:nick`) || '';
+            const invited = Boolean(RoomClient.roomIdFromHash());
+            $('home-room-title').textContent = invited ? '🎨 그라데이션 상자에 초대받았어요' : '🎨 각자 폰으로 하기';
+            $('room-go').textContent = invited ? '들어가기' : '방 만들기';
+            $('room-go').className = `btn ${invited ? 'btn-main' : 'btn-ghost'} btn-block`;
+            const home = $('v-home');
+            if (invited) home.prepend($('room-panel-home')); else home.prepend($('solo-panel'));
+        }
+        $('solo-minus').addEventListener('click', () => { G.soloN = Math.max(GB.MIN, G.soloN - 1); lsSet(`${SLUG}:n`, G.soloN); initHome(); });
+        $('solo-plus').addEventListener('click', () => { G.soloN = Math.min(GB.MAX, G.soloN + 1); lsSet(`${SLUG}:n`, G.soloN); initHome(); });
+        $('solo-lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; G.soloLv = Number(b.dataset.lv); lsSet(`${SLUG}:lv`, G.soloLv); initHome(); });
+        $('solo-go').addEventListener('click', soloStart);
+        $('solo-home').addEventListener('click', goHome);
+        $('room-go').addEventListener('click', Room.enter);
+        $('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') Room.enter(); });
+
+        setInterval(() => {
+            const st = G.st;
+            if (st?.players && isRef() && !$('v-play').hidden) {
+                const s2 = GB.tick(st, G.hs, now(), rnd, autoDelay);
+                if (s2) commit(s2);
+            }
+            if (G.st?.players && !$('v-play').hidden) renderTimer();
+            if (G.mode === 'room') Room.renderRoom();
+        }, 250);
+
+        window.addEventListener('hashchange', () => { if (!$('v-home').hidden) initHome(); });
+        initHome();
+        const hashRoom = RoomClient.roomIdFromHash();
+        if (hashRoom && RoomClient.hasJoined(hashRoom)) Room.connect(hashRoom);
+    </script>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "그라데이션 상자",
+ "goal": "상자 7개에 숫자 큐브를 몰래 넣고, 상자를 하나씩 맞대어 숫자가 큰 쪽이 1점을 얻어요. 7판 뒤 점수가 많으면 그 대결의 승리예요. 2명이면 먼저 2승, 3명이면 2연승한 사람이 우승해요.",
+ "steps": [
+  "상자 7개는 왼쪽부터 검정 · 은색 · 회색 · 흰색 · 회색 · 은색 · 검정이에요. 가운데로 갈수록 밝아요.",
+  "숫자 큐브는 0~9가 2개씩 있어요. 상자마다 1개씩, 모두 7개를 넣어요(5분).",
+  "넣는 규칙: 왼쪽에서 오른쪽으로 갈수록 숫자가 커져야 하고(같은 숫자는 나란히 둘 수 있어요), 7개의 합은 30 이하예요.",
+  "선이 상자 하나를 내요. 상대는 숫자는 못 보고 그 상자의 색만 봐요. 같은 색 상자가 2개씩 있어서 어느 쪽 상자인지도 몰라요.",
+  "상대도 상자 하나를 내고, 숫자가 큰 쪽이 1점을 얻어요. 이긴 사람이 다음 판의 선이에요. 비기면 점수 없이 선이 그대로예요.",
+  "판마다 누가 이겼는지만 알려 주고, 숫자는 대결이 끝나야 모두 공개돼요.",
+  "7판이 끝나면 점수가 많은 사람이 대결 승리. 동점이면 같은 둘이 큐브를 새로 넣고 다시 대결해요.",
+  "2명: 먼저 2번 이긴 사람이 우승. 3명: 한 명은 기다리고, 대결에서 이긴 사람이 기다리던 사람과 겨뤄요. 2연승하면 우승이에요(최대 9번 대결)."
+ ],
+ "tips": [
+  "합이 30뿐이라 큰 숫자를 많이 넣을 수 없어요. 0을 넣어 버리는 판을 만들면 다른 상자에 큰 수를 넣을 수 있어요.",
+  "흰색 상자는 1개뿐이라 상대가 흰색을 내면 가운데 숫자라는 걸 알 수 있어요.",
+  "작은 숫자로 선을 잡아 상대의 큰 큐브를 끌어내는 것도 방법이에요."
+ ],
+ "players": "봇과 2~3명 · 각자 폰 2~3명",
+ "time": "10~20분"
+}
+    </script>
+</body>
+
+</html>
