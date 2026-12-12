@@ -29,16 +29,26 @@
 - 파일명은 영문 소문자와 하이픈(`-`)으로만 구성된 **kebab-case**를 사용합니다. (예: `midpoint-finder.html`, `gold-ship.html`)
 
 ### 2.2 필수 리소스 포함
-모든 게임 페이지의 `<head>`에는 통일된 폰트와 디자인 시스템이 로드되어야 합니다:
+모든 게임 페이지는 아래 머리 부분을 갖춥니다. `node scripts/check-template.mjs`가 점검하고, 배포 build 잡에서도 돌아갑니다:
 ```html
-<link rel="stylesheet" href="../styles/pretendard.css">
-<link rel="stylesheet" href="../styles/design-system.css">
-<script src="../scripts/game-common.js"></script>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{게임 이름} - 미니게임 천국</title>
+    <meta name="description" content="{한두 문장 설명}">
+    <link rel="stylesheet" href="../styles/pretendard.css">
+    <link rel="stylesheet" href="../styles/design-system.css">
+    <link rel="stylesheet" href="../styles/game-common.css">
+    <script src="../scripts/game-common.js"></script>
+</head>
 ```
+- `maximum-scale=1.0, user-scalable=no`(확대 막기)는 여러 손가락·빠른 연타처럼 실시간 조작이 있는 게임에만 씁니다.
 
 ### 2.3 상단 헤더 및 네비게이션
 - 상단에는 메인 포털로 돌아갈 수 있는 `← 메인` 뒤로가기 버튼과 게임 제목을 배치합니다.
-- 게임 방법 설명(`?` 도움말 모달 또는 팝업)을 필수로 제공하여 누구나 규칙을 쉽게 이해할 수 있어야 합니다.
+  - 뒤로가기는 `location.href`를 부르는 버튼이 아니라 진짜 링크 `<a href="../index.html">`로 만듭니다. 새 게임은 `class="back-button"`(공용 모양)을 씁니다.
+- 게임 방법 설명(`?` 도움말)을 필수로 제공합니다. `</body>` 앞에 `<script type="application/json" id="game-rules">`로 규칙(title·goal·steps·tips·players·time)을 적으면 `game-common.js`가 `?` 버튼과 창을 만들어 줍니다.
 
 ### 2.4 오디오 & 하드웨어 센서 정책
 - 브라우저의 오디오 자동재생 제한 정책에 따라, `AudioContext`는 첫 사용자 터치/클릭 인터랙션 시 활성화(`audioCtx.resume()`)합니다.
@@ -118,6 +128,7 @@ Angular / Conventional Commits 규격을 따릅니다:
   ```bash
   node --check scripts/main.js
   node scripts/stamp-assets.mjs --check
+  node scripts/check-template.mjs
   ```
 
 ---
