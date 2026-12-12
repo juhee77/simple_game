@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>단어 온도계 - 미니게임 천국</title>
+    <meta name="description" content="출제자가 낸 힌트 단어의 온도(숨은 단어와 얼마나 가까운지)만 보고 숨은 단어를 맞히는 3~6명 추리 게임. 봇과 연습 또는 각자 폰으로.">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <script src="../scripts/game-common.js?v=6ae26142"></script>
+    <script src="../scripts/room-client.js?v=96b5c02a"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-1: #1a0f0c;
+            --bg-2: #241513;
+            --ink: #f4f6fb;
+            --muted: #a3acc2;
+            --accent: #fb923c;
+            --accent-2: #ea580c;
+            --up: #f87171;
+            --down: #60a5fa;
+            --good: #4ade80;
+            --bad: #f87171;
+            --line: rgba(255, 255, 255, .12);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            min-height: 100dvh;
+            margin: 0;
+            padding: max(.9rem, env(safe-area-inset-top)) 16px max(3rem, env(safe-area-inset-bottom));
+            background: radial-gradient(ellipse 120% 55% at 50% 0%, #7c2d12, transparent 70%), linear-gradient(180deg, var(--bg-1), var(--bg-2));
+            color: var(--ink);
+            font-family: var(--font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .wrap {
+            position: relative;
+            max-width: 560px;
+            margin: 0 auto;
+        }
+
+        .game-header {
+            text-align: center;
+            margin: 6px 0 10px;
+        }
+
+        .game-title {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--ink);
+        }
+
+        .game-description {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: .9rem;
+        }
+
+        body.playing .game-header {
+            display: none;
+        }
+
+        body.playing .back-button {
+            margin-bottom: 8px;
+        }
+
+        .panel {
+            margin-top: 12px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg, 18px);
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 1.02rem;
+        }
+
+        .hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: .9rem;
+            line-height: 1.55;
+        }
+
+        .txt {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 10px;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 255, 255, .2);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .btn {
+            min-height: 46px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 12px;
+            font: inherit;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            color: var(--ink);
+            touch-action: manipulation;
+        }
+
+        .btn:disabled {
+            opacity: .45;
+            cursor: default;
+        }
+
+        .btn-main {
+            background: linear-gradient(180deg, #fde68a, var(--accent-2));
+            color: #1c1204;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, .1);
+            border: 1px solid rgba(255, 255, 255, .16);
+        }
+
+        .btn-block {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-row .btn {
+            flex: 1;
+        }
+
+        .error {
+            min-height: 1.2em;
+            margin: 6px 0 0;
+            color: var(--bad);
+            font-size: .88rem;
+        }
+
+        .rule-mini {
+            margin: 0;
+            padding-left: 1.1em;
+            color: var(--muted);
+            font-size: .88rem;
+            line-height: 1.6;
+        }
+
+        .stepper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            margin: 10px 0 0;
+        }
+
+        .stepper button {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, .2);
+            background: rgba(255, 255, 255, .08);
+            color: var(--ink);
+            font: inherit;
+            font-size: 1.3rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .stepper div {
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .stepper div b {
+            font-size: 1.4rem;
+            color: var(--accent);
+        }
+
+        .opt {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .opt>span {
+            flex: none;
+            width: 4.6em;
+            color: var(--muted);
+            font-size: .85rem;
+            font-weight: 800;
+        }
+
+        .seg {
+            flex: 1;
+            display: flex;
+            gap: 4px;
+            padding: 3px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+        }
+
+        .seg button {
+            flex: 1;
+            min-height: 38px;
+            border: 0;
+            border-radius: 9px;
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-weight: 800;
+            font-size: .9rem;
+            cursor: pointer;
+        }
+
+        .seg button.on {
+            background: var(--accent);
+            color: #1c1204;
+        }
+
+        /* ── 진행 표시 ── */
+        .banner {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            margin: 0 -4px 10px;
+            padding: 8px 12px 9px;
+            border-radius: 14px;
+            background: rgba(15, 18, 24, .94);
+            border: 1px solid var(--line);
+            backdrop-filter: blur(6px);
+        }
+
+        .banner .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .banner b {
+            font-size: 1rem;
+        }
+
+        .banner span {
+            color: var(--muted);
+            font-size: .85rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bar {
+            height: 5px;
+            margin-top: 6px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .1);
+            overflow: hidden;
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            width: 100%;
+            background: var(--accent);
+            transform-origin: left;
+        }
+
+        .bar.late i {
+            background: var(--bad);
+        }
+
+        .ev {
+            margin: 6px 0 0;
+            min-height: 1.3em;
+            font-size: .86rem;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+
+        .ev.new {
+            animation: evIn .5s ease-out;
+        }
+
+        @keyframes evIn {
+            from {
+                color: var(--accent);
+                transform: translateY(4px);
+                opacity: .2;
+            }
+        }
+
+        /* ── 내 지갑 ── */
+        .wallet {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            text-align: center;
+        }
+
+        .wallet div {
+            padding: 8px 4px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .22);
+        }
+
+        .wallet small {
+            display: block;
+            color: var(--muted);
+            font-size: .74rem;
+            font-weight: 800;
+        }
+
+        .wallet b {
+            font-size: 1.02rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .say {
+            margin: 10px 0 0;
+            font-size: .95rem;
+            line-height: 1.5;
+        }
+
+        .say b {
+            color: var(--accent);
+        }
+
+        .tip {
+            margin: 8px 0 0;
+            color: var(--muted);
+            font-size: .84rem;
+            line-height: 1.5;
+        }
+
+
+        /* ── 테이블 ── */
+
+        /* ── 단어 온도계 ── */
+        .env {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .chip {
+            padding: 8px 12px;
+            border: 0;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, .12);
+            color: var(--ink);
+            font: inherit;
+            font-weight: 800;
+            font-size: .95rem;
+            cursor: pointer;
+        }
+
+        .chip.on {
+            background: var(--accent);
+            color: #2a0a06;
+        }
+
+        .chip.used {
+            opacity: .35;
+            text-decoration: line-through;
+        }
+
+        .chip.sm {
+            padding: 6px 10px;
+            font-size: .85rem;
+        }
+
+        .secret {
+            margin: 6px 0 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(251, 146, 60, .14);
+            text-align: center;
+            font-weight: 800;
+        }
+
+        .secret b {
+            font-size: 1.35rem;
+            color: #fdba74;
+        }
+
+        .ask {
+            position: relative;
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .ask .txt {
+            flex: 1;
+            margin: 0;
+        }
+
+        .ask .btn {
+            flex: none;
+            min-width: 84px;
+        }
+
+        .sug {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 8px;
+            min-height: 6px;
+        }
+
+        .book {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 8px;
+            padding: 8px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .25);
+        }
+
+        .book h4 {
+            margin: 8px 0 4px;
+            color: var(--muted);
+            font-size: .78rem;
+        }
+
+        .book h4:first-child {
+            margin-top: 0;
+        }
+
+        .book .env {
+            margin-top: 0;
+        }
+
+        .therm {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .therm li {
+            display: grid;
+            grid-template-columns: 1.6rem minmax(4.5rem, auto) 1fr 3rem;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 0;
+            border-top: 1px solid var(--line);
+            font-size: .92rem;
+        }
+
+        .therm li.stage {
+            display: block;
+            padding: 8px 0 2px;
+            border-top: 0;
+            color: var(--muted);
+            font-size: .76rem;
+            font-weight: 800;
+        }
+
+        .therm .k {
+            color: var(--muted);
+            font-size: .75rem;
+            text-align: right;
+        }
+
+        .therm .w {
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .therm .w small {
+            display: block;
+            color: var(--muted);
+            font-weight: 700;
+            font-size: .68rem;
+        }
+
+        .therm .tube {
+            height: 12px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .08);
+            overflow: hidden;
+        }
+
+        .therm .tube i {
+            display: block;
+            height: 100%;
+            border-radius: 99px;
+            transform-origin: left;
+            animation: fill .6s ease-out;
+        }
+
+        @keyframes fill {
+            from {
+                transform: scaleX(0);
+            }
+        }
+
+        .therm .d {
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+        }
+
+        .therm li.hot .w {
+            color: #fca5a5;
+        }
+
+        .therm li.auto .w::after {
+            content: ' 🔎';
+        }
+
+        .score-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .score-row:first-child {
+            border-top: 0;
+        }
+
+        .score-row.me b:first-child {
+            color: var(--accent);
+        }
+
+        .score-row .pts {
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .res {
+            list-style: none;
+            margin: 8px 0 0;
+            padding: 0;
+        }
+
+        .res li {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .res li.ok {
+            color: var(--good);
+            font-weight: 800;
+        }
+
+        .answer {
+            margin: 4px 0 8px;
+            text-align: center;
+            font-size: 1.05rem;
+            font-weight: 800;
+        }
+
+        .answer b {
+            font-size: 1.5rem;
+            color: #fdba74;
+        }
+
+        .log {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .log li {
+            padding: 6px 2px;
+            border-top: 1px solid var(--line);
+            font-size: .86rem;
+            line-height: 1.45;
+        }
+
+        .log li:first-child {
+            border-top: 0;
+            font-weight: 800;
+        }
+
+        .log li small {
+            color: var(--muted);
+        }
+
+        .res {
+            list-style: none;
+            margin: 10px 0 0;
+            padding: 0;
+        }
+
+        .res li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 4px;
+            border-top: 1px solid var(--line);
+            font-size: .9rem;
+        }
+
+        .res .nm {
+            flex: 1;
+            min-width: 0;
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .res .tag {
+            font-size: .76rem;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: rgba(74, 222, 128, .16);
+            color: var(--good);
+        }
+
+        .res .tag.out {
+            background: rgba(248, 113, 113, .16);
+            color: var(--bad);
+        }
+
+        .res li.me {
+            background: rgba(251, 191, 36, .1);
+            border-radius: 8px;
+        }
+
+        .boom {
+            animation: boom .6s ease-out;
+        }
+
+        @keyframes boom {
+            from {
+                transform: scale(1.6);
+                opacity: 0;
+            }
+        }
+
+        .members {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .members li {
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, .08);
+            font-size: .86rem;
+            font-weight: 700;
+        }
+
+        .members li.off {
+            opacity: .5;
+        }
+
+        .members li.bot {
+            color: var(--muted);
+        }
+
+        .room-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+        }
+
+        .room-head h3 {
+            margin: 0;
+        }
+
+        #room-status {
+            color: var(--muted);
+            font-size: .82rem;
+        }
+
+        #qr {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #fff;
+            text-align: center;
+        }
+
+        #qr img,
+        #qr canvas {
+            display: inline-block !important;
+            width: min(240px, 70vw);
+            height: auto;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: max(24px, env(safe-area-inset-bottom));
+            z-index: 50;
+            max-width: calc(100vw - 32px);
+            box-sizing: border-box;
+            padding: 10px 16px;
+            border-radius: 999px;
+            background: rgba(15, 18, 24, .96);
+            border: 1px solid rgba(255, 255, 255, .16);
+            font-weight: 700;
+            text-align: center;
+            opacity: 0;
+            transform: translate(-50%, 12px);
+            transition: opacity .2s, transform .2s;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .toast {
+                transition: none;
+            }
+
+            .ev.new {
+                animation: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <a href="../index.html" class="back-button">← 메인</a>
+        <header class="game-header">
+            <h1 class="game-title">🌡️ 단어 온도계</h1>
+            <p class="game-description">힌트 단어의 온도(가까운 정도)만 보고 숨은 단어를 맞혀요</p>
+        </header>
+
+        <!-- 처음 화면 -->
+        <section id="v-home">
+            <div class="panel" id="solo-panel">
+                <h3>🤖 봇과 연습</h3>
+                <p class="hint">나 + 봇으로 해요. 나도 한 번씩 출제자가 돼요.</p>
+                <div class="stepper">
+                    <button type="button" id="solo-minus" aria-label="인원 줄이기">−</button>
+                    <div><b id="solo-n">4</b>명</div>
+                    <button type="button" id="solo-plus" aria-label="인원 늘리기">+</button>
+                </div>
+                <div class="opt"><span>봇 실력</span>
+                    <div class="seg" id="solo-lv"><button type="button" data-lv="0">쉬움</button><button type="button" data-lv="1">보통</button><button type="button" data-lv="2">어려움</button></div>
+                </div>
+                <div class="opt"><span>바퀴</span>
+                    <div class="seg" id="solo-rr"><button type="button" data-rr="1">한 바퀴</button><button type="button" data-rr="2">두 바퀴 (2배)</button></div>
+                </div>
+                <button class="btn btn-main btn-block" id="solo-go" type="button">봇과 시작</button>
+            </div>
+            <div class="panel" id="room-panel-home">
+                <h3 id="home-room-title">🌡️ 각자 폰으로 하기</h3>
+                <p class="hint" id="home-room-hint">봉투 속 단어와 숨은 단어는 나만 봐야 해서 각자 폰으로 해요. 3~6명, 사람이 모자라면 방장이 봇을 넣을 수 있어요.</p>
+                <input class="txt" id="nick" maxlength="20" placeholder="내 이름" autocomplete="off">
+                <p class="error" id="home-error"></p>
+                <button class="btn btn-ghost btn-block" id="room-go" type="button">방 만들기</button>
+            </div>
+            <div class="panel">
+                <h3>📏 한눈에 보는 규칙</h3>
+                <ul class="rule-mini">
+                    <li>각자 <b>단어 5개가 든 봉투</b>를 받아요. 차례마다 출제자가 그중 하나를 <b>숨은 단어</b>로 골라요.</li>
+                    <li>출제자는 단어장에서 힌트 단어를 하나씩 내요. 힌트마다 숨은 단어와 얼마나 가까운지 <b>온도(°)</b>가 모두에게 보여요. <b>95° 이상</b>이 나오면 힌트 끝!</li>
+                    <li>나머지는 동시에 정답을 적어요. 맞히면 <b>맞힌 사람 +1</b>, 아무도 못 맞히면 <b>출제자 +1</b> 하고 2차(+2) · 3차(+3) 힌트로 이어가요.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 놀이 화면 -->
+        <section id="v-play" hidden>
+            <div id="game">
+                <div class="banner">
+                    <div class="row"><b id="ph"></b><span id="ph-time"></span></div>
+                    <div class="row" style="margin-top:2px"><span id="ph-sub"></span></div>
+                    <div class="bar" id="bar"><i id="bar-i"></i></div>
+                    <p class="ev" id="ph-ev" aria-live="polite"></p>
+                </div>
+                <div class="panel" id="act" aria-live="polite"></div>
+                <div class="panel" id="ask-panel" hidden>
+                    <div class="ask">
+                        <input class="txt" id="wq" maxlength="12" placeholder="단어 적기" autocomplete="off" enterkeyhint="send">
+                        <button class="btn btn-main" id="wsend" type="button">보내기</button>
+                    </div>
+                    <div class="sug" id="sug"></div>
+                    <button class="btn btn-ghost btn-block" id="book-toggle" type="button" style="margin-top:8px">📖 단어장 펼치기</button>
+                    <div class="book" id="book" hidden></div>
+                </div>
+                <div class="panel">
+                    <h3>🌡️ 온도계 <small style="color:var(--muted);font-weight:700">(힌트 · 🙋 틀린 추측 · 🔎 자동 공개)</small></h3>
+                    <ul class="therm" id="therm"></ul>
+                </div>
+                <div class="panel">
+                    <h3>📊 점수</h3>
+                    <div id="score"></div>
+                    <p class="hint" id="my-env" style="margin-top:8px"></p>
+                </div>
+                <div class="panel">
+                    <h3>📜 지금까지</h3>
+                    <ul class="log" id="log"></ul>
+                </div>
+            </div>
+
+            <div class="btn-row" id="solo-bar" hidden>
+                <button class="btn btn-ghost" id="solo-home" type="button">처음으로</button>
+            </div>
+
+            <div class="panel" id="room-box" hidden>
+                <div class="room-head">
+                    <h3>🌡️ <span id="m-count"></span></h3>
+                    <span id="room-status"></span>
+                </div>
+                <ul class="members" id="members"></ul>
+                <div id="lobby-box" hidden>
+                    <p class="hint" id="lobby-hint" style="margin-top:10px"></p>
+                    <div id="host-lobby" hidden>
+                        <div class="stepper">
+                            <button type="button" id="bot-minus" aria-label="봇 빼기">−</button>
+                            <div>🤖 봇 <b id="bot-n">0</b>명</div>
+                            <button type="button" id="bot-plus" aria-label="봇 넣기">+</button>
+                        </div>
+                        <div class="opt"><span>봇 실력</span>
+                            <div class="seg" id="room-lv"><button type="button" data-lv="0">쉬움</button><button type="button" data-lv="1">보통</button><button type="button" data-lv="2">어려움</button></div>
+                        </div>
+                        <div class="opt"><span>바퀴</span>
+                            <div class="seg" id="room-rr"><button type="button" data-rr="1">한 바퀴</button><button type="button" data-rr="2">두 바퀴 (2배)</button></div>
+                        </div>
+                        <button class="btn btn-main btn-block" id="host-start" type="button">▶ 시작</button>
+                    </div>
+                </div>
+                <div id="claim-box" hidden>
+                    <p class="hint" style="margin-top:10px">방장이 자리를 비웠어요. 이어받으면 내 폰이 진행을 맡아요.</p>
+                    <button class="btn btn-ghost btn-block" id="claim" type="button">👑 내가 방장 이어받기</button>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-ghost" id="share" type="button">🔗 초대 링크</button>
+                    <button class="btn btn-ghost" id="qr-toggle" type="button">QR 보기</button>
+                </div>
+                <div id="qr" hidden></div>
+                <button class="btn btn-ghost btn-block" id="leave" type="button">방 나가기</button>
+            </div>
+        </section>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => escapeHtml(String(s ?? ''));
+        const SLUG = 'word-thermometer';
+
+        // ════════════════════════════════════════════════════════════
+        //  규칙 엔진 (방장 폰이 심판)
+        //  방장만 아는 hs: 봉투 env, 쓴 단어 used, 숨은 단어 word, 이번 추측 guess
+        //  온도: 숨은 단어 기준으로 모든 단어를 가까운 순서로 세운 순위를 0~100°로 바꾼 값
+        // ════════════════════════════════════════════════════════════
+        // ENGINE-START
+        const TH = (() => {
+            const MIN = 3, MAX = 6, ENV = 5, HINT1 = 10, HINTN = 3, STAGES = 3, HOT = 95;
+            const TIME = { pick: 25_000, hint: 45_000, guess: 60_000, reveal: 6_500 };
+            const LV = ['쉬움', '보통', '어려움'];
+            // 봇이 정답을 고를 확률 [난이도][단계]
+            const SMART = [[0.12, 0.25, 0.4], [0.25, 0.45, 0.65], [0.4, 0.65, 0.85]];
+            // 단어장: 갈래/무리:무리 태그=단어:태그,태그;…|…
+            const DICT = '음식/과일:먹다,달다,열매=사과:빨강,둥글다,가을,나무,아삭;배:노랑,둥글다,가을,나무,아삭,물많다;포도:보라,송이,여름,덩굴,작다;딸기:빨강,봄,작다,씨앗;수박:초록,여름,크다,물많다,둥글다,줄무늬;참외:노랑,여름,줄무늬,아삭;복숭아:분홍,여름,부드럽다,털;귤:주황,겨울,작다,껍질,새콤;오렌지:주황,둥글다,껍질,새콤,외국;바나나:노랑,길다,껍질,부드럽다,열대,원숭이;레몬:노랑,새콤,껍질,외국;감:주황,가을,나무,부드럽다;망고:노랑,열대,부드럽다,외국;키위:초록,털,새콤,작다,외국;체리:빨강,작다,씨앗,외국,송이|음식/채소:먹다,밭,건강=당근:주황,길다,뿌리,토끼;감자:둥글다,땅속,뿌리,튀김;고구마:보라,땅속,달다,겨울,군것질;배추:초록,잎,김치,겨울;양파:둥글다,매콤,눈물,껍질;마늘:매콤,냄새,작다,양념;오이:초록,길다,아삭,여름,물많다;토마토:빨강,둥글다,여름,새콤,열매;고추:빨강,매콤,길다,양념;호박:노랑,크다,둥글다,가을,할로윈;버섯:산,갈색,숲,둥글다;옥수수:노랑,여름,알갱이,길다,팝콘;콩:작다,알갱이,둥글다,밭;시금치:초록,잎,건강|음식/한식:먹다,밥상,한국=김치:빨강,매콤,배추,발효,겨울;비빔밥:밥,섞다,그릇,고추장;불고기:고기,달다,구이;떡볶이:빨강,매콤,떡,분식,길거리;김밥:밥,김,소풍,분식,둥글다;라면:국물,면,뜨겁다,매콤,간편;된장찌개:국물,뜨겁다,발효,냄비;삼겹살:고기,구이,돼지,기름;냉면:면,차갑다,여름,국물;떡국:떡,국물,설날,새해,하양;만두:밀가루,속,찌다,설날;잡채:면,섞다,잔치,기름;미역국:국물,생일,바다,미역|음식/간식:먹다,달다,군것질=과자:바삭,봉지,짜다;초콜릿:갈색,녹다,밸런타인,카카오;사탕:작다,딱딱,알록달록;아이스크림:차갑다,여름,녹다,콘;케이크:생일,빵,크림,촛불,파티;빵:밀가루,굽다,아침,빵집;쿠키:굽다,바삭,밀가루,둥글다;도넛:둥글다,구멍,튀김,빵;팝콘:영화관,옥수수,고소,튀기다;젤리:말랑,알록달록,작다;떡:쌀,쫄깃,명절,하양;솜사탕:분홍,놀이공원,구름,녹다;붕어빵:겨울,길거리,팥,뜨겁다,물고기;피자:치즈,둥글다,배달,조각,외국;햄버거:빵,고기,패스트푸드,외국;치킨:고기,튀김,배달,닭,바삭|음식/음료:마시다,컵=물:투명,차갑다,건강,강;우유:하양,아침,소,고소;커피:갈색,카페,쓰다,뜨겁다,아침;주스:과일,달다,차갑다,새콤;콜라:탄산,갈색,달다,차갑다;녹차:초록,뜨겁다,잎,쓰다;코코아:갈색,달다,뜨겁다,겨울,카카오;식혜:달다,쌀,명절,차갑다;라테:카페,우유,커피,부드럽다|음식/재료:요리,주방=소금:하양,짜다,바다,알갱이;설탕:하양,달다,알갱이;간장:갈색,짜다,발효,양념;고추장:빨강,매콤,발효,양념;된장:갈색,발효,양념,냄새;기름:미끄럽다,튀김,고소;치즈:노랑,우유,고소,피자;버터:노랑,우유,부드럽다,빵;달걀:하양,둥글다,닭,아침;쌀:하양,밥,알갱이,농사;밥:하양,쌀,밥상,뜨겁다;고기:빨강,구이,단백질;생선:바다,구이,비리다,물고기;꿀:노랑,달다,벌,끈적;밀가루:하양,가루,빵,반죽|동물/반려동물:동물,털,귀엽다=강아지:멍멍,산책,충성,꼬리,집;고양이:야옹,발톱,꼬리,집,높은곳;햄스터:작다,쳇바퀴,볼,쥐;토끼:귀,깡충,당근,하양;앵무새:말하다,깃털,알록달록,새;금붕어:물,어항,주황,물고기;거북이:느리다,등껍질,물,오래살다|동물/야생동물:동물,숲,야생=호랑이:줄무늬,산,사납다,고양이,왕;사자:갈기,왕,초원,사납다,고양이;코끼리:크다,코,회색,초원,귀;기린:목,길다,초원,점무늬,크다;곰:크다,겨울잠,꿀,갈색,산;여우:꼬리,주황,영리하다,숲;늑대:무리,울다,달,사납다,개;원숭이:바나나,나무,장난,꼬리;판다:흑백,대나무,귀엽다,중국;캥거루:주머니,깡충,호주,초원;다람쥐:도토리,꼬리,작다,나무;사슴:뿔,숲,점무늬,빠르다;얼룩말:줄무늬,흑백,초원,말;하마:크다,물,입,회색|동물/새:새,날다,깃털=독수리:하늘,사냥,크다,발톱;참새:작다,짹짹,전깃줄,갈색;비둘기:공원,회색,평화,도시;펭귄:남극,얼음,흑백,걷다,헤엄;닭:꼬끼오,달걀,아침,농장;오리:물,꽥꽥,노랑,헤엄;부엉이:밤,눈,숲,지혜;까치:흑백,반가움,설날,나무;학:하양,다리,길다,우아|동물/바다생물:바다,물,헤엄=고래:크다,바다,물뿜다,포유류;상어:이빨,사납다,지느러미;돌고래:영리하다,점프,귀엽다;문어:다리,먹물,빨판;오징어:다리,먹물,구이;새우:작다,껍질,구부러짐,튀김;게:집게,옆걸음,껍질,모래;조개:껍질,모래,진주,갯벌;해파리:투명,쏘다,둥둥;불가사리:별,모래,다리|동물/곤충:곤충,작다,다리=나비:날다,꽃,알록달록,날개,봄;벌:꿀,쏘다,꽃,윙윙,노랑;개미:작다,부지런,땅,무리;모기:여름,밤,가렵다,피,윙윙;잠자리:날개,가을,하늘,날다;매미:여름,울다,나무,시끄럽다;거미:거미줄,다리,사냥;무당벌레:빨강,점무늬,둥글다;반딧불이:빛,밤,여름,날다|자연/날씨:날씨,하늘=비:물,우산,젖다,구름,장마;눈:하양,겨울,차갑다,눈사람,크리스마스;바람:시원,불다,날리다;구름:하양,하늘,둥둥,솜;햇빛:따뜻,밝다,여름,해;천둥:시끄럽다,번개,비,무섭다;번개:빛,천둥,비,빠르다;무지개:알록달록,비,하늘,일곱;안개:하양,흐림,아침,축축;태풍:바람,비,여름,강하다;우박:얼음,차갑다,떨어지다|자연/지형:자연,땅,풍경=산:높다,등산,나무,초록;바다:파랑,물,파도,짜다,여름;강:물,흐르다,다리,길다;호수:물,잔잔,둥글다;섬:바다,물,고립,여행;사막:모래,덥다,낙타,건조;숲:나무,초록,새,산책;폭포:물,떨어지다,시원,높다;동굴:어둡다,박쥐,산,돌;해변:모래,바다,여름,휴가;들판:넓다,풀,초록,바람;화산:불,용암,산,뜨겁다;빙하:얼음,차갑다,남극,녹다|자연/우주:우주,하늘,밤=해:빛,뜨겁다,낮,둥글다,노랑;달:밤,둥글다,노랑,토끼,보름;별:반짝,밤,작다,소원;지구:둥글다,파랑,우리,행성;우주선:날다,로켓,외계인,탐험;로켓:발사,빠르다,불;외계인:초록,이상하다,비행접시;은하수:별,강,반짝;행성:둥글다,돌다,태양|자연/식물:식물,초록,자라다=꽃:예쁘다,향기,선물,봄;장미:빨강,가시,사랑,향기,꽃;해바라기:노랑,해,크다,여름,꽃;벚꽃:분홍,봄,축제,나무,꽃;튤립:봄,알록달록,네덜란드,꽃;민들레:노랑,씨앗,날리다,봄,꽃;나무:크다,줄기,잎,숲;소나무:사계절,초록,바늘,산,나무;선인장:가시,사막,물적다;대나무:길다,초록,판다,마디;잔디:초록,공원,운동장,짧다;나뭇잎:초록,가을,단풍,떨어지다;단풍:빨강,가을,나뭇잎,산;씨앗:작다,심다,자라다|자연/계절:시간,때=봄:따뜻,꽃,새학기,벚꽃;여름:덥다,바다,방학,수박;가을:시원,단풍,추석,수확;겨울:춥다,눈,크리스마스,썰매;아침:해,일어나다,출근,밝다;밤:어둡다,달,별,잠;새벽:어둡다,조용,이르다;주말:쉬다,놀다,토요일;생일:케이크,선물,축하,촛불;방학:학교,쉬다,여름,겨울|생활/가구:집,방,물건=침대:잠,눕다,이불,방;의자:앉다,다리,책상;책상:공부,서랍,의자;소파:앉다,거실,푹신,쉬다;옷장:옷,문,방,크다;거울:비추다,얼굴,유리;시계:시간,벽,째깍,바늘;창문:유리,햇빛,바람,열다;문:열다,닫다,손잡이,집;이불:잠,따뜻,겨울,침대,푹신;베개:잠,머리,푹신,침대;전등:빛,밝다,스위치,밤;커튼:창문,천,햇빛|생활/주방:요리,주방,도구=냄비:끓이다,뜨겁다,국물;프라이팬:굽다,기름,둥글다,손잡이;칼:자르다,날카롭다,위험;숟가락:먹다,국물,밥;젓가락:먹다,두개,길다,반찬;접시:둥글다,그릇,반찬;컵:마시다,물,유리;냉장고:차갑다,보관,크다,전기;전자레인지:데우다,전기,버튼;밥솥:밥,쌀,전기,김;도마:칼,자르다,나무;주전자:물,끓이다,뜨겁다,차|생활/욕실:씻다,물,깨끗=비누:거품,향기,미끄럽다,손;칫솔:이,닦다,아침,치약;치약:이,닦다,칫솔,상쾌;수건:닦다,천,부드럽다,젖다;샴푸:머리,거품,향기;욕조:물,목욕,따뜻,쉬다;휴지:하양,닦다,종이,화장실;빗자루:쓸다,먼지,청소,마녀;청소기:먼지,청소,시끄럽다,전기;세탁기:빨래,돌다,옷,전기;쓰레기통:버리다,더럽다,냄새|생활/옷:입다,옷,천=티셔츠:여름,짧다,면;바지:다리,길다,청바지;치마:여자,짧다,예쁘다;코트:겨울,따뜻,길다,외투;패딩:겨울,따뜻,두껍다,외투,푹신;잠옷:잠,편하다,밤;교복:학교,학생,똑같다;양말:발,두개,신다,겨울;장갑:손,겨울,따뜻,두개;목도리:목,겨울,따뜻,길다;모자:머리,햇빛,쓰다;넥타이:목,회사,정장,길다;수영복:수영,여름,바다,물|생활/소품:물건,가지다,작다=우산:비,펴다,막대;가방:메다,넣다,학교,끈;지갑:돈,카드,주머니;안경:눈,보다,유리,코;신발:발,신다,걷다,두개;운동화:발,뛰다,운동,끈;반지:손가락,결혼,금,둥글다,보석;목걸이:목,보석,금,예쁘다;열쇠:열다,문,쇠,작다;선물:상자,포장,리본,축하,생일;상자:네모,담다,종이,택배|장소/도시:장소,건물,도시=학교:공부,학생,선생님,교실;병원:아프다,의사,간호사,주사;은행:돈,저금,통장,창구;우체국:편지,택배,우표;도서관:책,조용,공부,빌리다;마트:장보기,카트,물건,계산;편의점:24시간,간식,컵라면,가깝다;카페:커피,수다,공부,의자;식당:밥,먹다,메뉴,요리;영화관:영화,팝콘,어둡다,화면;경찰서:경찰,도둑,안전;소방서:불,소방관,빨강,사이렌;공원:나무,산책,벤치,잔디;놀이터:미끄럼틀,그네,아이,모래;아파트:높다,집,층,엘리베이터;공항:비행기,여행,외국,여권|장소/여행:여행,놀다,휴가=놀이공원:롤러코스터,회전목마,신나다,솜사탕;동물원:동물,구경,코끼리,기린;수족관:물고기,바다,유리,구경;박물관:옛날,유물,구경,조용;캠핑:텐트,숲,불,밤,별;호텔:잠,침대,여행,비싸다;수영장:물,수영,여름,튜브;스키장:눈,겨울,산,스키;온천:뜨겁다,물,쉬다,김;궁궐:옛날,왕,한국,기와|탈것/탈것:타다,이동,바퀴=자동차:도로,운전,바퀴,네개;버스:정류장,크다,손님,노선;지하철:땅속,역,빠르다,출근;기차:철도,역,길다,칙칙폭폭,여행;비행기:하늘,날다,공항,날개,여행;유람선:바다,물,항구,뜨다,여행;자전거:페달,두개,운동,공원;오토바이:두개,빠르다,헬멧,배달;택시:노랑,손님,요금,기사;트럭:짐,크다,무겁다;헬리콥터:날다,날개,돌다,하늘;소방차:빨강,불,사이렌,물;구급차:사이렌,병원,아프다,하양;경찰차:사이렌,경찰,도둑;킥보드:두개,바퀴,밀다,작다;열기구:하늘,둥둥,크다,불|직업/직업:일,사람,돈벌다=의사:병원,아프다,하양,가운,치료;간호사:병원,주사,돌보다;선생님:학교,가르치다,칠판,학생;경찰:도둑,안전,제복,경찰서;소방관:불,끄다,용감,소방서,헬멧;요리사:요리,주방,모자,식당;가수:노래,무대,마이크,인기;배우:연기,영화,드라마,인기;화가:그림,붓,물감,예술;농부:밭,농사,쌀,시골;어부:바다,생선,배,그물;조종사:비행기,하늘,날다,모자;과학자:실험,연구,가운,똑똑;작가:글,책,쓰다,상상;운동선수:운동,경기,메달,땀;택배기사:상자,배달,트럭,빠르다;미용사:머리,가위,자르다,미용실|몸/신체:몸,사람=머리:생각,위,머리카락,모자;눈동자:보다,두개,얼굴,안경,눈;코:냄새,얼굴,숨;입:먹다,말하다,이,얼굴;귀:듣다,두개,얼굴;손:잡다,다섯,손가락,장갑;발:걷다,신발,양말,다섯;다리:걷다,길다,뛰다,바지;심장:뛰다,사랑,빨강,피;이:씹다,하양,입,칫솔;머리카락:길다,자르다,미용실,머리;배꼽:배,가운데,작다;피:빨강,흐르다,상처,심장|몸/건강:병원,몸,아프다=감기:콧물,기침,겨울,열;열:뜨겁다,감기,이마;주사:아프다,병원,바늘,무섭다;약:먹다,낫다,쓰다,병원;반창고:상처,붙이다,작다;기침:감기,목,소리;상처:피,아프다,반창고;잠:눕다,꿈,밤,쉬다,침대;꿈:잠,밤,상상,이상하다|취미/운동:운동,땀,경기=축구:공,골,발,운동장,열한명;야구:공,방망이,홈런,투수;농구:공,골대,손,키;배구:공,네트,손,점프;수영:물,수영장,헤엄,수영복;달리기:뛰다,빠르다,운동장;태권도:발차기,띠,한국;줄넘기:줄,점프,뛰다;등산:산,걷다,높다,배낭;스키:눈,겨울,산,미끄럽다;볼링:공,핀,굴리다;골프:공,잔디,막대,넓다;탁구:공,작다,탁자,라켓|취미/음악:음악,소리,듣다=피아노:건반,흑백,크다,손가락;기타:줄,손가락,노래;바이올린:줄,활,클래식;드럼:두드리다,시끄럽다,박자;노래:부르다,가사,목소리,가수;마이크:소리,노래,무대;리코더:불다,학교,구멍;노래방:노래,마이크,친구,점수;콘서트:무대,가수,응원,환호|취미/놀이:놀다,재미,아이=공:둥글다,던지다,굴리다;인형:귀엽다,안다,장난감;퍼즐:조각,맞추다,생각;연:하늘,날리다,바람,줄;그네:놀이터,흔들다,타다;미끄럼틀:놀이터,내려가다,타다;눈사람:눈,겨울,하양,둥글다,당근;풍선:하늘,둥둥,터지다,알록달록,파티;게임:재미,화면,이기다,친구;윷놀이:설날,던지다,말,명절;카드:종이,섞다,네모;보드게임:판,주사위,친구|취미/문구:학교,공부,쓰다=연필:쓰다,지우개,깎다,길다,나무;지우개:지우다,작다,연필;공책:종이,쓰다,학교;가위:자르다,종이,날카롭다;풀:붙이다,끈적,종이;자:길다,재다,선;크레파스:그림,알록달록,칠하다;물감:그림,색,붓,섞다;붓:그림,물감,털;책:읽다,종이,이야기,도서관;편지:종이,쓰다,마음,우체국;달력:날짜,종이,벽,숫자|취미/이야기:이야기,보다,상상=영화:화면,영화관,배우,팝콘;드라마:텔레비전,배우,이야기,매주;만화:그림,재미,웹툰;동화:아이,옛날,공주,상상;마법:신기,지팡이,마법사,상상;유령:무섭다,밤,하양,투명;공주:왕,성,드레스,동화;왕:왕관,성,나라,궁궐;용:날다,불,전설,크다;보물:금,숨기다,지도,상자|기술/기기:전기,기계,화면=휴대폰:전화,화면,손,앱,메시지;컴퓨터:키보드,화면,인터넷,일;텔레비전:화면,거실,드라마,뉴스;카메라:사진,찍다,렌즈;이어폰:귀,소리,음악,줄;로봇:기계,움직이다,인공지능,미래;게임기:게임,화면,버튼;노트북:컴퓨터,접다,가방,화면;인터넷:연결,검색,와이파이;배터리:전기,충전,방전;리모컨:버튼,텔레비전,손|기분/감정:마음,느끼다=사랑:하트,빨강,좋아하다,마음;행복:웃음,기쁘다,좋다;슬픔:눈물,울다,파랑;화:빨강,소리,싸움;웃음:기쁘다,하하,행복;눈물:울다,슬픔,물;걱정:불안,생각,밤;용기:씩씩,용감,도전;우정:친구,함께,마음|기분/행사:날,축하,모이다=크리스마스:겨울,산타,선물,트리,눈;설날:새해,떡국,세배,한복,명절;추석:가을,송편,보름달,명절;결혼식:신부,반지,축하,하양;졸업식:학교,꽃다발,축하,사진;할로윈:호박,유령,사탕,변장;소풍:김밥,도시락,공원,놀다;운동회:학교,달리기,응원,운동장;파티:풍선,케이크,친구,축하;불꽃놀이:밤,하늘,터지다,축제|사회/돈:돈,사다=동전:둥글다,쇠,작다,저금통;지폐:종이,지갑,돈;저금통:동전,모으다,돼지;신용카드:결제,지갑,네모,카드;시장:물건,사다,사람,북적;가게:물건,팔다,사장;가격:숫자,비싸다,싸다;월급:회사,일,통장';
+            const D = { groups: [], words: [] };
+            DICT.split('|').forEach((blk) => {
+                const [head, body] = blk.split('=');
+                const [path, gt] = head.split(':');
+                const [d, n] = path.split('/');
+                D.groups.push({ d, n, tags: gt ? gt.split(',') : [] });
+                body.split(';').forEach((e) => { const [w, t] = e.split(':'); D.words.push({ w, g: D.groups.length - 1, tags: t ? t.split(',') : [] }); });
+            });
+        // 온도 = 숨은 단어와 가까운 순위를 0~100으로. 가까움 = 같은 무리·같은 갈래·특징 태그가 얼마나 겹치나
+        function build(D) {
+            const dom = D.groups.map((g) => g.d);
+            const T = D.words.map((x) => { const s = new Set([x.w, ...x.tags, ...D.groups[x.g].tags]); return s; });
+            const idx = new Map(D.words.map((x, i) => [x.w, i]));
+            const raw = (a, b) => {
+                if (a === b) return 2;
+                const A = T[a], B = T[b];
+                let n = 0;
+                for (const t of A) if (B.has(t)) n++;
+                const cos = n / Math.sqrt(A.size * B.size);
+                const wa = D.words[a], wb = D.words[b];
+                return 0.22 * (wa.g === wb.g ? 1 : 0) + 0.06 * (dom[wa.g] === dom[wb.g] ? 1 : 0) + 0.72 * cos;
+            };
+            const PTS = [[1, 99], [5, 95], [30, 75], [100, 45], [D.words.length, 3]];
+            const temp = (r) => {
+                for (let k = 1; k < PTS.length; k++) {
+                    const [r0, t0] = PTS[k - 1], [r1, t1] = PTS[k];
+                    if (r <= r1) return Math.round(t0 + ((t1 - t0) * (r - r0)) / (r1 - r0));
+                }
+                return 3;
+            };
+            const mix = (x) => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
+            const cache = new Map();
+            // 숨은 단어 h 기준 모든 단어의 온도 (h 자신은 100)
+            function temps(h) {
+                if (cache.has(h)) return cache.get(h);
+                const n = D.words.length;
+                const sc = [];
+                for (let i = 0; i < n; i++) if (i !== h) sc.push([i, raw(h, i), mix(h * 7919 + i)]);
+                sc.sort((x, y) => y[1] - x[1] || x[2] - y[2]);
+                const out = new Array(n);
+                out[h] = 100;
+                sc.forEach(([i], k) => { out[i] = temp(k + 1); });
+                cache.set(h, out);
+                return out;
+            }
+            return { idx, temps, raw };
+        }
+            const S = build(D);
+            const W = D.words.map((x) => x.w);
+            const NW = W.length;
+            const norm = (s) => String(s ?? '').replace(/\s+/g, '');
+            const find = (text) => S.idx.get(norm(text)) ?? -1;
+            const temp = (h, w) => S.temps(h)[w];
+            function suggest(text, k = 8) {
+                const q = norm(text);
+                if (!q) return [];
+                const a = [], b = [];
+                W.forEach((w, i) => { if (w.startsWith(q)) a.push(i); else if (w.includes(q)) b.push(i); });
+                return [...a, ...b].slice(0, k);
+            }
+            const cur = (st) => st.order[st.t % st.N];
+            const roundOf = (st) => Math.floor(st.t / st.N) + 1;
+            const live = (hs, st) => Boolean(hs && hs.g === st.g && Array.isArray(hs.env) && hs.env.length === st.N);
+            const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+            const say = (s, t, text) => { s.ev = { at: t, text }; };
+            // 이번 차례에 이미 나온 단어(힌트·공개된 추측)
+            function seen(st) {
+                const out = new Set(st.hints.map((h) => h.w));
+                st.res.forEach((r) => r.list.forEach((x) => { if (x.w >= 0) out.add(x.w); }));
+                return out;
+            }
+            function deal(hs, N, rnd) {
+                const all = shuffle([...Array(NW).keys()], rnd);
+                hs.env = [...Array(N)].map((_, i) => all.slice(i * ENV, i * ENV + ENV));
+                hs.used = [...Array(N)].map(() => []);
+                hs.word = -1; hs.guess = Array(N).fill(-1); hs.botAt = Array(N).fill(0); hs.goal = 5;
+            }
+            function newGame(players, t, rnd, keep = {}, hs = {}) {
+                const N = players.length;
+                const g = Math.floor(rnd() * 1e9) + 1;
+                for (const k of Object.keys(hs)) delete hs[k];
+                hs.g = g;
+                deal(hs, N, rnd);
+                const s = {
+                    v: 1, g, phase: 'pick', players, N, order: shuffle([...Array(N).keys()], rnd), R: keep.rr === 2 ? 2 : 1, rr: keep.rr === 2 ? 2 : 1,
+                    t: 0, s: 1, hints: [], res: [], word: -1, done: Array(N).fill(0), score: Array(N).fill(0), hist: [],
+                    at: t, dl: t + TIME.pick, turn: 1, bots: keep.bots || 0, lv: keep.lv ?? 1, wins: keep.wins || {}
+                };
+                say(s, t, `🎤 ${players[cur(s)].name} 차례 · 봉투에서 숨은 단어를 골라요`);
+                return s;
+            }
+            function priv(hs, st, i) {
+                if (!live(hs, st) || i < 0 || i >= st.N) return null;
+                return { g: st.g, t: st.t, env: hs.env[i].map((w) => ({ w, u: hs.used[i].includes(w) ? 1 : 0 })), word: i === cur(st) ? hs.word : -1, guess: hs.guess[i] };
+            }
+            function doPick(s, hs, w, t) {
+                const c = cur(s);
+                hs.word = w;
+                hs.used[c].push(w);
+                hs.goal = 0;
+                s.phase = 'hint'; s.s = 1; s.at = t; s.dl = t + TIME.hint; s.turn++;
+                say(s, t, `🎤 ${s.players[c].name}의 숨은 단어가 정해졌어요. 힌트를 기다려요`);
+                return s;
+            }
+            function closest(s, hs) {
+                const T = S.temps(hs.word), used = seen(s);
+                let best = -1;
+                for (let i = 0; i < NW; i++) if (i !== hs.word && !used.has(i) && (best < 0 || T[i] > T[best])) best = i;
+                return best;
+            }
+            function toGuess(s, hs, t, rnd) {
+                s.phase = 'guess'; s.done = Array(s.N).fill(0); s.at = t; s.dl = t + TIME.guess; s.turn++;
+                hs.guess = Array(s.N).fill(-1);
+                hs.botAt = s.players.map(() => 4000 + Math.floor(rnd() * 12_000));
+                return s;
+            }
+            function addHint(s, hs, w, t, rnd) {
+                const tp = temp(hs.word, w);
+                s.hints.push({ w, tp, s: s.s });
+                const k = s.hints.filter((h) => h.s === s.s && !h.auto).length;
+                const nm = s.players[cur(s)].name;
+                if (s.s === 1 && tp >= HOT) { say(s, t, `🔥 ${W[w]} ${tp}°! 힌트 끝, 이제 맞혀요`); return toGuess(s, hs, t, rnd); }
+                if (s.s === 1 && k >= HINT1) {
+                    const b = closest(s, hs);
+                    s.hints.push({ w: b, tp: temp(hs.word, b), s: 1, auto: 1 });
+                    say(s, t, `힌트 ${HINT1}개 안에 ${HOT}°가 없어서 가장 가까운 단어 '${W[b]}'를 공개해요`);
+                    return toGuess(s, hs, t, rnd);
+                }
+                if (s.s > 1 && k >= HINTN) { say(s, t, `${s.s}차 힌트 끝, 다시 맞혀요`); return toGuess(s, hs, t, rnd); }
+                s.at = t; s.dl = t + TIME.hint; s.turn++;
+                say(s, t, `${nm}의 힌트 '${W[w]}' ${tp}°`);
+                return s;
+            }
+            function reveal(s, hs, t) {
+                const c = cur(s), mult = roundOf(s);
+                const list = [];
+                for (let i = 0; i < s.N; i++) if (i !== c) { const w = hs.guess[i]; list.push({ i, w, tp: w >= 0 ? temp(hs.word, w) : null, ok: w === hs.word ? 1 : 0 }); }
+                const win = list.filter((x) => x.ok).map((x) => x.i);
+                const pts = s.s * mult;
+                s.res.push({ s: s.s, list, pts, win });
+                if (win.length) {
+                    win.forEach((i) => { s.score[i] += pts; });
+                    s.word = hs.word; s.next = 'turn';
+                    say(s, t, `🎯 정답 '${W[hs.word]}'! ${win.map((i) => s.players[i].name).join(', ')} +${pts}점`);
+                } else {
+                    s.score[c] += pts;
+                    s.next = s.s < STAGES ? 'stage' : 'turn';
+                    if (s.next === 'turn') s.word = hs.word;
+                    say(s, t, s.next === 'stage' ? `아무도 못 맞혀서 출제자 ${s.players[c].name} +${pts}점, ${s.s + 1}차 힌트로!` : `끝까지 못 맞혔어요. 정답은 '${W[hs.word]}' · 출제자 +${pts}점`);
+                }
+                s.phase = 'reveal'; s.at = t; s.dl = t + TIME.reveal; s.turn++;
+                return s;
+            }
+            function advance(s, hs, t) {
+                if (s.next === 'stage') {
+                    s.s++; s.phase = 'hint'; s.at = t; s.dl = t + TIME.hint; s.turn++;
+                    say(s, t, `${s.s}차 힌트: 출제자가 힌트를 ${HINTN}개 더 내요`);
+                    return s;
+                }
+                s.hist.push({ c: cur(s), w: s.word, s: s.s, win: s.res[s.res.length - 1]?.win || [] });
+                s.t++;
+                if (s.t >= s.N * s.R) {
+                    s.phase = 'over'; s.turn++; s.at = t;
+                    const top = Math.max(...s.score);
+                    s.top = s.score.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0);
+                    s.wins = { ...s.wins };
+                    s.top.forEach((i) => { const id = s.players[i].id; s.wins[id] = (s.wins[id] || 0) + 1; });
+                    say(s, t, `🏁 끝! ${s.top.map((i) => s.players[i].name).join(', ')} 우승`);
+                    return s;
+                }
+                s.phase = 'pick'; s.s = 1; s.hints = []; s.res = []; s.word = -1; s.next = ''; s.at = t; s.dl = t + TIME.pick; s.turn++;
+                hs.word = -1; hs.guess = Array(s.N).fill(-1);
+                say(s, t, `${roundOf(s) > 1 && s.t % s.N === 0 ? '2바퀴째(점수 2배)! ' : ''}🎤 ${s.players[cur(s)].name} 차례 · 숨은 단어를 골라요`);
+                return s;
+            }
+            function apply(st, hs, i, m, t, rnd = Math.random) {
+                if (!m || !live(hs, st) || st.phase === 'over') return null;
+                const s = structuredClone(st), c = cur(st), w = Number.isInteger(m.w) ? m.w : -1;
+                if (m.t === 'pick') {
+                    if (st.phase !== 'pick' || i !== c || !hs.env[i].includes(w) || hs.used[i].includes(w)) return null;
+                    return doPick(s, hs, w, t);
+                }
+                if (m.t === 'hint') {
+                    if (st.phase !== 'hint' || i !== c || w < 0 || w >= NW || w === hs.word || seen(st).has(w)) return null;
+                    return addHint(s, hs, w, t, rnd);
+                }
+                if (m.t === 'guess') {
+                    if (st.phase !== 'guess' || i === c || w < 0 || w >= NW) return null;
+                    hs.guess[i] = w; s.done[i] = 1;
+                    if (s.done.every((d, k) => d || k === c)) return reveal(s, hs, t);
+                    return s;
+                }
+                return null;
+            }
+            // ── 봇 ──
+            function botPick(hs, i, rnd) {
+                const left = hs.env[i].filter((w) => !hs.used[i].includes(w));
+                return left[Math.floor(rnd() * left.length)];
+            }
+            function botHint(st, hs, rnd) {
+                const T = S.temps(hs.word), used = seen(st);
+                const k = st.hints.filter((h) => h.s === st.s && !h.auto).length;
+                if (st.s === 1 && !hs.goal) hs.goal = 3 + Math.floor(rnd() * 5);
+                let lo, hi;
+                if (st.s === 1 && k + 1 >= hs.goal) { lo = HOT; hi = 99; }
+                else if (st.s === 1) { lo = Math.min(80, 15 + 11 * k); hi = Math.min(92, 45 + 11 * k); }
+                else { lo = 70; hi = 94; }
+                const ok = [];
+                for (let i = 0; i < NW; i++) if (i !== hs.word && !used.has(i) && T[i] >= lo && T[i] <= hi) ok.push(i);
+                if (ok.length) return ok[Math.floor(rnd() * ok.length)];
+                let best = -1;
+                for (let i = 0; i < NW; i++) if (i !== hs.word && !used.has(i) && (best < 0 || Math.abs(T[i] - (lo + hi) / 2) < Math.abs(T[best] - (lo + hi) / 2))) best = i;
+                return best;
+            }
+            // 단서(힌트·공개된 추측의 온도)와 가장 잘 맞는 후보 순서
+            function rankCands(st) {
+                const clues = st.hints.map((h) => [h.w, h.tp]);
+                st.res.forEach((r) => r.list.forEach((x) => { if (x.w >= 0 && !x.ok) clues.push([x.w, x.tp]); }));
+                const bad = new Set(clues.map((c) => c[0]));
+                const out = [];
+                for (let c = 0; c < NW; c++) {
+                    if (bad.has(c)) continue;
+                    const T = S.temps(c);
+                    let e = 0;
+                    for (const [w, tp] of clues) e += Math.abs(T[w] - tp);
+                    out.push([c, e]);
+                }
+                return out.sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+            }
+            function botGuess(st, rnd) {
+                const r = rankCands(st);
+                const p = SMART[st.lv ?? 1][st.s - 1];
+                if (rnd() < p) return r[0];
+                return r[1 + Math.floor(rnd() * Math.min(6, r.length - 1))];
+            }
+            function tick(st, hs, t, rnd, autoDelay) {
+                if (st.phase === 'over' || !live(hs, st)) return null;
+                const c = cur(st);
+                if (st.phase === 'pick') {
+                    const d = autoDelay(c, st);
+                    if (t >= st.dl || (d >= 0 && t >= st.at + Math.max(d, 1800))) return doPick(structuredClone(st), hs, botPick(hs, c, rnd), t);
+                    return null;
+                }
+                if (st.phase === 'hint') {
+                    const d = autoDelay(c, st);
+                    if (t >= st.dl || (d >= 0 && t >= st.at + Math.max(d, 2600))) return addHint(structuredClone(st), hs, botHint(st, hs, rnd), t, rnd);
+                    return null;
+                }
+                if (st.phase === 'guess') {
+                    let s = null;
+                    for (let i = 0; i < st.N; i++) {
+                        if (i === c || st.done[i]) continue;
+                        const d = autoDelay(i, st);
+                        if (st.players[i].bot ? t >= st.at + hs.botAt[i] : d > 0 && t >= st.at + d) {
+                            s = s || structuredClone(st);
+                            if (st.players[i].bot) hs.guess[i] = botGuess(st, rnd);
+                            s.done[i] = 1;
+                        }
+                    }
+                    const cur2 = s || st;
+                    if (t >= st.dl || cur2.done.every((d, k) => d || k === c)) return reveal(s || structuredClone(st), hs, t);
+                    return s;
+                }
+                if (st.phase === 'reveal' && t >= st.dl) return advance(structuredClone(st), hs, t);
+                return null;
+            }
+            // 방장이 바뀌어 숨은 정보가 없으면 이번 차례를 처음부터
+            function recover(st, hs, rnd, t) {
+                if (live(hs, st) || st.phase === 'over') return null;
+                for (const k of Object.keys(hs)) delete hs[k];
+                hs.g = st.g;
+                deal(hs, st.N, rnd);
+                const s = structuredClone(st);
+                s.phase = 'pick'; s.s = 1; s.hints = []; s.res = []; s.word = -1; s.next = ''; s.at = t; s.dl = t + TIME.pick; s.turn++;
+                say(s, t, '방장이 바뀌어 봉투를 새로 나누고 이번 차례를 다시 해요');
+                return s;
+            }
+            return { MIN, MAX, ENV, HINT1, HINTN, STAGES, HOT, TIME, LV, D, W, NW, find, temp, suggest, cur, roundOf, live, seen, newGame, priv, apply, tick, recover, botHint, botGuess, rankCands, closest };
+        })();
+        // ENGINE-END
+
+        // ════════════════════════════════════════════════════════════
+        //  소리·알림
+        // ════════════════════════════════════════════════════════════
+        let ac = null;
+        function audio() {
+            try {
+                ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                if (ac.state === 'suspended') ac.resume();
+            } catch { /* 소리 없이 진행 */ }
+        }
+        function beep(f, d = 0.12, type = 'sine', v = 0.14, when = 0) {
+            if (!ac) return;
+            try {
+                const t = ac.currentTime + when;
+                const o = ac.createOscillator();
+                const gn = ac.createGain();
+                o.type = type;
+                o.frequency.value = f;
+                gn.gain.setValueAtTime(v, t);
+                gn.gain.exponentialRampToValueAtTime(0.001, t + d);
+                o.connect(gn).connect(ac.destination);
+                o.start(t);
+                o.stop(t + d + 0.02);
+            } catch { /* 무시 */ }
+        }
+        function vibrate(p) {
+            if ('vibrate' in navigator && navigator.userActivation?.hasBeenActive !== false) { try { navigator.vibrate(p); } catch { /* 무시 */ } }
+        }
+        const sfx = {
+            tap: () => beep(720, 0.05, 'triangle', 0.07),
+            turn: () => { beep(660, 0.1, 'triangle', 0.1); beep(990, 0.16, 'triangle', 0.1, 0.1); vibrate(60); },
+            hint: (tp) => { beep(260 + tp * 9, 0.18, 'sine', 0.11); if (tp >= 95) { beep(1250, 0.2, 'triangle', 0.1, 0.12); vibrate([40, 30, 80]); } },
+            right: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.18, 'triangle', 0.11, i * 0.08)); vibrate([50, 30, 50]); },
+            wrong: () => { beep(330, 0.16, 'sawtooth', 0.06); beep(247, 0.24, 'sawtooth', 0.06, 0.14); },
+            end: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, 0.24, 'triangle', 0.12, i * 0.12)); }
+        };
+        let toastTimer = 0;
+        function toast(text) {
+            const el = $('toast');
+            el.textContent = text;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        //  화면
+        // ════════════════════════════════════════════════════════════
+        let offset = 0;
+        const now = () => Date.now() + offset;
+        const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+        const BOTS = ['🐿 다람', '🐰 토토', '🦔 꼬미', '🐻 보리', '🐥 콩이', '🦊 여울'];
+        const W = TH.W;
+        const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+        const G = { mode: 'solo', me: 'me', st: null, hs: {}, pv: null, soloN: 4, soloLv: 1, soloRr: 1, seenEv: 0, sentKey: '', pick: -1, book: false, turnKey: '', nHints: 0, nRes: 0 };
+        { const n = Number(lsGet(`${SLUG}:n`)); if (n >= TH.MIN && n <= TH.MAX) G.soloN = n; }
+        { const raw = lsGet(`${SLUG}:lv`), v = Number(raw); if (raw !== null && [0, 1, 2].includes(v)) G.soloLv = v; }
+        if (lsGet(`${SLUG}:rr`) === '2') G.soloRr = 2;
+        const meIdx = () => (G.st?.players ? G.st.players.findIndex((p) => p.id === G.me) : -1);
+        const isRef = () => G.mode === 'solo' || Room.isHost();
+        const nameOf = (i) => G.st?.players?.[i]?.name ?? '';
+        const autoDelay = (i, st) => (st.players[i].bot ? 0 : G.mode === 'room' ? Room.awayDelay(st.players[i].id) : -1);
+        const meTag = (i) => (G.mode === 'room' && i === meIdx() ? ' (나)' : '');
+        const tcolor = (tp) => `hsl(${Math.round(215 * (1 - Math.pow(Math.max(0, tp - 3) / 96, 1.6)))}, 85%, ${tp >= 95 ? 62 : 58}%)`;
+
+        function mine() {
+            const st = G.st;
+            if (!st?.players) return null;
+            if (isRef()) return TH.priv(G.hs, st, meIdx());
+            return G.pv && G.pv.g === st.g && G.pv.t === st.t ? G.pv : null;
+        }
+        function saveHs() {
+            if (G.mode === 'room') { try { localStorage.setItem(`${SLUG}:hs:${Room.id()}`, JSON.stringify(G.hs)); } catch { /* 무시 */ } }
+        }
+        function act(m) {
+            audio();
+            const st = G.st;
+            if (!st?.players) return;
+            if (isRef()) {
+                const s2 = TH.apply(st, G.hs, meIdx(), m, now(), rnd);
+                if (!s2) { toast('지금은 할 수 없어요'); render(); return; }
+                commit(s2);
+            } else {
+                G.sentKey = `${st.g}:${st.turn}:${m.t}:${m.w}`;
+                Room.send({ ...m, g: st.g, turn: st.turn });
+                render();
+            }
+        }
+        function commit(s) {
+            if (G.mode === 'room') { saveHs(); Room.push(s); Room.sendPvs(); }
+            else take(s);
+        }
+        function take(s) {
+            const prev = G.st;
+            G.st = s;
+            if (!s.players) { render(); return; }
+            const fresh = Boolean(s.ev && s.ev.at !== G.seenEv);
+            if (fresh) G.seenEv = s.ev.at;
+            const me = meIdx(), c = TH.cur(s);
+            const key = `${s.g}:${s.t}:${s.s}:${s.phase}`;
+            if (key !== G.turnKey) {
+                G.pick = -1; G.sentKey = '';
+                if (s.phase === 'hint' || s.phase === 'guess') { $('wq').value = ''; renderSug(); }
+                if ((s.phase === 'pick' && c === me) || (s.phase === 'guess' && c !== me && me >= 0)) sfx.turn();
+            }
+            G.turnKey = key;
+            if (prev?.players && prev.g === s.g && prev.t === s.t) {
+                const nh = s.hints.length, last = s.hints[nh - 1];
+                if (nh > (prev.hints?.length || 0) && last) sfx.hint(last.tp);
+                if (s.phase === 'reveal' && prev.phase !== 'reveal') {
+                    const r = s.res[s.res.length - 1];
+                    if (r.win.length) sfx.right(); else sfx.wrong();
+                }
+            }
+            if (s.phase === 'over' && prev?.phase !== 'over') { sfx.end(); if (me >= 0) markGameCompleted(SLUG); }
+            if (G.mode === 'room' && !isRef() && s.phase !== 'over' && (!G.pv || G.pv.g !== s.g || G.pv.t !== s.t)) Room.hello();
+            render();
+            if (fresh && prev) { const el = $('ph-ev'); el.classList.remove('new'); void el.offsetWidth; el.classList.add('new'); }
+        }
+
+        function render() {
+            const st = G.st;
+            if (!st || $('v-play').hidden) return;
+            const inGame = Boolean(st.players);
+            $('game').hidden = !inGame;
+            if (inGame) { renderBanner(); renderAction(); renderAsk(); renderTherm(); renderScore(); renderLog(); }
+            if (G.mode === 'room') Room.renderRoom();
+        }
+        function stageHints(st) { return st.hints.filter((h) => h.s === st.s && !h.auto).length; }
+        function renderBanner() {
+            const st = G.st, c = TH.cur(st), me = meIdx();
+            const turnNo = (st.t % st.N) + 1, rd = TH.roundOf(st);
+            const who = c === me ? '🎤 내가 출제자' : `🎤 ${nameOf(c)} 출제`;
+            $('ph').textContent = st.phase === 'over' ? '🏁 최종 결과' : `${st.R > 1 ? `${rd}바퀴(×${rd}) · ` : ''}${turnNo}/${st.N}번째 · ${who}`;
+            let sub = '';
+            if (st.phase === 'pick') sub = '봉투에서 숨은 단어 고르는 중';
+            else if (st.phase === 'hint') sub = st.s === 1 ? `1차 힌트 ${stageHints(st)}/${TH.HINT1} · ${TH.HOT}° 이상이면 끝` : `${st.s}차 힌트 ${stageHints(st)}/${TH.HINTN}`;
+            else if (st.phase === 'guess') sub = `${st.s}차 추측 · 맞히면 +${st.s * rd}점 · 낸 사람 ${st.done.filter(Boolean).length}/${st.N - 1}`;
+            else if (st.phase === 'reveal') sub = `${st.s}차 결과`;
+            $('ph-sub').textContent = sub;
+            $('ph-ev').textContent = st.ev?.text || '';
+            renderTimer();
+        }
+        function renderTimer() {
+            const st = G.st;
+            const on = st?.players && st.phase !== 'over' && st.dl;
+            $('bar').hidden = !on;
+            if (!on) { $('ph-time').textContent = ''; return; }
+            const left = Math.max(0, st.dl - now());
+            $('ph-time').textContent = `⏱ ${Math.ceil(left / 1000)}초`;
+            $('bar-i').style.transform = `scaleX(${left / Math.max(1, st.dl - st.at)})`;
+            $('bar').className = `bar${left < 8000 && st.phase !== 'reveal' ? ' late' : ''}`;
+        }
+        function renderAction() {
+            const st = G.st, me = meIdx(), c = TH.cur(st), pv = mine();
+            const box = $('act');
+            let h = '';
+            if (st.phase === 'pick') {
+                if (c === me && pv) {
+                    h = `<h3>📮 숨은 단어를 골라요</h3><p class="hint">내 봉투에서 하나 골라요. 다른 사람이 맞히기 어려울 것 같은 단어가 좋아요.</p>
+                        <div class="env">${pv.env.map((x) => `<button type="button" class="chip${x.u ? ' used' : ''}${G.pick === x.w ? ' on' : ''}" data-pick="${x.w}" ${x.u ? 'disabled' : ''}>${esc(W[x.w])}</button>`).join('')}</div>
+                        <button class="btn btn-main btn-block" type="button" data-act="pick" style="margin-top:10px" ${G.pick < 0 || G.sentKey ? 'disabled' : ''}>${G.sentKey ? '보냈어요…' : '이 단어로 할게요'}</button>`;
+                } else if (c === me) h = '<p class="hint">봉투를 받는 중…</p>';
+                else h = `<h3>⏳ 🎤 ${esc(nameOf(c))} 차례 · 숨은 단어 고르는 중</h3><p class="hint">힌트가 나오면 온도를 보고 숨은 단어를 맞혀요.</p>`;
+            } else if (st.phase === 'hint') {
+                if (c === me && pv && pv.word >= 0) {
+                    const need = st.s === 1 ? `${TH.HOT}° 이상이 나오면 힌트가 끝나요. ${TH.HINT1}개 안에 못 내면 가장 가까운 단어가 공개돼요. (${stageHints(st)}/${TH.HINT1})` : `${st.s}차 힌트를 ${TH.HINTN}개 내요. (${stageHints(st)}/${TH.HINTN})`;
+                    h = `<div class="secret">🤫 숨은 단어 <b>${esc(W[pv.word])}</b></div><p class="hint">${need} 온도는 내야 보여요.</p>`;
+                } else h = `<h3>⏳ ${esc(nameOf(c))}의 ${st.s}차 힌트를 기다려요</h3><p class="hint">온도가 높을수록 숨은 단어와 가까워요. 뜨거운 힌트들이 함께 가리키는 단어를 찾아요.</p>`;
+            } else if (st.phase === 'guess') {
+                if (c === me) h = `<h3>⏳ 모두 맞히는 중</h3><p class="hint">아무도 못 맞히면 내가 +${st.s * TH.roundOf(st)}점이에요. (${st.done.filter(Boolean).length}/${st.N - 1} 제출)</p>`;
+                else if (me >= 0) {
+                    const g = pv?.guess ?? -1;
+                    h = `<h3>✍️ ${st.s}차 추측: 숨은 단어는?</h3><p class="hint">${g >= 0 ? `'${esc(W[g])}'(으)로 냈어요. 공개 전까지 바꿀 수 있어요.` : '단어장에 있는 단어로 하나 적어요. 모두 내면 바로 공개돼요.'}</p>`;
+                }
+            } else if (st.phase === 'reveal') {
+                const r = st.res[st.res.length - 1];
+                h = `${st.word >= 0 ? `<p class="answer">정답 <b>${esc(W[st.word])}</b></p>` : ''}<h3>${r.win.length ? `🎯 ${r.win.map((i) => esc(nameOf(i))).join(', ')} +${r.pts}점` : `🙊 아무도 못 맞혔어요 · 출제자 +${r.pts}점`}</h3>
+                    <ul class="res">${r.list.map((x) => `<li class="${x.ok ? 'ok' : ''}"><span>${esc(nameOf(x.i))}${meTag(x.i)}</span><span>${x.w >= 0 ? `${esc(W[x.w])} ${x.ok ? '✅' : `${x.tp}°`}` : '— 안 냄'}</span></li>`).join('')}</ul>`;
+            } else if (st.phase === 'over') {
+                const ord = [...st.score.keys()].sort((a, b) => st.score[b] - st.score[a]);
+                const host = G.mode === 'solo' || Room.isHost();
+                h = `<h3>🏆 ${st.top.map((i) => esc(nameOf(i))).join(', ')} 우승!</h3>
+                    <ul class="res">${ord.map((i, k) => `<li class="${st.top.includes(i) ? 'ok' : ''}"><span>${k + 1}. ${esc(nameOf(i))}${meTag(i)}</span><span>${st.score[i]}점${G.mode === 'room' && st.wins?.[st.players[i].id] ? ` · 🏅${st.wins[st.players[i].id]}` : ''}</span></li>`).join('')}</ul>
+                    <div class="btn-row">${host ? `<button class="btn btn-main" type="button" data-act="again">🔁 다시 하기</button>` : '<p class="hint">방장이 다시 시작하면 같이 해요.</p>'}${G.mode === 'room' && Room.isHost() ? '<button class="btn btn-ghost" type="button" data-act="lobby">로비로</button>' : ''}${G.mode === 'solo' ? '<button class="btn btn-ghost" type="button" data-act="home">처음으로</button>' : ''}</div>`;
+            }
+            box.innerHTML = h;
+            box.hidden = !h;
+        }
+        function asking() {
+            const st = G.st, me = meIdx(), c = TH.cur(st);
+            if (!st?.players || me < 0) return '';
+            if (st.phase === 'hint' && c === me && mine()?.word >= 0) return 'hint';
+            if (st.phase === 'guess' && c !== me) return 'guess';
+            return '';
+        }
+        function renderAsk() {
+            const a = asking();
+            $('ask-panel').hidden = !a;
+            if (!a) return;
+            $('wq').placeholder = a === 'hint' ? '힌트 단어 (단어장에 있는 말)' : '정답 단어';
+            $('wsend').textContent = a === 'hint' ? '힌트 내기' : (mine()?.guess ?? -1) >= 0 ? '바꾸기' : '내기';
+            $('wsend').disabled = Boolean(G.sentKey) && !isRef();
+            $('book-toggle').textContent = G.book ? '📖 단어장 접기' : '📖 단어장 펼치기';
+            $('book').hidden = !G.book;
+            if (G.book && !$('book').childElementCount) renderBook();
+            if (G.book) markBook();
+        }
+        function renderSug() {
+            const ids = TH.suggest($('wq').value);
+            const used = G.st?.players ? TH.seen(G.st) : new Set();
+            $('sug').innerHTML = ids.map((i) => `<button type="button" class="chip sm${used.has(i) ? ' used' : ''}" data-w="${i}">${esc(W[i])}</button>`).join('');
+        }
+        function renderBook() {
+            const D = TH.D;
+            $('book').innerHTML = D.groups.map((g, gi) => `<h4>${esc(g.d)} · ${esc(g.n)}</h4><div class="env">${D.words.map((x, i) => (x.g === gi ? `<button type="button" class="chip sm" data-w="${i}">${esc(x.w)}</button>` : '')).join('')}</div>`).join('');
+        }
+        function markBook() {
+            const used = TH.seen(G.st);
+            $('book').querySelectorAll('[data-w]').forEach((b) => b.classList.toggle('used', used.has(Number(b.dataset.w))));
+        }
+        function sendWord() {
+            const a = asking();
+            if (!a) return;
+            const w = TH.find($('wq').value);
+            if (w < 0) { toast($('wq').value.trim() ? '단어장에 없는 단어예요. 아래 단어를 눌러 골라요' : '단어를 적어요'); return; }
+            if (a === 'hint') {
+                if (w === mine()?.word) { toast('숨은 단어는 힌트로 낼 수 없어요'); return; }
+                if (TH.seen(G.st).has(w)) { toast('이미 나온 단어예요'); return; }
+            }
+            act({ t: a, w });
+            $('wq').value = '';
+            renderSug();
+        }
+        function renderTherm() {
+            const st = G.st;
+            let h = '';
+            for (let s = 1; s <= st.s; s++) {
+                const hs = st.hints.filter((x) => x.s === s);
+                const rs = st.res.find((r) => r.s === s);
+                if (!hs.length && !rs) continue;
+                h += `<li class="stage">${s}차 힌트</li>`;
+                hs.forEach((x, k) => {
+                    h += `<li class="${x.tp >= TH.HOT ? 'hot' : ''}${x.auto ? ' auto' : ''}"><span class="k">${x.auto ? '' : k + 1}</span><span class="w">${esc(W[x.w])}</span><span class="tube"><i style="width:${x.tp}%;background:${tcolor(x.tp)}"></i></span><span class="d" style="color:${tcolor(x.tp)}">${x.tp}°</span></li>`;
+                });
+                if (rs) rs.list.filter((x) => x.w >= 0 && !x.ok).forEach((x) => {
+                    h += `<li><span class="k">🙋</span><span class="w">${esc(W[x.w])}<small>${esc(nameOf(x.i))}</small></span><span class="tube"><i style="width:${x.tp}%;background:${tcolor(x.tp)}"></i></span><span class="d" style="color:${tcolor(x.tp)}">${x.tp}°</span></li>`;
+                });
+            }
+            $('therm').innerHTML = h || '<li class="stage">아직 힌트가 없어요.</li>';
+        }
+        function renderScore() {
+            const st = G.st, me = meIdx(), c = TH.cur(st), pv = mine();
+            $('score').innerHTML = st.order.map((i) => `<div class="score-row${i === me ? ' me' : ''}"><b>${i === c && st.phase !== 'over' ? '🎤 ' : ''}${esc(nameOf(i))}${meTag(i)}${st.phase === 'guess' && i !== c ? (st.done[i] ? ' ✅' : ' ✍️') : ''}</b><span class="pts">${st.score[i]}점</span></div>`).join('');
+            $('my-env').innerHTML = pv && st.phase !== 'over' ? `📮 내 봉투: ${pv.env.map((x) => (x.u ? `<s>${esc(W[x.w])}</s>` : esc(W[x.w]))).join(' · ')}` : '';
+        }
+        function renderLog() {
+            const st = G.st;
+            $('log').innerHTML = st.hist.slice().reverse().map((e) => `<li>🎤 ${esc(nameOf(e.c))}의 <b>${esc(W[e.w])}</b> — ${e.win.length ? `${e.s}차에 ${e.win.map((i) => esc(nameOf(i))).join(', ')} 맞힘` : '끝까지 아무도 못 맞힘'}</li>`).join('') || '<li>아직 끝난 차례가 없어요.</li>';
+        }
+
+        $('act').addEventListener('click', (e) => {
+            const p = e.target.closest('[data-pick]');
+            if (p && !p.disabled) { audio(); G.pick = Number(p.dataset.pick); sfx.tap(); render(); return; }
+            const b = e.target.closest('[data-act]');
+            if (!b || b.disabled) return;
+            audio();
+            const a = b.dataset.act;
+            if (a === 'pick' && G.pick >= 0) act({ t: 'pick', w: G.pick });
+            else if (a === 'again') { if (G.mode === 'solo') soloStart(); else Room.hostStart(); }
+            else if (a === 'lobby') Room.hostLobby();
+            else if (a === 'home') goHome();
+        });
+        $('wq').addEventListener('input', renderSug);
+        $('wq').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendWord(); } });
+        $('wsend').addEventListener('click', sendWord);
+        const pickWord = (e) => {
+            const b = e.target.closest('[data-w]');
+            if (!b) return;
+            audio(); sfx.tap();
+            $('wq').value = W[Number(b.dataset.w)];
+            renderSug();
+        };
+        $('sug').addEventListener('click', pickWord);
+        $('book').addEventListener('click', pickWord);
+        $('book-toggle').addEventListener('click', () => { G.book = !G.book; renderAsk(); });
+
+        // ════════════════════════════════════════════════════════════
+        //  혼자
+        // ════════════════════════════════════════════════════════════
+        function show(view) {
+            $('v-home').hidden = view !== 'v-home';
+            $('v-play').hidden = view !== 'v-play';
+            document.body.classList.toggle('playing', view === 'v-play');
+            window.scrollTo(0, 0);
+        }
+        function soloStart() {
+            audio();
+            const players = [{ id: 'me', name: '나' }, ...BOTS.slice(0, G.soloN - 1).map((nm, k) => ({ id: `bot${k + 1}`, name: nm, bot: true }))];
+            G.mode = 'solo'; G.me = 'me'; G.hs = {}; G.sentKey = ''; G.pick = -1;
+            show('v-play');
+            $('solo-bar').hidden = false;
+            $('room-box').hidden = true;
+            take(TH.newGame(players, now(), rnd, { lv: G.soloLv, rr: G.soloRr }, G.hs));
+        }
+        function goHome() { G.st = null; initHome(); show('v-home'); }
+
+        // ════════════════════════════════════════════════════════════
+        //  방 — 방장 폰이 심판. 봉투·숨은 단어·추측은 방장만 알고 각자에게 따로 보낸다
+        // ════════════════════════════════════════════════════════════
+        const Room = (() => {
+            const R = { conn: null, roomId: '', me: '', host: false, members: [], hostOfflineAt: 0, graceMs: 60_000, pvKey: {}, helloAt: 0 };
+            const blank = (keep = {}) => ({ v: 1, phase: 'lobby', bots: keep.bots || 0, lv: keep.lv ?? 1, rr: keep.rr || 1, wins: keep.wins || {} });
+            const online = () => R.members.filter((m) => m.online !== false);
+            function valid(st) {
+                if (!st || typeof st !== 'object') return false;
+                if (st.phase === 'lobby') return Number.isFinite(st.bots);
+                return ['pick', 'hint', 'guess', 'reveal', 'over'].includes(st.phase) && Array.isArray(st.players) && Array.isArray(st.order) && Array.isArray(st.hints) && Array.isArray(st.res) && Array.isArray(st.score);
+            }
+            function push(st) { R.conn?.setState(st); take(st); }
+            function hostId() { return R.members.find((x) => x.host)?.id; }
+            function send(m) {
+                const h = R.members.find((x) => x.host);
+                if (!h || h.online === false) { toast('방장이 자리를 비웠어요. 잠시 뒤 다시 해 주세요'); G.sentKey = ''; return; }
+                R.conn?.sendTo(h.id, m);
+            }
+            function hello() {
+                if (R.host || Date.now() - R.helloAt < 1500) return;
+                R.helloAt = Date.now();
+                send({ t: 'hello', g: G.st?.g });
+            }
+            function sendPvs(force = null, no = false) {
+                const st = G.st;
+                if (!R.host || !st?.players) return;
+                st.players.forEach((p, i) => {
+                    if (p.bot || p.id === R.me) return;
+                    const pv = TH.priv(G.hs, st, i);
+                    if (!pv) return;
+                    const key = JSON.stringify(pv);
+                    if (force !== p.id && R.pvKey[p.id] === key) return;
+                    R.pvKey[p.id] = key;
+                    R.conn?.sendTo(p.id, { pv, ...(no && force === p.id ? { no: 1 } : {}) });
+                });
+            }
+            function awayDelay(id) {
+                const m = R.members.find((x) => x.id === id);
+                return !m || m.online === false ? 5_000 : -1;
+            }
+            function lineup(st) {
+                const people = online().slice(0, TH.MAX).map((m) => ({ id: m.id, name: m.nickname }));
+                const nb = Math.max(0, Math.min(st.bots || 0, TH.MAX - people.length));
+                return [...people, ...BOTS.slice(0, nb).map((nm, k) => ({ id: `bot${k + 1}`, name: nm, bot: true }))];
+            }
+            function hostStart() {
+                if (!R.host) return;
+                const st = G.st || blank();
+                const ps = lineup(st);
+                if (ps.length < TH.MIN) { toast(`${TH.MIN}명 이상이어야 해요. 봇을 넣어 보세요`); return; }
+                G.pick = -1; R.pvKey = {};
+                commit(TH.newGame(ps, now(), rnd, { bots: st.bots, wins: st.wins, lv: st.lv ?? 1, rr: st.rr || 1 }, G.hs));
+            }
+            function hostLobby() { if (R.host) push(blank(G.st || {})); }
+            function setBots(d) {
+                const st = G.st;
+                if (!R.host || !st || st.phase !== 'lobby') return;
+                push({ ...st, bots: Math.max(0, Math.min(TH.MAX - Math.min(TH.MAX, online().length), (st.bots || 0) + d)) });
+            }
+            function setOpt(k, v) {
+                const st = G.st;
+                if (!R.host || !st || st.phase !== 'lobby') return;
+                push({ ...st, [k]: v });
+            }
+            function renderRoom() {
+                const st = G.st || blank();
+                const inGame = Boolean(st.players);
+                $('m-count').textContent = `방에 ${online().length}명`;
+                const botN = inGame ? st.players.filter((p) => p.bot).length : Math.min(st.bots || 0, Math.max(0, TH.MAX - online().length));
+                $('members').innerHTML = R.members.map((m) => `<li class="${m.online === false ? 'off' : ''}">${m.host ? '👑 ' : ''}${esc(m.nickname)}${m.id === R.me ? ' (나)' : ''}</li>`).join('')
+                    + (botN ? `<li class="bot">🤖 봇 ${botN}명</li>` : '');
+                $('lobby-box').hidden = inGame;
+                if (!inGame) {
+                    const total = Math.min(TH.MAX, online().length) + botN;
+                    $('lobby-hint').textContent = R.host ? `👑 내가 방장이에요. 지금 ${total}명이에요. ${TH.MIN}~${TH.MAX}명이 할 수 있어요. 출제 순서는 무작위예요.` : `방장이 시작하면 같이 해요. 지금 ${total}명이에요. ${st.rr === 2 ? '두 바퀴(2바퀴째 2배)' : '한 바퀴'}.`;
+                    $('host-lobby').hidden = !R.host;
+                    $('bot-n').textContent = String(botN);
+                    $('host-start').disabled = total < TH.MIN;
+                    document.querySelectorAll('#room-lv [data-lv]').forEach((b) => b.classList.toggle('on', Number(b.dataset.lv) === (st.lv ?? 1)));
+                    document.querySelectorAll('#room-rr [data-rr]').forEach((b) => b.classList.toggle('on', Number(b.dataset.rr) === (st.rr || 1)));
+                    $('game').hidden = true;
+                }
+                const hostM = R.members.find((m) => m.host);
+                $('claim-box').hidden = R.host || !hostM || hostM.online !== false || !R.hostOfflineAt || Date.now() - R.hostOfflineAt < R.graceMs;
+            }
+            function setStatus(text) { $('room-status').textContent = text; }
+            function loadHs() { try { G.hs = JSON.parse(localStorage.getItem(`${SLUG}:hs:${R.roomId}`) || '{}') || {}; } catch { G.hs = {}; } }
+            function ensureHs() {
+                const st = G.st;
+                if (!R.host || !st?.players || st.phase === 'over' || TH.live(G.hs, st)) return;
+                R.pvKey = {};
+                const s2 = TH.recover(st, G.hs, rnd, now());
+                if (s2) commit(s2);
+            }
+            function connect(roomId) {
+                G.mode = 'room'; G.st = null; G.pv = null; G.pick = -1; G.sentKey = '';
+                R.roomId = roomId; R.pvKey = {};
+                loadHs();
+                $('room-box').hidden = false;
+                $('solo-bar').hidden = true;
+                $('game').hidden = true;
+                show('v-play');
+                R.conn = RoomClient.connect(roomId, {
+                    onWelcome(msg) {
+                        if (Number.isFinite(msg.now)) offset = msg.now - Date.now();
+                        R.me = msg.you.id; G.me = R.me;
+                        R.host = Boolean(msg.you.host);
+                        R.members = msg.room.members;
+                        R.graceMs = Number.isFinite(msg.hostGraceMs) ? msg.hostGraceMs : 60_000;
+                        R.hostOfflineAt = Number.isFinite(msg.hostOfflineMs) ? Date.now() - msg.hostOfflineMs : 0;
+                        if (valid(msg.state)) { G.seenEv = msg.state.ev?.at || 0; take(msg.state); ensureHs(); }
+                        else if (R.host) push(blank());
+                        render();
+                    },
+                    onMessage(data, from) {
+                        if (!data || typeof data !== 'object') return;
+                        if (!R.host) {
+                            if (from !== hostId()) return;
+                            if (data.pv && typeof data.pv === 'object') { if (data.pv.guess !== G.pv?.guess || data.pv.word !== G.pv?.word || data.pv.t !== G.pv?.t) G.sentKey = ''; G.pv = data.pv; render(); }
+                            if (data.no) { G.sentKey = ''; toast('지금은 할 수 없어요'); render(); }
+                            return;
+                        }
+                        const st = G.st;
+                        if (!st?.players || data.g !== st.g) return;
+                        const i = st.players.findIndex((p) => p.id === from);
+                        if (i < 0) return;
+                        if (data.t === 'hello') { R.pvKey[from] = ''; sendPvs(from); return; }
+                        if (data.turn !== st.turn) { sendPvs(from, true); return; }
+                        const s2 = TH.apply(st, G.hs, i, data, now(), rnd);
+                        if (s2) commit(s2); else sendPvs(from, true);
+                    },
+                    onState(st) { if (valid(st)) { if (st.turn !== G.st?.turn) G.sentKey = ''; take(st); } },
+                    onMembers(msg) {
+                        if (msg.type === 'member_joined') R.members = [...R.members.filter((m) => m.id !== msg.member.id), msg.member];
+                        if (msg.type === 'member_left') R.members = R.members.filter((m) => m.id !== msg.memberId);
+                        if (msg.type === 'presence') {
+                            R.members = R.members.map((m) => (m.id === msg.memberId ? { ...m, online: msg.online } : m));
+                            if (R.members.find((m) => m.id === msg.memberId)?.host) R.hostOfflineAt = msg.online ? 0 : Date.now();
+                            if (R.host && msg.online) sendPvs(msg.memberId);
+                        }
+                        render();
+                    },
+                    onHostChanged(msg) {
+                        R.members = R.members.map((m) => ({ ...m, host: m.id === msg.to }));
+                        R.host = msg.to === R.me;
+                        R.hostOfflineAt = 0;
+                        if (R.host) { loadHs(); R.pvKey = {}; toast('👑 이제 내가 방장이에요'); ensureHs(); sendPvs(); }
+                        render();
+                    },
+                    onStatus(status, reason) {
+                        setStatus({ connecting: '연결 중…', online: '🟢 연결됨', offline: '🔴 다시 연결하는 중', ended: '방이 닫혔어요' }[status] || '');
+                        if (status === 'ended' && reason !== 'replaced') toast('방이 닫혔어요');
+                    },
+                    onError(text) { toast(text); }
+                });
+            }
+            async function enter() {
+                audio();
+                const name = $('nick').value.trim();
+                const err = (m) => { $('home-error').textContent = m; };
+                if (!name) { err('이름을 적어 주세요.'); $('nick').focus(); return; }
+                err('');
+                try { localStorage.setItem(`${SLUG}:nick`, name); } catch { /* 무시 */ }
+                const btn = $('room-go');
+                btn.disabled = true;
+                try {
+                    const hashRoom = RoomClient.roomIdFromHash();
+                    if (hashRoom) {
+                        if (!RoomClient.hasJoined(hashRoom)) await RoomClient.join(hashRoom, name);
+                        connect(hashRoom);
+                    } else {
+                        const { room } = await RoomClient.create(SLUG, name, `${name}의 단어 온도계`);
+                        history.replaceState(null, '', `#room=${room.id}`);
+                        connect(room.id);
+                    }
+                } catch (e) {
+                    err(e.message || '방에 들어가지 못했어요.');
+                } finally {
+                    btn.disabled = false;
+                }
+            }
+            function leave() {
+                R.conn?.close();
+                R.conn = null; R.members = []; R.host = false;
+                G.mode = 'solo'; G.me = 'me'; G.pv = null; offset = 0;
+                history.replaceState(null, '', location.pathname + location.search);
+                goHome();
+            }
+            $('bot-minus').addEventListener('click', () => setBots(-1));
+            $('bot-plus').addEventListener('click', () => setBots(1));
+            $('room-lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (b) setOpt('lv', Number(b.dataset.lv)); });
+            $('room-rr').addEventListener('click', (e) => { const b = e.target.closest('[data-rr]'); if (b) setOpt('rr', Number(b.dataset.rr)); });
+            $('host-start').addEventListener('click', hostStart);
+            $('claim').addEventListener('click', () => R.conn?.claimHost());
+            $('leave').addEventListener('click', leave);
+            $('share').addEventListener('click', async () => {
+                const url = RoomClient.shareUrl(R.roomId);
+                try {
+                    if (navigator.share) await navigator.share({ title: '단어 온도계', text: '힌트 단어의 온도만 보고 숨은 단어를 맞혀요 🌡️', url });
+                    else { await navigator.clipboard.writeText(url); toast('🔗 링크를 복사했어요'); }
+                } catch { /* 취소 */ }
+            });
+            $('qr-toggle').addEventListener('click', () => {
+                const box = $('qr');
+                box.hidden = !box.hidden;
+                $('qr-toggle').textContent = box.hidden ? 'QR 보기' : 'QR 닫기';
+                if (!box.hidden && !box.childElementCount && window.QRCode) new QRCode(box, { text: RoomClient.shareUrl(R.roomId), width: 360, height: 360 });
+            });
+            return { enter, connect, push, send, hello, sendPvs, awayDelay, hostStart, hostLobby, renderRoom, isHost: () => G.mode === 'room' && R.host, id: () => R.roomId };
+        })();
+
+        function initHome() {
+            $('solo-n').textContent = String(G.soloN);
+            document.querySelectorAll('#solo-lv [data-lv]').forEach((b) => b.classList.toggle('on', Number(b.dataset.lv) === G.soloLv));
+            document.querySelectorAll('#solo-rr [data-rr]').forEach((b) => b.classList.toggle('on', Number(b.dataset.rr) === G.soloRr));
+            $('nick').value = lsGet(`${SLUG}:nick`) || '';
+            const invited = Boolean(RoomClient.roomIdFromHash());
+            $('home-room-title').textContent = invited ? '🌡️ 단어 온도계에 초대받았어요' : '🌡️ 각자 폰으로 하기';
+            $('room-go').textContent = invited ? '들어가기' : '방 만들기';
+            $('room-go').className = `btn ${invited ? 'btn-main' : 'btn-ghost'} btn-block`;
+            const home = $('v-home');
+            if (invited) home.prepend($('room-panel-home')); else home.prepend($('solo-panel'));
+        }
+        const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 무시 */ } };
+        $('solo-minus').addEventListener('click', () => { G.soloN = Math.max(TH.MIN, G.soloN - 1); lsSet(`${SLUG}:n`, G.soloN); initHome(); });
+        $('solo-plus').addEventListener('click', () => { G.soloN = Math.min(TH.MAX, G.soloN + 1); lsSet(`${SLUG}:n`, G.soloN); initHome(); });
+        $('solo-lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; G.soloLv = Number(b.dataset.lv); lsSet(`${SLUG}:lv`, G.soloLv); initHome(); });
+        $('solo-rr').addEventListener('click', (e) => { const b = e.target.closest('[data-rr]'); if (!b) return; G.soloRr = Number(b.dataset.rr); lsSet(`${SLUG}:rr`, G.soloRr); initHome(); });
+        $('solo-go').addEventListener('click', soloStart);
+        $('solo-home').addEventListener('click', goHome);
+        $('room-go').addEventListener('click', Room.enter);
+        $('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') Room.enter(); });
+
+        setInterval(() => {
+            const st = G.st;
+            if (st?.players && isRef() && !$('v-play').hidden) {
+                const s2 = TH.tick(st, G.hs, now(), rnd, autoDelay);
+                if (s2) commit(s2);
+            }
+            if (G.st?.players && !$('v-play').hidden) renderTimer();
+            if (G.mode === 'room') Room.renderRoom();
+        }, 250);
+
+        window.addEventListener('hashchange', () => { if (!$('v-home').hidden) initHome(); });
+        initHome();
+        const hashRoom = RoomClient.roomIdFromHash();
+        if (hashRoom && RoomClient.hasJoined(hashRoom)) Room.connect(hashRoom);
+    </script>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "단어 온도계",
+ "goal": "출제자가 낸 힌트 단어들의 온도(숨은 단어와 얼마나 가까운지)를 보고 숨은 단어를 맞혀요. 출제자일 때는 들키지 않게 힌트를 내요.",
+ "steps": [
+  "시작하면 각자 단어 5개가 든 봉투를 몰래 받아요. 모두 한 번씩(두 바퀴면 두 번) 출제자가 돼요.",
+  "출제자는 봉투에서 숨은 단어 하나를 골라요(25초).",
+  "1차 힌트: 출제자가 단어장에 있는 단어로 힌트를 하나씩 내요(한 개에 45초). 힌트마다 숨은 단어와의 온도가 모두에게 보여요. 같은 무리·비슷한 특징일수록 뜨거워요(가장 가까운 단어 99°, 숨은 단어마다 95° 이상은 딱 5개).",
+  "95° 이상이 나오면 힌트 끝. 10개 안에 95°를 못 내면 숨은 단어와 가장 가까운 단어가 🔎 자동으로 공개돼요.",
+  "추측: 출제자 말고 모두 60초 안에 단어장 단어로 정답을 하나 적어요. 모두 내면 바로 동시 공개돼요.",
+  "맞힌 사람은 모두 +1점. 아무도 못 맞히면 출제자 +1점, 그리고 2차 힌트 3개 → 다시 추측(맞히면 +2, 못 맞히면 출제자 +2) → 3차 힌트 3개 → 추측(+3)으로 이어가요.",
+  "틀린 추측도 온도와 함께 온도계에 🙋 로 남아서 다음 단서가 돼요.",
+  "두 바퀴로 하면 두 번째 바퀴는 점수가 2배예요. 끝나면 점수가 가장 높은 사람이 이겨요.",
+  "온도는 우리가 만든 단어장(400여 단어, 36개 무리, 특징 태그)으로 계산해요. 실제 사람 생각과 조금 다를 수 있어요."
+ ],
+ "tips": [
+  "출제자는 95°를 빨리 내야 하지만, 너무 뻔한 단어를 내면 바로 맞혀져요. 같은 무리의 애매한 단어를 노려 보세요.",
+  "뜨거운 힌트 여러 개가 함께 가리키는 단어를 찾아요. 차가운 힌트는 그 무리가 아니라는 단서예요.",
+  "단어장(📖)을 펼쳐서 무리별로 후보를 좁혀 보세요."
+ ],
+ "players": "3~6명 (봇과 연습 또는 각자 폰)",
+ "time": "10~25분"
+}
+    </script>
+</body>
+
+</html>
