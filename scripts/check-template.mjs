@@ -3,7 +3,7 @@
 // games/*.html이 머리 부분과 공통 요소를 빠뜨리지 않았는지 본다.
 //   node scripts/check-template.mjs          빠진 항목이 있으면 목록을 찍고 실패(1)로 끝남
 //   node scripts/check-template.mjs --list   항목별로 빠진 페이지 수만 요약
-// BLOCKED_GAMES(잠근 게임)는 메인으로 돌려보내므로 점검하지 않는다.
+// BLOCKED_GAMES·RETIRED_GAMES(닫거나 정리한 게임)는 메인·새 게임으로 보내므로 점검하지 않는다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,13 +11,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = path.join(root, 'games');
 const common = fs.readFileSync(path.join(root, 'scripts/game-common.js'), 'utf8');
-const blockBody = (common.match(/const BLOCKED_GAMES = \{([\s\S]*?)\n\};/) || [])[1] || '';
-const blocked = new Set([...blockBody.matchAll(/^\s*'([a-z0-9-]+)'\s*:/gm)].map(m => m[1]));
+const listOf = (name) => (common.match(new RegExp(`const ${name} = \\{([\\s\\S]*?)\\n\\};`)) || [])[1] || '';
+const blocked = new Set([...(listOf('BLOCKED_GAMES') + listOf('RETIRED_GAMES')).matchAll(/^\s*'([a-z0-9-]+)'\s*:/gm)].map(m => m[1]));
 
 // 템플릿에서 빼 주는 페이지 (이유를 꼭 적는다)
 const SKIP = {
-    'midpoint-mockup': '메인 카드가 없는 목업 (#181에서 지움)',
-    'neon-dual': 'air-hockey와 같은 게임 (#181에서 지움)',
 };
 
 const CHECKS = [
@@ -51,5 +49,5 @@ for (const [name, list] of missing) {
     if (process.argv.includes('--list')) console.log(`${list.length ? '✗' : '✓'} ${name}: ${list.length}`);
     else if (list.length) console.log(`✗ ${name} (${list.length}): ${list.join(' ')}`);
 }
-console.log(`게임 페이지 ${checked}개 점검 (잠금 ${blocked.size}개·예외 ${Object.keys(SKIP).length}개 제외) → ${bad ? `빠진 항목 ${bad}개` : '모두 템플릿과 같음'}`);
+console.log(`게임 페이지 ${checked}개 점검 → ${bad ? `빠진 항목 ${bad}개` : '모두 템플릿과 같음'}`);
 process.exit(bad ? 1 : 0);

@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const readList = (key) => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
     const writeList = (key, list) => { try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* 저장 실패는 무시 */ } };
 
-    // ── 닫아 둔 게임은 목록에서 아예 뺀다 (BLOCKED_GAMES, game-common.js) ──
+    // ── 닫거나 정리한 게임은 목록에서 아예 뺀다 (BLOCKED_GAMES·RETIRED_GAMES, game-common.js) ──
     const blocked = typeof isGameBlocked === 'function' ? isGameBlocked : () => false;
     const slugOf = (a) => ((a.getAttribute('href') || '').match(/games\/([a-z0-9-]+)\.html/) || [])[1];
     document.querySelectorAll('.game-card').forEach((card) => {
@@ -32,9 +32,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const closedSlug = new URLSearchParams(location.search).get('closed');
-    if (closedSlug && typeof BLOCKED_GAMES === 'object' && BLOCKED_GAMES[closedSlug]) {
+    const closedGame = closedSlug && ((typeof BLOCKED_GAMES === 'object' && BLOCKED_GAMES[closedSlug])
+        || (typeof RETIRED_GAMES === 'object' && RETIRED_GAMES[closedSlug]));
+    if (closedGame) {
         history.replaceState(null, '', location.pathname + location.hash);
-        const msg = `'${BLOCKED_GAMES[closedSlug].title}'은(는) 저작권 검토 중이라 잠시 닫아 두었어요.`;
+        const msg = BLOCKED_GAMES[closedSlug]
+            ? `'${closedGame.title}'은(는) 저작권 문제로 닫았어요.`
+            : `'${closedGame.title}'은(는) 게임 목록을 정리하면서 뺐어요. 다른 게임을 골라 주세요.`;
         setTimeout(() => (typeof gameAlert === 'function' ? gameAlert(msg) : alert(msg)), 300);
     }
 
