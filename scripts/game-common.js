@@ -1,10 +1,9 @@
 // Common logic for all games
 
-// ── 저작권 검토로 잠시 닫아 둔 게임 ─────────────────────────
-// 다른 게임의 고유 콘텐츠(설명서 문구·카드 구성)를 옮겼거나, 시판 보드게임의 규칙을 그대로 옮긴 게임이다.
+// ── 저작권 문제로 닫은 게임 ─────────────────────────────────
+// 다른 게임의 고유 콘텐츠(설명서 문구·카드 구성)를 옮겼거나, 시판 보드게임의 규칙·이름을 그대로 옮긴 게임이다.
 // (이름만 겹치던 게임은 이름을 바꿔 다시 열었다: 네온 추리극장·늑대가 사는 마을·두 글자 추리)
-// 목록에 있으면 게임 페이지로 직접 들어와도 메인으로 돌려보내고,
-// 메인 목록과 오늘의 도전에서도 빠진다. 문제를 고친 뒤 여기서 지우면 바로 다시 열린다.
+// 페이지 파일은 지웠다(#181). 예전 주소로 들어오면 404.html이 이 스크립트를 불러 메인으로 돌려보내고 안내한다.
 const BLOCKED_GAMES = {
     // 다른 게임의 문구·카드 구성을 그대로 옮김
     'bomb-defusal': { title: '폭탄 해체반', reason: 'Keep Talking and Nobody Explodes 설명서 규칙 문구를 옮겨 씀' },
@@ -16,17 +15,36 @@ const BLOCKED_GAMES = {
     'shadow-syndicate': { title: '그림자 상단', reason: '보드게임 7 Wonders Duel 구성 (3시대·카드 피라미드 드래프트·갈색 자원 카드)' },
     'agent-codebreaker': { title: '첩보원: 암호 해독', reason: '보드게임 Codenames Duet 규칙 그대로' },
     'arena-of-legends': { title: '아레나 오브 레전드', reason: '카드게임 Dominion / Star Realms 구성' },
-    'relics-of-greed': { title: '탐욕의 유적', reason: '보드게임 Skull 규칙 그대로' }
+    'relics-of-greed': { title: '탐욕의 유적', reason: '보드게임 Skull 규칙 그대로' },
+    'no-thanks': { title: '노 땡스!', reason: '보드게임 No Thanks! 이름과 규칙(3~35 카드·칩·연속 숫자 면제) 그대로' }
+};
+
+// ── 정리한 게임 (#181) ─────────────────────────────────────
+// 같은 게임이 하나 더 있거나, 목표·승패가 없을 만큼 얕거나, 다칠 위험이 있어 뺀 게임이다.
+// to가 있으면 예전 주소로 들어온 사람을 그 게임으로 바로 보내고, 없으면 메인에서 안내한다.
+const RETIRED_GAMES = {
+    'hangul-wordle': { title: '두 글자 추리', to: 'two-letter-guess' },   // 주소에서 상표를 빼려고 옮김
+    'neon-dual': { title: '네온 듀얼', to: 'air-hockey' },
+    'champagne-pop': { title: '네온 샴페인', to: 'gyro-bomb' },
+    'relay-drawing': { title: '5초 릴레이 드로잉', to: 'sketch-relay' },
+    'midpoint-mockup': { title: '중간 지점 찾기 목업', to: 'midpoint-finder' },
+    'card-battle': { title: '네온 카드 배틀' },
+    'word-chain': { title: '단어 연상 릴레이' },
+    'qr-garden': { title: '씨앗 코드 가든' },
+    'shake-it': { title: '네온 흔들기 대결' }
 };
 
 function isGameBlocked(slug) {
-    return Object.prototype.hasOwnProperty.call(BLOCKED_GAMES, slug);
+    return Object.prototype.hasOwnProperty.call(BLOCKED_GAMES, slug)
+        || Object.prototype.hasOwnProperty.call(RETIRED_GAMES, slug);
 }
 
-// 게임 페이지는 이 스크립트를 <head>에서 불러오므로, 본문이 그려지기 전에 메인으로 보낸다
+// 게임 페이지(또는 지운 게임 주소의 404.html)는 이 스크립트를 <head>에서 불러오므로, 본문이 그려지기 전에 보낸다
 (function redirectIfBlocked() {
     const m = location.pathname.match(/\/games\/([a-z0-9-]+)\.html$/);
-    if (m && isGameBlocked(m[1])) location.replace(`../index.html?closed=${m[1]}`);
+    if (!m || !isGameBlocked(m[1])) return;
+    const to = RETIRED_GAMES[m[1]] && RETIRED_GAMES[m[1]].to;
+    location.replace(to ? `${to}.html${location.search}${location.hash}` : `../index.html?closed=${m[1]}`);
 })();
 
 // ── 방문 통계 (Cloudflare Web Analytics) ──────────────────

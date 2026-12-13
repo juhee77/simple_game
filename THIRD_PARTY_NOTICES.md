@@ -16,7 +16,7 @@ every library, font and map tile is loaded at runtime from the public CDN or ser
 | mp4-muxer | 5.2.1 | `photo-travel-map.html`, `photo-slideshow.html`, `photo-booth.html` (loaded on demand when making an MP4 video) | MIT | https://github.com/Vanilagy/mp4-muxer |
 | jsPDF | 2.5.1 | `photo-book.html`, `photo-booth.html` (loaded on demand when making an A4 print PDF) | MIT | https://github.com/parallax/jsPDF |
 | QRCode.js | 1.0.0 | `qr-wifi.html` | MIT | https://github.com/davidshimjs/qrcodejs |
-| marked | 11.1.1 | Rules/guide text in 16 games (e.g. `bomb-defusal.html`, `project-lethe.html`) | MIT | https://github.com/markedjs/marked |
+| marked | 11.1.1 | Rules/guide text in 4 games (e.g. `project-lethe.html`, `luminous-lines.html`) | MIT | https://github.com/markedjs/marked |
 | Remix Icon | 3.5.0 | Icons in 24 games (e.g. `two-truths.html`, `yacht-dice.html`) | Apache-2.0 | https://github.com/Remix-Design/RemixIcon |
 
 Loaded from `cdnjs.cloudflare.com`, `cdn.jsdelivr.net` and `unpkg.com`.
