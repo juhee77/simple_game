@@ -318,6 +318,7 @@ simple_game/
 │   ├── room-client.js          # 방 서버 클라이언트 (여러 기기가 함께 하기)
 │   ├── walk-map.js             # 걷기 지도 공용 모듈 (숲 산책 · 놀이 광장)
 │   ├── stamp-assets.mjs        # 에셋 캐시 버스팅
+│   ├── check-template.mjs      # 게임 페이지 공통 템플릿 점검 (배포 때도 실행)
 │   └── add-metadata.js         # 메타데이터 관리
 ├── server/                     # 방(room) 서버 — Kotlin + Spring Boot (Pages에는 올라가지 않음)
 ├── workers/tree-api/           # 어드벤트 트리 서버 — Cloudflare Workers + D1 (Pages에는 올라가지 않음)
