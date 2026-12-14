@@ -33,6 +33,7 @@ function isGiftType(t) {
     return Boolean(m && m[1].length <= 16 && EMO_OK.test(m[1]) && PICTO.test(m[1]));
 }
 const MODES = new Set(['solo', 'couple', 'forest']);
+const PETS = new Set(['cat', 'dog', 'bunny']);   // 트리 밑 동물 친구 (안 고르면 고양이)
 const ID_RE = /^[0-9a-z]{6,20}$/;
 
 class HttpError extends Error {
@@ -188,6 +189,7 @@ function publicView(row, extra = {}) {
         opened: Boolean(st.opened),
         face: Number.isInteger(st.face) && st.face >= 0 && st.face < 360 ? st.face : 0,
         theme: THEMES.has(st.theme) ? st.theme : 'green',
+        pet: PETS.has(st.pet && st.pet.k) ? st.pet.k : 'cat',
         lights: Boolean((st.forest && st.forest.goalDone) || (Array.isArray(st.forests) && st.forests.some((f) => f && f.goalDone))),
         partnerId: row.partner_id || null,
         updatedAt: row.updated_at,

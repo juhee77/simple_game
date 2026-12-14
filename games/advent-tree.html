@@ -659,7 +659,36 @@
             overflow: visible;
         }
 
-        .pet.asleep .pet-body {
+        /* 짝꿍 화면의 좁은 칸, 숲 장면·숲 산책의 작은 동물 친구 */
+        .pet.duo-pet {
+            left: 0;
+            bottom: 16%;
+            width: 34%;
+        }
+
+        .pet-mini {
+            position: absolute;
+            left: -6%;
+            bottom: 14%;
+            width: 40%;
+            pointer-events: none;
+        }
+
+        .pet-mini svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            overflow: visible;
+        }
+
+        .walk-tree-pet {
+            left: 4%;
+            bottom: 6%;
+            width: 30%;
+        }
+
+        .pet.asleep .pet-body,
+        .pet-mini.asleep .pet-body {
             transform-origin: 44px 55px;
             animation: pet-breathe 3s ease-in-out infinite;
         }
@@ -668,6 +697,7 @@
             animation: pet-z 2.6s ease-in-out infinite;
         }
 
+        .pet-mini.awake .pet-tail,
         .pet.awake .pet-tail {
             transform-origin: 62px 46px;
             animation: pet-wag .5s ease-in-out infinite alternate;
@@ -708,7 +738,7 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .pet *, .pet { animation: none !important; }
+            .pet *, .pet, .pet-mini * { animation: none !important; }
         }
 
         .pet-pick {
@@ -2434,7 +2464,7 @@
  "tips": [
   "🎨 트리 색 버튼으로 초록·눈꽃·핑크·금빛 트리를 고를 수 있어요. 친구에게 장식을 받을수록 트리 밑에 선물 상자가 쌓여요.",
   "트리는 이 브라우저에만 저장돼요. 카톡 안 브라우저보다 사파리·크롬에서 키우는 걸 추천해요. 서버에 저장된 트리는 📲 다른 브라우저에서 이어 키우기 링크로 옮길 수 있어요.",
-  "트리 밑 동물 친구는 물을 주면 깨어나요. 눌러서 🐱·🐶·🐰로 바꿀 수 있고, 연속 3·7·14일에 담요·털모자·목도리가 생겨요.",
+  "트리 밑 동물 친구는 물을 주면 깨어나요. 눌러서 🐱·🐶·🐰로 바꿀 수 있고, 연속 3·7·14일에 담요·털모자·목도리가 생겨요. 친구·짝꿍·숲 멤버가 보는 내 트리에도 같이 나와요.",
   "트리 빈 곳을 두 번 톡 치면 가지의 눈이 우수수 떨어져요. 🔇 버튼으로 오르골과 장작 소리를 켤 수 있어요.",
   "폰을 바꾸거나 브라우저를 옮길 때는 💾 백업 코드를 써 주세요.",
   "링크는 주소의 # 뒤에만 들어가서 서버로 보내지지 않아요."
@@ -3813,13 +3843,17 @@
 
         // 스냅샷 v2: b + 단계(1) 전구(1) 별(1) 정면 각도(2) 테마(1) + [각도(2) 높이(2) 장식번호(2) 크기·기울기(1)]…
         // 이모지 장식이 있으면 첫 글자가 c: 장식번호 자리가 "z"+꾸밈 번호이고, 뒤에 글자 수(1) + 코드포인트마다 4글자가 붙는다.
+        // 동물 친구는 맨 끝에 장식 한 칸처럼 붙인다: "zz" + 연속 일수(2) + "p" + 종류(1) + 깨어 있음(1).
+        // 각도가 zz(360 넘음)라 예전 앱은 없는 장식으로 보고 건너뛴다.
         // 예전 형식(숫자로 시작, 칸 번호)도 읽는다.
         const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0').slice(-w);
         function snapOf(st) {
             let body = '';
             let emo = false;
             let artLeft = 4000;   // 링크가 너무 길어지지 않게 그림은 합쳐서 4000자까지
-            st.hung.slice(0, 40).forEach((o) => {
+            // 동물 친구: pet이 null이면(서버가 아직 안 알려 줌) 빼고, 안 고른 트리는 기본 고양이
+            const pk = st.pet === null ? null : PETS[st.pet?.k] ? st.pet.k : 'cat';
+            st.hung.slice(0, pk ? 39 : 40).forEach((o) => {
                 const ix = BY_ID[o.type]?.ix;
                 const m = ix == null ? emoOf(o.type) : null;
                 const art = ix == null && !m && ART_TYPE.test(o.type || '') && typeof o.art === 'string' && ART_RE.test(o.art) && o.art.length <= artLeft ? o.art : '';
@@ -3837,12 +3871,17 @@
                     emo = true;
                 } else body += b36(ix, 2) + zr.toString(36);
             });
+            if (pk) {
+                const today = Clock.today();
+                body += `zz${b36(Math.min(streakOf(st.waters, today), 1295), 2)}p${PET_KEYS.indexOf(pk)}${st.waters.includes(today) ? 1 : 0}`;
+            }
             return `${emo ? 'c' : 'b'}${stageOf(st.waters.length)}${anyGoal(st) ? 1 : 0}${starOf(st)}${b36(Tree3D.norm(st.face || 0), 2)}${Math.max(0, THEME_KEYS.indexOf(st.theme || 'green'))}${body}`;
         }
 
         function unsnap(s) {
             if (typeof s !== 'string') return null;
             const orns = [];
+            let pet = null;
             const src = (c) => (c.tier === 'gift' ? 'gift' : 'self');
             if (s[0] === 'b' || s[0] === 'c') {
                 if (s.length > (s[0] === 'c' ? 6000 : 1200) || !/^[bc][0-5][01][0-2][0-9a-z]{2}[0-3][0-9a-z]*$/.test(s)) return null;
@@ -3850,6 +3889,12 @@
                 let i = 7;
                 while (i < s.length && orns.length < 40) {
                     if (i + 7 > s.length) return null;
+                    if (s.startsWith('zz', i) && s[i + 4] === 'p') {
+                        const k = PET_KEYS[Number(s[i + 5])];
+                        if (k) pet = { k, streak: parseInt(s.slice(i + 2, i + 4), 36), awake: s[i + 6] === '1' };
+                        i += 7;
+                        continue;
+                    }
                     const a = parseInt(s.slice(i, i + 2), 36);
                     const h = parseInt(s.slice(i + 2, i + 4), 36);
                     const zr = parseInt(s[i + 6], 36);
@@ -3877,7 +3922,7 @@
                     const c = ornDef(type);
                     if (c && a < 360 && h <= 1000 && z <= 2) orns.push({ a, h, z, r: ((zr % 11) - 5) * 6, type, src: src(c), ...(art ? { art } : {}) });
                 }
-                return { stage: Number(s[1]), lights: s[2] === '1', star: Number(s[3]), face: Math.min(359, parseInt(s.slice(4, 6), 36)), theme: THEME_KEYS[Number(s[6])], orns, boxes: orns.filter((o) => o.src === 'gift').length, mood: 'normal' };
+                return { stage: Number(s[1]), lights: s[2] === '1', star: Number(s[3]), face: Math.min(359, parseInt(s.slice(4, 6), 36)), theme: THEME_KEYS[Number(s[6])], orns, boxes: orns.filter((o) => o.src === 'gift').length, mood: 'normal', pet };
             }
             if (!/^[0-5][01][0-2](?:[0-9a-t][0-9a-z]{2}){0,30}$/.test(s)) return null;
             for (let i = 3; i < s.length; i += 3) {
@@ -4136,7 +4181,7 @@
         // 공개 보기(서버) → 지금 그림 코드가 쓰는 스냅샷 문자열
         function snapFromView(v) {
             const hung = (v.hung || []).map((o) => fixOrn(regArt({ ...o }))).filter(Boolean);
-            return snapOf({ waters: v.waters || [], hung, face: Number(v.face) || 0, theme: THEMES[v.theme] ? v.theme : 'green', opened: Boolean(v.opened), forests: [{ id: 'x', goalDone: Boolean(v.lights) }] });
+            return snapOf({ waters: v.waters || [], hung, face: Number(v.face) || 0, theme: THEMES[v.theme] ? v.theme : 'green', opened: Boolean(v.opened), forests: [{ id: 'x', goalDone: Boolean(v.lights) }], pet: PETS[v.pet] ? { k: v.pet } : null });
         }
 
         // 숲은 서버에 있으면 합류, 없으면(링크 방식으로 만든 숲) 같은 아이디로 만든다
@@ -4633,12 +4678,13 @@
         </div>`;
 
         // ── 트리 밑 동물 친구 (#89) ── 물을 주기 전엔 새근새근 자고, 물을 주면 깨어나 꼬리를 흔든다.
-        // 연속 물 주기 3·7·14일에 담요 → 털모자 → 목도리. 기기에만 두는 꾸밈이라 서버·링크에는 안 나간다.
+        // 연속 물 주기 3·7·14일에 담요 → 털모자 → 목도리. 친구가 보는 트리(링크·서버 보기·짝꿍·숲)에도 같이 나온다.
         const PETS = {
             cat: { e: '🐱', name: '고양이', body: '#f2a65a', dark: '#c97a35', inner: '#fbd3a8' },
             dog: { e: '🐶', name: '강아지', body: '#d8b48a', dark: '#9a6b45', inner: '#f3dcc0' },
             bunny: { e: '🐰', name: '토끼', body: '#f4f1ee', dark: '#c9c1ba', inner: '#f9c6d2' }
         };
+        const PET_KEYS = Object.keys(PETS);   // 스냅샷에는 순서 번호로 들어가니 순서를 바꾸지 말 것
         const PET_LINES = ['오늘도 와 줬네!', '트리가 쑥쑥 자라요 🌲', '캡슐에서 뭐가 나올까?', '헤헤, 따뜻하다', '크리스마스까지 같이 키우자!'];
         const petKind = () => (PETS[S.pet?.k] ? S.pet.k : 'cat');
         function petSvg(k, awake, streak) {
@@ -4671,13 +4717,22 @@
                 ${awake ? '<text class="pet-heart" x="38" y="16" font-size="11">💗</text>' : '<text class="pet-z" x="36" y="22" font-size="9" fill="#fef3c7" font-weight="800">z<tspan font-size="7" dy="-4">z</tspan></text>'}
             </svg>`;
         }
-        function petHtml() {
+        function myPet() {
             const today = Clock.today();
-            const awake = S.waters.includes(today);
-            const streak = streakOf(S.waters, today);
-            const k = petKind();
-            return `<button class="pet ${awake ? 'awake' : 'asleep'} ${UI.petWake ? 'waking' : ''}" data-act="pet" type="button" aria-label="${PETS[k].name} (${awake ? '깨어 있어요' : '자고 있어요'})">${petSvg(k, awake, streak)}</button>`;
+            return { k: petKind(), awake: S.waters.includes(today), streak: streakOf(S.waters, today) };
         }
+        function petHtml(cls = '') {
+            const { k, awake, streak } = myPet();
+            return `<button class="pet mine-pet ${awake ? 'awake' : 'asleep'} ${UI.petWake ? 'waking' : ''} ${cls}" data-act="pet" type="button" aria-label="${PETS[k].name} (${awake ? '깨어 있어요' : '자고 있어요'})">${petSvg(k, awake, streak)}</button>`;
+        }
+        // 친구 트리의 동물 친구: 스냅샷(v.pet)에 실려 온 모습 그대로. 누르면 누구네 친구인지만 알려 준다
+        function otherPetHtml(v, name, cls = '') {
+            const p = v?.pet;
+            if (!p || !PETS[p.k]) return '';
+            return `<button class="pet ${p.awake ? 'awake' : 'asleep'} ${cls}" data-act="pet-other" data-k="${p.k}" data-s="${p.streak}" data-w="${p.awake ? 1 : 0}" data-name="${esc(name)}" type="button" aria-label="${esc(name)}의 ${PETS[p.k].name} (${p.awake ? '깨어 있어요' : '자고 있어요'})">${petSvg(p.k, p.awake, p.streak)}</button>`;
+        }
+        // 숲 장면·숲 산책의 작은 동물 친구 (누르는 건 트리 쪽이라 그림만)
+        const petMini = (p, cls) => (p && PETS[p.k] ? `<i class="${cls} pet-mini ${p.awake ? 'awake' : 'asleep'}" aria-hidden="true">${petSvg(p.k, p.awake, p.streak)}</i>` : '');
 
         // ── 내 트리 ──
         function renderTree() {
@@ -4712,8 +4767,8 @@
                 const p = S.couple?.id ? unsnap(S.couple.snap) : null;
                 if (p) title = `${esc(S.owner)} 💗 ${esc(S.couple.name)}`;
                 stageHtml = `<div class="tree-box duo">${ROOM}
-                    <div class="duo-col">${mine}<button class="zoom-fab" data-act="big-me" type="button" aria-label="내 트리 크게 보기">🔍</button><div class="tree-name">${esc(S.owner)}<small>나</small></div></div>
-                    <div class="duo-col">${p ? `<canvas class="tree-cv" id="partner-tree" tabindex="0" role="img" aria-label="${esc(S.couple.name)}의 트리 (좌우로 밀면 돌아가요)"></canvas><button class="zoom-fab" data-act="big-partner" type="button" aria-label="${esc(S.couple.name)}의 트리 크게 보기">🔍</button><div class="tree-name">${esc(S.couple.name)}<small>${agoText(S.couple.at)}</small></div>`
+                    <div class="duo-col">${mine}${old ? '' : petHtml('duo-pet')}<button class="zoom-fab" data-act="big-me" type="button" aria-label="내 트리 크게 보기">🔍</button><div class="tree-name">${esc(S.owner)}<small>나</small></div></div>
+                    <div class="duo-col">${p ? `<canvas class="tree-cv" id="partner-tree" tabindex="0" role="img" aria-label="${esc(S.couple.name)}의 트리 (좌우로 밀면 돌아가요)"></canvas>${otherPetHtml(p, S.couple.name, 'duo-pet')}<button class="zoom-fab" data-act="big-partner" type="button" aria-label="${esc(S.couple.name)}의 트리 크게 보기">🔍</button><div class="tree-name">${esc(S.couple.name)}<small>${agoText(S.couple.at)}</small></div>`
                         : '<div class="partner-wait"><span style="font-size:2rem">💌</span>짝꿍을 기다리는 중<br>아래에서 초대 링크를 보내 주세요</div>'}</div>
                 </div>${S.couple?.id ? `<div class="heart-line">💗 둘 다 물 준 날 ${S.couple.heartDays.length}일</div>` : ''}`;
             } else if (tab === 'forest') {
@@ -4939,7 +4994,7 @@
         // 숲 장면: 멤버 트리가 눈 언덕에 앞뒤로 모여 선다. 내 트리는 앞줄 가운데. 누르면 크게 돌려 보기
         function groveHtml(f) {
             const members = Object.entries(f.members || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-            const trees = [{ me: true, v: viewOf(S), name: S.owner }, ...members.map(([id, m]) => ({ id, v: unsnap(m.snap) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' }, name: m.name }))].slice(0, MAX_FOREST);
+            const trees = [{ me: true, v: { ...viewOf(S), pet: myPet() }, name: S.owner }, ...members.map(([id, m]) => ({ id, v: unsnap(m.snap) || { stage: 0, orns: [], star: 0, lights: false, mood: 'normal' }, name: m.name }))].slice(0, MAX_FOREST);
             const n = trees.length;
             const rows = n <= 3 ? [n] : n <= 7 ? [Math.floor(n / 2), Math.ceil(n / 2)] : [Math.floor(n / 3), Math.floor(n / 3), n - 2 * Math.floor(n / 3)];
             const R = rows.length;
@@ -4957,7 +5012,7 @@
             const html = trees.map((t, i) => {
                 const sl = slots[i];
                 const x = Math.max(sl.w / 2, Math.min(100 - sl.w / 2, sl.x));
-                return `<button class="grove-tree ${t.me ? 'me' : ''}" style="left:${(x - sl.w / 2).toFixed(1)}%;bottom:${sl.b}%;width:${sl.w.toFixed(1)}%;z-index:${sl.z}" data-act="${t.me ? 'tab-me' : 'member'}" ${t.me ? '' : `data-id="${esc(t.id)}"`} type="button" aria-label="${esc(t.name)}의 트리${t.me ? ' (나)' : ''} 크게 보기">${treeSvg(t.v, { lite: true }, t.name)}<b>${esc(t.name)}${t.me ? ' (나)' : ''}</b></button>`;
+                return `<button class="grove-tree ${t.me ? 'me' : ''}" style="left:${(x - sl.w / 2).toFixed(1)}%;bottom:${sl.b}%;width:${sl.w.toFixed(1)}%;z-index:${sl.z}" data-act="${t.me ? 'tab-me' : 'member'}" ${t.me ? '' : `data-id="${esc(t.id)}"`} type="button" aria-label="${esc(t.name)}의 트리${t.me ? ' (나)' : ''} 크게 보기">${treeSvg(t.v, { lite: true }, t.name)}${petMini(t.v.pet, 'grove-pet')}<b>${esc(t.name)}${t.me ? ' (나)' : ''}</b></button>`;
             }).join('');
             const hint = n === 1 ? '<p class="grove-empty">아직 나 혼자예요. 아래에서 초대 링크나 참여 ID를 보내 주세요</p>' : '';
             return `<div class="grove" aria-label="${esc(f.name)} 숲">${hint}${html}</div>`;
@@ -5040,7 +5095,7 @@
                             <svg class="walk-paths" viewBox="0 0 ${WW} ${WH}" aria-hidden="true"><g stroke="#d7e2f0" stroke-width="46" fill="none" stroke-linecap="round" opacity=".8">${paths}</g><circle cx="${trees[0].x}" cy="${trees[0].y + 30}" r="130" fill="#dfe8f4" opacity=".7"/></svg>
                             <div class="walk-steps" id="walk-steps"></div>
                             ${decor.map((d) => `<div class="walk-obj ${d.k}" style="left:${(d.x - (d.k === 'pine' ? 34 : d.k === 'lamp' ? 15 : 25) * d.s).toFixed(0)}px;top:${(d.y - (d.k === 'pine' ? 102 : d.k === 'lamp' ? 80 : 70) * d.s).toFixed(0)}px;width:${((d.k === 'pine' ? 68 : d.k === 'lamp' ? 30 : 50) * d.s).toFixed(0)}px;z-index:${Math.round(d.y)}">${d.k === 'pine' ? pineSvg(d.s) : d.k === 'lamp' ? lampSvg : snowmanSvg}</div>`).join('')}
-                            ${trees.map((t, i) => `<div class="walk-tree ${t.me ? 'mine' : ''}" data-i="${i}" style="left:${t.x - (t.me ? 100 : 88)}px;top:${t.y - (t.me ? 255 : 225)}px;width:${t.me ? 200 : 176}px;z-index:${Math.round(t.y)}">${treeSvg(t.v, { lite: true }, t.name)}
+                            ${trees.map((t, i) => `<div class="walk-tree ${t.me ? 'mine' : ''}" data-i="${i}" style="left:${t.x - (t.me ? 100 : 88)}px;top:${t.y - (t.me ? 255 : 225)}px;width:${t.me ? 200 : 176}px;z-index:${Math.round(t.y)}">${treeSvg(t.v, { lite: true }, t.name)}${t.me ? '' : petMini(t.v.pet, 'walk-tree-pet')}
                                 <b class="walk-name">${esc(t.name)}${t.me ? ' (나)' : ''}</b>
                                 <button class="walk-zoom" data-act="walk-zoom" data-i="${i}" style="top:${Math.round((1 - (STAGE_SCALE[t.v.stage] ?? 0.5)) * 80 - 6)}%" type="button" aria-label="${esc(t.name)}의 트리 자세히 보기">🔍 자세히 보기</button></div>`).join('')}
                             <div class="walk-pet" id="walk-pet">${petSvg(pk, true, 0)}</div>
@@ -5351,7 +5406,7 @@
                     giftTarget.name = v.owner;
                     const view = unsnap(snapFromView(v));
                     box.innerHTML = `<div class="sky-head"><div><b>${esc(v.owner)}의 트리</b><div class="meta">💧 ${v.waters.length}번 · ${STAGE_NAME[view.stage]} · 장식 ${v.hung.length}개</div></div><span class="mode-tag">👀 지금 모습</span></div>
-                        <div class="tree-box view-box">${ROOM}${FEET(v.visitsToday || 0)}<canvas class="tree-cv" id="gift-tree" tabindex="0" role="img" aria-label="${esc(v.owner)}의 트리 (좌우로 밀면 돌아가요)"></canvas><button class="zoom-fab" data-act="big-other" type="button" aria-label="크게 보기">🔍</button></div>
+                        <div class="tree-box view-box">${ROOM}${FEET(v.visitsToday || 0)}<canvas class="tree-cv" id="gift-tree" tabindex="0" role="img" aria-label="${esc(v.owner)}의 트리 (좌우로 밀면 돌아가요)"></canvas>${otherPetHtml(view, v.owner)}<button class="zoom-fab" data-act="big-other" type="button" aria-label="크게 보기">🔍</button></div>
                         ${S?.id === target.id ? '' : `<div class="inbox-call visit-row"><span id="visit-n">👣 오늘 ${Number(v.visitsToday) || 0}명이 다녀갔어요</span>${Store.get(`visited:${target.id}`) === Clock.today()
                             ? '<button class="inbox-btn" type="button" disabled>✓ 다녀갔어요</button>'
                             : '<button class="inbox-btn" data-act="visit" type="button">👣 다녀갔어요 남기기</button>'}</div>`}`;
@@ -5387,7 +5442,7 @@
             if (!v) { info('트리를 불러오지 못했어요', '링크가 잘렸거나 깨진 것 같아요. 다시 받아 주세요.'); return; }
             const isMe = S && S.id === p.i;
             $('v-view').innerHTML = `<div class="sky"><div class="sky-head"><div><b>${esc(p.n)}의 트리</b><div class="meta">${Number(p.y) || ''}년 · 💧 ${Number(p.w) || 0}번 · ${STAGE_NAME[v.stage]}</div></div><span class="mode-tag">👀 구경 중</span></div>
-                <div class="tree-box view-box">${ROOM}<canvas class="tree-cv" id="view-tree" tabindex="0" role="img" aria-label="${esc(p.n)}의 트리 (좌우로 밀면 돌아가요)"></canvas><button class="zoom-fab" data-act="big-other" type="button" aria-label="크게 보기">🔍</button></div></div>
+                <div class="tree-box view-box">${ROOM}<canvas class="tree-cv" id="view-tree" tabindex="0" role="img" aria-label="${esc(p.n)}의 트리 (좌우로 밀면 돌아가요)"></canvas>${otherPetHtml(v, p.n)}<button class="zoom-fab" data-act="big-other" type="button" aria-label="크게 보기">🔍</button></div></div>
                 <div class="panel" style="margin-top:12px"><p class="hint">구경 링크를 만든 순간의 모습이에요.</p><div class="btn-row">
                 ${isMe ? '' : `<button class="btn btn-festive" data-act="gift-to" data-id="${esc(p.i)}" data-name="${esc(p.n)}" type="button">🎁 장식 보내기</button>`}
                 <button class="btn btn-ghost" data-act="home" type="button">${S ? '내 트리로' : '🌱 나도 트리 심기'}</button></div></div>`;
@@ -6349,15 +6404,24 @@
             pet() {
                 const k = petKind();
                 const awake = S.waters.includes(Clock.today());
-                const el = document.querySelector('.pet');
+                const el = document.querySelector('.mine-pet');
                 el?.classList.remove('poke');
                 void el?.offsetWidth;
                 el?.classList.add('poke');
                 const line = awake ? PET_LINES[Math.floor(Math.random() * PET_LINES.length)] : '쿨쿨… 물을 주면 깨어나요';
                 openSheet(`<h2 class="center">${PETS[k].e} “${esc(line)}”</h2>
-                    <p class="hint center">트리 밑 동물 친구예요. 연속으로 물을 주면 3일 담요, 7일 털모자, 14일 목도리가 생겨요.</p>
+                    <p class="hint center">트리 밑 동물 친구예요. 연속으로 물을 주면 3일 담요, 7일 털모자, 14일 목도리가 생겨요. 친구가 내 트리를 볼 때도 같이 보여요.</p>
                     <div class="pet-pick">${Object.entries(PETS).map(([id, p]) => `<button class="pet-opt" data-act="pet-kind" data-k="${id}" aria-pressed="${id === k}" type="button">${petSvg(id, true, 0)}<span>${p.e} ${p.name}</span></button>`).join('')}</div>
                     <button class="btn btn-ghost btn-block" data-act="sheet-close" type="button" style="margin-top:12px">닫기</button>`);
+            },
+            'pet-other'(el) {
+                const k = PETS[el.dataset.k] ? el.dataset.k : 'cat';
+                const n = Number(el.dataset.s) || 0;
+                el.classList.remove('poke');
+                void el.offsetWidth;
+                el.classList.add('poke');
+                Sound.pop();
+                toast(`${PETS[k].e} ${el.dataset.name}의 ${PETS[k].name} · ${el.dataset.w === '1' ? '깨어서 꼬리 흔드는 중' : '쿨쿨 자는 중'}${n >= 2 ? ` · 🔥 ${n}일 연속` : ''}`);
             },
             'pet-kind'(el) {
                 const k = el.dataset.k;
