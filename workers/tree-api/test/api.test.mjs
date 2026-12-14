@@ -404,6 +404,15 @@ test('공개 보기: 3D 장식 위치(a·h·z·r)와 예전 칸 번호를 함께
     assert.ok(v.data.hung.every((o) => !('uid' in o)));
 });
 
+test('공개 보기: 동물 친구 종류만 내보내고, 모르는 값·안 고른 트리는 고양이', async () => {
+    const dog = await makeTree('멍멍', 'solo', { state: { pet: { k: 'dog', secret: 'x' } } });
+    assert.equal((await call('GET', `/trees/${dog.id}`)).data.pet, 'dog');
+    const bad = await makeTree('이상', 'solo', { state: { pet: { k: '<img>' } } });
+    assert.equal((await call('GET', `/trees/${bad.id}`)).data.pet, 'cat');
+    const none = await makeTree('없음', 'solo', { state: {} });
+    assert.equal((await call('GET', `/trees/${none.id}`)).data.pet, 'cat');
+});
+
 test('없는 주소·잘못된 아이디', async () => {
     assert.equal((await call('GET', '/nope')).status, 404);
     assert.equal((await call('GET', '/trees/BAD!')).status, 400);
