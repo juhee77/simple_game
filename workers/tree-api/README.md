@@ -26,6 +26,8 @@
 | `PUT /trees/:id` `{state, rev, owner?, mode?}` | 토큰 | 저장. `rev`가 낡으면 409 + 최신 상태 |
 | `POST /trees/:id/gifts` `{type, sender, message, sticker?, art?}` | — | 친구가 장식 달기 (선물용 12종·이모지·손그림 `a.…`+`art` 1300자 이하, 메시지 80자, 스티커 0~11) |
 | `POST /trees/:id/pair-code` | 토큰 | 커플 초대 코드 (7일) |
+| `POST /trees/:id/handoff` | 토큰 | 이어하기 코드 6글자 (10분, 한 번만, 새로 만들면 예전 코드는 무효) → `{code, exp}` |
+| `POST /handoff` `{code}` | — | 다른 기기에서 코드 넣기 → `{id, token, owner, mode, year}` (IP당 하루 30번) |
 | `POST /trees/:id/pair` `{partnerId, code}` 또는 `{partnerId, legacy:true}` | 토큰 | 짝 맺기 (숲에 있는 트리도 돼요) |
 | `POST /forests` `{treeId, name, year, id?}` | 트리 토큰 | 숲 만들고 합류 → `{id, name, year, code}`. 숲 이름은 겹쳐도 돼요 |
 | `POST /forests/:id/members` `{treeId}` | 트리 토큰 | 숲 합류 (숲당 12그루, 트리당 5개까지. 이미 멤버면 그대로 200) |
