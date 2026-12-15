@@ -7,6 +7,7 @@
 //  - 공개 조회(GET /trees/:id, GET /forests/:id, GET /forests/code/:code)에는 메시지를 절대 넣지 않는다.
 //  - 트리 하나로 짝꿍 1명 + 숲 여러 개(forest_members)에 들어간다.
 //  - 메시지는 그해 12월 25일 0시(한국 시간) 이후에만 주인에게 내려준다.
+//  - 이어하기 코드(6글자, 10분, 한 번만)로 다른 기기에 트리 열쇠를 넘겨준다.
 //  - 오류 응답은 { detail } 이고, detail은 화면에 그대로 띄울 수 있는 문장이다.
 // ════════════════════════════════════════════════════════════
 
@@ -18,7 +19,8 @@ const MAX_TREE_FORESTS = 5;     // 트리 하나가 들어갈 수 있는 숲
 const MAX_GIFTS = 200;
 const MAX_VISITS = 1500;   // 주인에게 내려주는 발자국 수 (한 시즌)
 const PAIR_TTL = 7 * DAY;
-const LIMITS = { tree: 20, gift: 30, forest: 10, pair: 20, visit: 120, code: 30 };   // IP당 하루 (code: 참여 ID로 숲 찾기)
+const LIMITS = { tree: 20, gift: 30, forest: 10, pair: 20, visit: 120, code: 30, handoff: 20, claim: 30 };   // IP당 하루 (code: 참여 ID로 숲 찾기, claim: 이어하기 코드 넣기)
+const HANDOFF_TTL = 10 * 60 * 1000;   // 이어하기 코드는 10분
 const GIFT_TYPES = new Set(['g-present', 'g-letter', 'g-cocoa', 'g-cupcake', 'g-poinsettia', 'g-cat', 'g-dog', 'g-bunny', 'g-wand', 'g-candle', 'g-macaron', 'g-mistletoe']);
 // 이모지 장식: "e." + 꾸밈 번호(0~b) + 이모지 한 글자. 이모지 문자만 받는다(글자·기호·공백 X).
 const EMO_OK = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f|[\u{e0020}-\u{e007f}])+$/u;
@@ -150,6 +152,7 @@ async function authTree(env, req, id) {
     const row = await loadTree(env, id);
     const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+([A-Za-z0-9_-]{20,})$/);
     if (!m || (await sha256(m[1])) !== row.token_hash) throw new HttpError(403, '이 트리를 고칠 수 있는 기기가 아니에요.');
+    row.bearer = m[1];
     return row;
 }
 
@@ -300,6 +303,38 @@ async function addVisit(req, env, id) {
     if (!res.meta.changes) await env.DB.prepare('UPDATE visits SET nick = ?1 WHERE tree_id = ?2 AND day = ?3 AND vkey = ?4').bind(nick, row.id, day, vkey).run();
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM visits WHERE tree_id = ?1 AND day = ?2').bind(row.id, day).first();
     return json({ visitsToday: n, day }, res.meta.changes ? 201 : 200);
+}
+
+// ── 이어하기 코드: 폰에서 만든 코드를 컴퓨터 첫 화면에 넣으면 같은 트리가 열린다 ──
+async function makeHandoff(req, env, id) {
+    const now = nowOf(req, env);
+    const row = await authTree(env, req, id);
+    await limit(env, req, 'handoff', now);
+    await env.DB.prepare('DELETE FROM handoffs WHERE tree_id = ?1 OR exp < ?2').bind(id, now).run();
+    const exp = now + HANDOFF_TTL;
+    for (let tries = 0; tries < 5; tries++) {
+        const code = newCode();
+        try {
+            await env.DB.prepare('INSERT INTO handoffs (code_hash, tree_id, token, exp) VALUES (?1, ?2, ?3, ?4)').bind(await sha256(code), id, row.bearer, exp).run();
+            return json({ code, exp }, 201);
+        } catch (e) {
+            if (!isUnique(e)) throw e;
+        }
+    }
+    throw new HttpError(503, '코드를 만들지 못했어요. 다시 눌러 주세요.');
+}
+
+// 코드 넣기: 넣을 때마다 세서 IP당 하루 LIMITS.claim번까지만 (코드 돌려 맞추기 막기). 맞으면 바로 지운다(한 번만).
+async function claimHandoff(req, env) {
+    const now = nowOf(req, env);
+    await limit(env, req, 'claim', now);
+    const code = normCode((await body(req)).code);
+    if (!code) throw new HttpError(400, '이어하기 코드는 6글자예요.');
+    const h = await env.DB.prepare('DELETE FROM handoffs WHERE code_hash = ?1 RETURNING tree_id, token, exp').bind(await sha256(code)).first();
+    if (!h || h.exp < now) throw new HttpError(404, '코드가 맞지 않거나 10분이 지났어요. 원래 기기에서 새 코드를 만들어 주세요.');
+    const row = await env.DB.prepare('SELECT id, token_hash, owner, mode, year FROM trees WHERE id = ?1').bind(h.tree_id).first();
+    if (!row || (await sha256(h.token)) !== row.token_hash) throw new HttpError(404, '트리를 찾을 수 없어요. 원래 기기에서 새 코드를 만들어 주세요.');
+    return json({ id: row.id, token: h.token, owner: row.owner, mode: row.mode, year: row.year });
 }
 
 // ── 짝꿍 ──
@@ -465,7 +500,8 @@ export async function cleanup(env, now) {
         env.DB.prepare('DELETE FROM forest_members WHERE tree_id IN (SELECT id FROM trees WHERE year <= ?1) OR forest_id IN (SELECT id FROM forests WHERE year <= ?1)').bind(lastYear),
         env.DB.prepare('DELETE FROM trees WHERE year <= ?1').bind(lastYear),
         env.DB.prepare('DELETE FROM forests WHERE year <= ?1').bind(lastYear),
-        env.DB.prepare('DELETE FROM limits WHERE day < ?1').bind(day)
+        env.DB.prepare('DELETE FROM limits WHERE day < ?1').bind(day),
+        env.DB.prepare('DELETE FROM handoffs WHERE exp < ?1').bind(now)
     ]);
     return { lastYear };
 }
@@ -476,6 +512,7 @@ async function route(req, env) {
     const p = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
     const M = req.method;
     if (M === 'GET' && p[0] === 'health') return json({ ok: true });
+    if (p[0] === 'handoff' && p.length === 1 && M === 'POST') return claimHandoff(req, env);
     if (p[0] === 'trees') {
         if (p.length === 1 && M === 'POST') return createTree(req, env);
         const id = idOf(p[1], '트리 아이디');
@@ -485,6 +522,7 @@ async function route(req, env) {
         if (p.length === 3 && p[2] === 'gifts' && M === 'POST') return addGift(req, env, id);
         if (p.length === 3 && p[2] === 'visits' && M === 'POST') return addVisit(req, env, id);
         if (p.length === 3 && p[2] === 'pair-code' && M === 'POST') return pairCode(req, env, id);
+        if (p.length === 3 && p[2] === 'handoff' && M === 'POST') return makeHandoff(req, env, id);
         if (p.length === 3 && p[2] === 'pair' && M === 'POST') return pair(req, env, id);
     }
     if (p[0] === 'forests') {

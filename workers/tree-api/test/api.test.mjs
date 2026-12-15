@@ -212,6 +212,41 @@ test('짝꿍 코드 만료 (7일)', async () => {
     assert.equal(late.status, 403);
 });
 
+test('이어하기 코드: 주인만 만들고, 다른 기기에서 넣으면 열쇠를 받음 (한 번만·10분·새 코드면 예전 코드 무효)', async () => {
+    const a = await makeTree('폰주인');
+    const noAuth = await call('POST', `/trees/${a.id}/handoff`, { now: NOV });
+    assert.equal(noAuth.status, 403);
+    const old = await call('POST', `/trees/${a.id}/handoff`, { token: a.token, now: NOV });
+    assert.equal(old.status, 201);
+    const made = await call('POST', `/trees/${a.id}/handoff`, { token: a.token, now: NOV });
+    assert.equal(made.status, 201);
+    assert.match(made.data.code, /^[A-Z2-9]{6}$/);
+    const stale = await call('POST', '/handoff', { body: { code: old.data.code }, now: NOV });
+    assert.equal(stale.status, 404, '새 코드를 만들면 예전 코드는 못 씀');
+    const bad = await call('POST', '/handoff', { body: { code: '12' }, now: NOV });
+    assert.equal(bad.status, 400);
+    // 소문자·띄어쓰기를 섞어 넣어도 받는다
+    const typed = `${made.data.code.slice(0, 3).toLowerCase()} ${made.data.code.slice(3)}`;
+    const got = await call('POST', '/handoff', { body: { code: typed }, now: NOV });
+    assert.equal(got.status, 200, JSON.stringify(got.data));
+    assert.equal(got.data.id, a.id);
+    assert.equal(got.data.token, a.token);
+    assert.equal(got.data.owner, '폰주인');
+    const priv = await call('GET', `/trees/${a.id}/private`, { token: got.data.token });
+    assert.equal(priv.status, 200);
+    const twice = await call('POST', '/handoff', { body: { code: made.data.code }, now: NOV });
+    assert.equal(twice.status, 404, '한 번 쓴 코드는 끝');
+    const later = await call('POST', `/trees/${a.id}/handoff`, { token: a.token, now: NOV });
+    const late = await call('POST', '/handoff', { body: { code: later.data.code }, now: '2026-11-20T03:10:01Z' });
+    assert.equal(late.status, 404, '10분이 지나면 못 씀');
+});
+
+test('이어하기 코드 넣기 하루 제한 (같은 IP 30번)', async () => {
+    let last;
+    for (let i = 0; i < 31; i++) last = await call('POST', '/handoff', { body: { code: 'ZZZZZZ' }, ip: '10.9.9.9', now: NOV });
+    assert.equal(last.status, 429);
+});
+
 test('짝꿍 옮기기(legacy): 서로 짝으로 적혀 있어야만 연결', async () => {
     const a = await makeTree('옛A', 'couple', { id: 'legacya001', state: { couple: { id: 'legacyb001' } } });
     const b = await makeTree('옛B', 'couple', { id: 'legacyb001', state: { couple: { id: 'legacya001' } } });
