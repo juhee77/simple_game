@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>노노그램 - 미니게임 천국</title>
-    <meta name="description" content="숨겨진 숫자의 힌트를 읽고 디지털 픽셀 아트를 완성하세요">
+    <meta name="description" content="숫자 힌트로 칸을 칠해 숨은 그림을 찾는 퍼즐. 그림 도감 28장, 매번 새로 나오는 무작위 퍼즐, 모두 같은 오늘의 퍼즐">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
@@ -24,20 +24,12 @@
             --neon-fill: #38bdf8;
             --neon-x: #fb7185;
             --glass-glow: 0 0 15px rgba(56, 189, 248, 0.14);
-            --cell-size: 35px;
-            --hints-width: 100px;
-        }
-        @media (max-width: 480px) {
-            :root {
-                --cell-size: 26px;
-                --hints-width: 60px;
-            }
         }
 
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; user-select: none; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
         body {
             background-color: var(--bg-color);
-            background-image: 
+            background-image:
                 radial-gradient(at 0% 0%, var(--bg) 0, transparent 55%),
                 radial-gradient(at 50% 0%, var(--bg) 0, transparent 50%),
                 radial-gradient(at 100% 0%, rgba(13, 148, 136, 0.25) 0, transparent 55%);
@@ -47,14 +39,17 @@
             flex-direction: column;
             align-items: center;
             overflow-x: hidden;
+            /* 오른쪽 아래 ? 도움말 버튼에 도구 막대가 가리지 않게 아래 여백을 넉넉히 */
+            padding-bottom: calc(84px + env(safe-area-inset-bottom));
         }
 
         header {
-            width: 100%; max-width: 600px; padding: 20px 15px;
+            width: 100%; max-width: 600px; padding: 16px 15px 12px;
+            padding-top: calc(16px + env(safe-area-inset-top));
             display: flex; justify-content: space-between; align-items: center;
             z-index: 100;
         }
-        h1 { font-family: 'Share Tech Mono', monospace; font-size: 1.8rem; letter-spacing: 3px; color: var(--neon-fill-ink); text-shadow: var(--glass-glow); }
+        h1 { font-family: 'Share Tech Mono', monospace; font-size: 1.7rem; letter-spacing: 3px; color: var(--neon-fill-ink); text-shadow: var(--glass-glow); }
 
         .btn-icon {
             background: var(--tint-1); border: 1px solid var(--line); color: var(--text);
@@ -63,203 +58,230 @@
             transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
         .btn-icon:hover { background: rgba(56, 189, 248, 0.12); border-color: var(--neon-fill); transform: scale(1.08); box-shadow: var(--glass-glow); }
+        .header-right { display: flex; gap: 8px; }
 
-        /* Game Settings Panel */
+        /* 모드 탭 */
+        .mode-tabs {
+            width: calc(100% - 24px); max-width: 520px;
+            display: flex; gap: 6px; padding: 5px; margin-bottom: 10px;
+            background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+        }
+        .mode-tab {
+            flex: 1; padding: 10px 4px; border: none; border-radius: 12px; background: transparent;
+            color: var(--text-muted); font-weight: 700; font-size: 0.92rem; cursor: pointer;
+        }
+        .mode-tab.active { background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #040815; box-shadow: 0 0 16px rgba(56, 189, 248, 0.18); }
+
         .settings-panel {
-            width: 90%; max-width: 500px;
-            background: var(--panel-bg); backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid var(--border-color); border-radius: 20px;
-            padding: 24px; margin-bottom: 20px;
-            display: flex; flex-direction: column; gap: 18px;
-            box-shadow: 0 20px 40px rgba(20, 26, 42, 0.16), inset 0 1px 0 rgba(20, 26, 42, 0.02);
+            width: calc(100% - 24px); max-width: 520px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color); border-radius: 18px;
+            padding: 14px; margin-bottom: 6px;
+            display: flex; flex-direction: column; gap: 12px;
+            box-shadow: 0 12px 30px rgba(20, 26, 42, 0.1);
         }
-        .selector-row { display: flex; gap: 12px; }
+        .selector-row { display: flex; gap: 8px; }
         .btn-select {
-            flex: 1; padding: 12px; background: var(--tint-1);
+            flex: 1; padding: 10px; background: var(--tint-1);
             border: 1px solid var(--line); border-radius: 12px;
-            color: var(--text-muted); cursor: pointer; font-weight: 600;
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .btn-select:hover {
-            background: var(--tint-2);
-            color: var(--text);
-            transform: translateY(-1px);
+            color: var(--text-muted); cursor: pointer; font-weight: 700; font-size: 0.95rem;
+            transition: all 0.2s ease;
         }
         .btn-select.active {
             background: rgba(56, 189, 248, 0.12); border-color: var(--neon-fill);
-            color: var(--neon-fill-ink); box-shadow: 0 0 15px rgba(56, 189, 248, 0.11);
-            font-weight: 800;
+            color: var(--neon-fill-ink); font-weight: 800;
         }
+        .panel-note { font-size: 0.82rem; color: var(--text-muted); text-align: center; }
 
-        /* Nonogram Main Layout */
+        .album-head { display: flex; justify-content: space-between; font-size: 0.88rem; color: var(--text-muted); padding: 0 2px; }
+        .album-head strong { color: var(--neon-fill-ink); }
+        .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+        .album-item {
+            aspect-ratio: 1; border-radius: 12px; border: 1px dashed var(--line); background: var(--tint-1);
+            display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer;
+            color: var(--text-muted);
+        }
+        .album-item.solved { border-style: solid; background: #1e293b; }
+        .album-item.started { border-color: var(--neon-fill); }
+        .album-item.current { outline: 2px solid var(--neon-fill); outline-offset: 2px; }
+        .album-q { font-family: 'Share Tech Mono', monospace; font-size: 1.2rem; font-weight: 700; }
+        .album-no { position: absolute; right: 5px; bottom: 2px; font-size: 0.62rem; opacity: 0.7; }
+        .album-item canvas { image-rendering: pixelated; }
+
+        .daily-box { text-align: center; display: flex; flex-direction: column; gap: 6px; }
+        .daily-date { font-weight: 800; color: var(--neon-fill-ink); }
+        .daily-sub { font-size: 0.86rem; color: var(--text-muted); }
+
+        .status-row {
+            width: calc(100% - 24px); max-width: 520px; margin-top: 8px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            font-size: 0.86rem; color: var(--text-muted);
+        }
+        #puzzle-title { font-weight: 800; color: var(--text); font-size: 0.95rem; }
+        .status-row strong { color: var(--text-main); }
+        .stats { display: flex; gap: 12px; white-space: nowrap; }
+
+        #finished-banner { margin-top: 8px; font-size: 0.9rem; color: var(--text-muted); }
+        .link-btn { border: none; background: none; color: var(--neon-fill-ink); font-weight: 800; text-decoration: underline; cursor: pointer; font-size: inherit; }
+
+        /* 판 */
         .nonogram-container {
             position: relative;
             display: grid;
+            grid-template-columns: var(--hints-width) max-content;
+            grid-template-rows: auto max-content;
             background: var(--surface);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
             border: 1px solid rgba(56, 189, 248, 0.25);
-            border-radius: 20px;
-            padding: 20px;
-            box-shadow: 0 25px 60px rgba(20, 26, 42, 0.16), 0 0 30px rgba(56, 189, 248, 0.02);
-            margin: 15px 0;
-            overflow: visible;
-            transition: all 0.3s ease;
+            border-radius: 18px;
+            padding: 12px;
+            box-shadow: 0 20px 50px rgba(20, 26, 42, 0.14);
+            margin: 10px 0 0;
+            max-width: calc(100vw - 8px);
+            overflow-x: auto;
         }
-
-        /* Hints and Grid Setup in JS */
         .row-hints-container {
-            display: flex;
-            flex-direction: column;
-            justify-content: space-around;
-            align-items: flex-end;
-            padding-right: 12px;
-            font-family: 'Share Tech Mono', monospace;
-            font-weight: bold;
-            width: var(--hints-width);
+            display: grid; grid-auto-rows: var(--cell-size); row-gap: var(--gap);
+            padding: var(--gap) 8px var(--gap) 0;
+            font-family: 'Share Tech Mono', monospace; font-weight: bold;
         }
         .row-hint {
-            display: flex;
-            gap: 6px;
-            align-items: center;
-            font-size: 0.95rem;
-            color: var(--text-muted);
-            height: var(--cell-size);
+            display: flex; gap: 0.38em; align-items: center; justify-content: flex-end;
+            font-size: var(--hint-font); color: var(--neon-fill-ink);
+            border-radius: 6px 0 0 6px; padding-right: 2px;
         }
-        .row-hint span.solved { color: var(--text-muted); opacity: 0.3; text-decoration: line-through; }
-        .row-hint span.active { color: var(--neon-fill-ink); text-shadow: var(--glass-glow); }
-
         .col-hints-container {
-            display: flex;
-            justify-content: space-around;
-            align-items: flex-end;
-            padding-bottom: 12px;
-            font-family: 'Share Tech Mono', monospace;
-            font-weight: bold;
+            display: grid; grid-auto-flow: column; grid-auto-columns: var(--cell-size); column-gap: var(--gap);
+            padding: 0 var(--gap) 6px;
+            font-family: 'Share Tech Mono', monospace; font-weight: bold;
+            align-items: end;
         }
         .col-hint {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            align-items: center;
-            font-size: 0.95rem;
-            color: var(--text-muted);
-            width: var(--cell-size);
+            display: flex; flex-direction: column; gap: 1px; align-items: center; justify-content: flex-end;
+            font-size: var(--hint-font); line-height: 1.15; color: var(--neon-fill-ink);
+            border-radius: 6px 6px 0 0; padding-bottom: 2px; height: 100%;
         }
-        .col-hint span.solved { color: var(--text-muted); opacity: 0.3; text-decoration: line-through; }
-        .col-hint span.active { color: var(--neon-fill-ink); text-shadow: var(--glass-glow); }
+        .row-hint.done, .col-hint.done { color: var(--text-muted); opacity: 0.38; }
+        .row-hint.focus, .col-hint.focus { background: rgba(56, 189, 248, 0.14); }
 
         .grid {
             display: grid;
-            gap: 3px;
-            background: var(--tint-1);
-            padding: 3px;
+            gap: var(--gap);
+            background: var(--tint-2);
+            padding: var(--gap);
             border-radius: 6px;
+            touch-action: none;
         }
         .cell {
             width: var(--cell-size); height: var(--cell-size);
-            background: var(--tint-1);
-            border: 1px solid var(--line);
-            border-radius: 4px;
+            background: var(--surface);
+            border-radius: 3px;
             cursor: pointer;
             position: relative;
-            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: background 0.15s ease;
         }
-        .cell:hover {
-            background: var(--tint-2);
-            border-color: rgba(56, 189, 248, 0.4);
-        }
-        /* Thick lines for 5x5 blocks on larger grids */
-        .cell.border-right-bold { border-right: 2px solid rgba(56, 189, 248, 0.5); }
-        .cell.border-bottom-bold { border-bottom: 2px solid rgba(56, 189, 248, 0.5); }
+        @media (hover: hover) { .cell:hover { background: var(--tint-2); } }
+        .cell.border-right-bold { box-shadow: calc(var(--gap) + 1px) 0 0 0 rgba(16, 105, 145, 0.55); }
+        .cell.border-bottom-bold { box-shadow: 0 calc(var(--gap) + 1px) 0 0 rgba(16, 105, 145, 0.55); }
+        .cell.border-right-bold.border-bottom-bold { box-shadow: calc(var(--gap) + 1px) 0 0 0 rgba(16, 105, 145, 0.55), 0 calc(var(--gap) + 1px) 0 0 rgba(16, 105, 145, 0.55); }
 
         @keyframes pop-in {
-            0% { transform: scale(0.85); opacity: 0.5; }
-            100% { transform: scale(1); opacity: 1; }
+            0% { transform: scale(0.8); }
+            100% { transform: scale(1); }
         }
         .cell.filled {
-            background: linear-gradient(135deg, #38bdf8, #0ea5e9);
-            box-shadow: 0 0 12px rgba(56, 189, 248, 0.27), inset 0 0 6px rgba(20, 26, 42, 0.1);
-            border-color: transparent;
-            animation: pop-in 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            color: var(--text);
-        }
-
-        @keyframes pop-x {
-            0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
-            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            background: linear-gradient(135deg, #1e293b, #334155);
+            animation: pop-in 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
         .cell.marked-x::before {
             content: "\eb99";
             font-family: 'remixicon';
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
+            position: absolute; inset: 0;
+            display: flex; align-items: center; justify-content: center;
             color: var(--neon-x-ink);
-            font-size: 1.15rem;
-            animation: pop-x 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            font-size: calc(var(--cell-size) * 0.6);
+            opacity: 0.75;
         }
+        @keyframes hint-flash {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+            30% { box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.9); }
+        }
+        .cell.hinted { animation: hint-flash 1.2s ease 2; }
+        @keyframes reveal {
+            0% { background: #334155; transform: scale(0.85); }
+            100% { background: var(--reveal); transform: scale(1); }
+        }
+        .cell.revealed { background: var(--reveal); animation: reveal 0.45s ease backwards; border-radius: 1px; }
+        .cell.revealed.marked-x::before, .grid.done .cell.marked-x::before { content: none; }
 
-        /* Controls */
+        /* 도구 */
         .tool-bar {
-            display: flex; gap: 16px; margin-top: 20px; width: 90%; max-width: 440px;
+            display: flex; gap: 6px; margin-top: 14px; width: calc(100% - 24px); max-width: 520px;
             background: var(--surface); border: 1px solid var(--line);
-            padding: 8px; border-radius: 16px; box-shadow: 0 8px 32px rgba(20, 26, 42, 0.1);
+            padding: 6px; border-radius: 16px; box-shadow: 0 8px 24px rgba(20, 26, 42, 0.08);
         }
         .btn-tool {
-            flex: 1; padding: 14px;
+            flex: 1; padding: 12px 4px;
             background: transparent; border: 1px solid transparent;
             border-radius: 12px;
-            color: var(--text-muted); font-weight: 700;
-            display: flex; align-items: center; justify-content: center; gap: 10px;
-            cursor: pointer; transition: all 0.25s ease;
+            color: var(--text-muted); font-weight: 700; font-size: 0.92rem;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            cursor: pointer; transition: all 0.2s ease;
         }
-        .btn-tool:hover {
-            color: var(--text);
-            background: var(--tint-1);
-        }
+        .btn-tool i { font-size: 1.15rem; }
+        .btn-tool.small { flex: 0.8; flex-direction: column; gap: 1px; font-size: 0.72rem; padding: 6px 2px; }
+        .btn-tool:disabled { opacity: 0.35; cursor: default; }
+        .btn-tool.main { flex: 1.3; }
         .btn-tool.active {
-            background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #040815;
-            box-shadow: 0 0 20px rgba(56, 189, 248, 0.18); font-weight: 800;
+            background: linear-gradient(135deg, #1e293b, #334155); color: #fff; font-weight: 800;
         }
         .btn-tool#tool-x.active {
             background: linear-gradient(135deg, #f43f5e, #fb7185); color: #040815;
-            box-shadow: 0 0 20px rgba(251, 113, 133, 0.18); font-weight: 800;
         }
 
-        /* Overlay */
+        .toast {
+            position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+            background: #1e293b; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 0.88rem;
+            opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 1200;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        /* 완성 창 */
         .overlay {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: var(--veil); backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            position: fixed; inset: 0;
+            background: var(--veil); backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
             display: none; align-items: center; justify-content: center; z-index: 1000;
         }
         .overlay.active { display: flex; }
         .modal {
             background: var(--surface); border: 1px solid rgba(56, 189, 248, 0.3);
-            padding: 40px 30px; border-radius: 28px; width: 85%; max-width: 420px;
-            text-align: center; box-shadow: 0 30px 70px rgba(20, 26, 42, 0.16), 0 0 40px rgba(56, 189, 248, 0.07);
+            padding: 28px 24px; border-radius: 26px; width: 86%; max-width: 380px;
+            text-align: center; box-shadow: 0 30px 70px rgba(20, 26, 42, 0.16);
             animation: modal-zoom 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
         }
         @keyframes modal-zoom {
             0% { transform: scale(0.9); opacity: 0; }
             100% { transform: scale(1); opacity: 1; }
         }
-        .modal h2 { font-size: 2.2rem; color: var(--neon-fill-ink); text-shadow: var(--glass-glow); margin-bottom: 12px; letter-spacing: 2px; }
-        .modal p { color: var(--text-muted); margin-bottom: 30px; font-size: 1.05rem; }
+        #clear-picture:not(:empty) { background: #1e293b; padding: 12px; border-radius: 16px; line-height: 0; }
+        #clear-picture canvas { image-rendering: pixelated; }
+        .modal h2 { font-size: 1.5rem; color: var(--neon-fill-ink); }
+        .modal p { color: var(--text-muted); font-size: 0.98rem; }
+        .modal-actions { display: flex; gap: 8px; margin-top: 8px; width: 100%; }
         .btn-main {
+            flex: 1;
             background: linear-gradient(135deg, #38bdf8, #0ea5e9); color: #040815; border: none;
-            padding: 14px 45px; border-radius: 50px; font-weight: 800;
-            font-size: 1.1rem; cursor: pointer; transition: all 0.25s ease;
-            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.14);
+            padding: 13px 10px; border-radius: 50px; font-weight: 800;
+            font-size: 1rem; cursor: pointer;
         }
-        .btn-main:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(14, 165, 233, 0.23);
+        .btn-sub {
+            flex: 1; background: var(--tint-1); color: var(--text); border: 1px solid var(--line);
+            padding: 13px 10px; border-radius: 50px; font-weight: 700; font-size: 1rem; cursor: pointer;
         }
-
-
+        @media (prefers-reduced-motion: reduce) {
+            .cell, .cell.filled, .cell.revealed, .modal { animation: none !important; transition: none !important; }
+        }
     </style>
     <script src="../scripts/game-common.js?v=d8237453"></script>
 </head>
@@ -268,410 +290,1180 @@
     <header>
         <a href="../index.html" aria-label="메인으로" class="btn-icon" style="text-decoration:none;"><i class="ri-home-4-line"></i></a>
         <h1>NONOGRAM</h1>
-        <button class="btn-icon" onclick="resetGame()"><i class="ri-refresh-line"></i></button>
+        <div class="header-right">
+            <button class="btn-icon" onclick="resetGame()" aria-label="처음부터 다시"><i class="ri-refresh-line"></i></button>
+        </div>
     </header>
 
-    <div class="settings-panel">
-        <div style="font-size: 0.9rem; color: var(--text-muted); text-align: center;">퍼즐 테마 및 크기 선택</div>
-        <div class="selector-row">
-            <button class="btn-select active" onclick="changeSize(5, this)">5 X 5 (Easy)</button>
-            <button class="btn-select" onclick="changeSize(10, this)">10 X 10 (Normal)</button>
-        </div>
-        <div class="selector-row" id="puzzle-selector">
-            <!-- Puzzle levels will be injected here -->
-        </div>
-        <div class="selector-row" style="gap:20px; color:var(--text-muted); font-size:0.9rem;">
-            <span>시간 <strong id="elapsed" style="color:var(--text-main);">0:00</strong></span>
-            <span>최고 기록 <strong id="best-time" style="color:var(--text-main);">-</strong></span>
-        </div>
+    <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="picture" onclick="setMode('picture')">🖼️ 그림 도감</button>
+        <button class="mode-tab" data-mode="random" onclick="setMode('random')">🎲 무작위</button>
+        <button class="mode-tab" data-mode="daily" onclick="setMode('daily')">📅 오늘의 퍼즐</button>
     </div>
 
-    <!-- Main Game Board Grid layout containing hints and cells -->
-    <div id="game-board-wrapper" style="display: flex; flex-direction: column; align-items: center;">
-        <!-- Container constructed dynamically -->
-        <div id="nonogram-outer" class="nonogram-container">
-            <!-- Will contain col hints, row hints, and game grid -->
-        </div>
+    <div class="settings-panel" id="mode-body"></div>
+
+    <div class="status-row">
+        <span id="puzzle-title"></span>
+        <span class="stats">
+            <span>⏱ <strong id="elapsed">0:00</strong></span>
+            <span>🏆 <strong id="best-time">-</strong></span>
+            <span>💡 <strong id="hint-count">0</strong></span>
+        </span>
     </div>
+    <div id="finished-banner" hidden></div>
+
+    <div id="nonogram-outer" class="nonogram-container"></div>
 
     <div class="tool-bar">
-        <button class="btn-tool active" id="tool-fill" onclick="setTool('fill')">
-            <i class="ri-checkbox-blank-fill"></i> 칠하기
-        </button>
-        <button class="btn-tool" id="tool-x" onclick="setTool('x')">
-            <i class="ri-close-fill"></i> X 표시
-        </button>
+        <button class="btn-tool main active" id="tool-fill" onclick="setTool('fill')"><i class="ri-checkbox-blank-fill"></i>칠하기</button>
+        <button class="btn-tool main" id="tool-x" onclick="setTool('x')"><i class="ri-close-fill"></i>X 표시</button>
+        <button class="btn-tool small" id="tool-undo" onclick="undo()" aria-label="되돌리기"><i class="ri-arrow-go-back-line"></i>되돌리기</button>
+        <button class="btn-tool small" id="tool-hint" onclick="useHint()" aria-label="힌트"><i class="ri-lightbulb-line"></i>힌트</button>
     </div>
 
-    <!-- Clear Modal -->
+    <div class="toast" id="toast" role="status"></div>
+
     <div class="overlay" id="clear-overlay">
         <div class="modal">
-            <h2>MATRIX CLEAR</h2>
-            <p>신호 복원에 성공했습니다!</p>
+            <div id="clear-picture"></div>
+            <h2 id="clear-title">완성!</h2>
+            <p id="clear-sub"></p>
             <p>소요 시간 <strong id="clear-time">0:00</strong></p>
-            <p id="clear-record" style="display:none;">🏆 최고 기록 경신!</p>
-            <button class="btn-main" onclick="closeClearModal()">완료</button>
+            <p id="clear-record" hidden>🏆 최고 기록 경신!</p>
+            <p id="clear-hints" hidden></p>
+            <div class="modal-actions">
+                <button class="btn-sub" onclick="closeClearModal()">닫기</button>
+                <button class="btn-main" id="btn-next">다음</button>
+            </div>
         </div>
     </div>
 
     <script>
-        const PUZZLES = {
-            5: [
-                {
-                    name: "하트 (Heart)",
-                    grid: [
-                        [0, 1, 0, 1, 0],
-                        [1, 1, 1, 1, 1],
-                        [1, 1, 1, 1, 1],
-                        [0, 1, 1, 1, 0],
-                        [0, 0, 1, 0, 0]
-                    ]
-                },
-                {
-                    name: "스마일 (Smile)",
-                    grid: [
-                        [1, 0, 0, 0, 1],
-                        [0, 0, 0, 0, 0],
-                        [1, 0, 0, 0, 1],
-                        [0, 1, 1, 1, 0],
-                        [0, 0, 0, 0, 0]
-                    ]
-                },
-                {
-                    name: "나무 (Tree)",
-                    grid: [
-                        [0, 0, 1, 0, 0],
-                        [0, 1, 1, 1, 0],
-                        [1, 1, 1, 1, 1],
-                        [0, 0, 1, 0, 0],
-                        [0, 0, 1, 0, 0]
-                    ]
-                }
-            ],
-            10: [
-                {
-                    name: "우주선 (Rocket)",
-                    grid: [
-                        [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
-                        [0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
-                        [0, 0, 0, 1, 0, 0, 1, 0, 0, 0],
-                        [0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
-                        [0, 0, 1, 1, 1, 1, 1, 1, 0, 0],
-                        [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
-                        [0, 1, 1, 0, 1, 1, 0, 1, 1, 0],
-                        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-                        [1, 0, 1, 0, 0, 0, 0, 1, 0, 1],
-                        [0, 0, 1, 1, 0, 0, 1, 1, 0, 0]
-                    ]
-                },
-                {
-                    name: "강아지 (Puppy)",
-                    grid: [
-                        [0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
-                        [0, 1, 1, 1, 0, 0, 0, 0, 0, 0],
-                        [0, 0, 1, 1, 1, 1, 1, 0, 0, 0],
-                        [0, 0, 1, 1, 1, 1, 1, 1, 1, 0],
-                        [0, 0, 0, 1, 1, 1, 1, 1, 0, 1],
-                        [0, 0, 0, 1, 1, 1, 1, 1, 0, 1],
-                        [0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
-                        [0, 0, 0, 1, 1, 1, 1, 1, 1, 0],
-                        [0, 0, 0, 1, 0, 0, 0, 1, 0, 0],
-                        [0, 0, 0, 1, 1, 0, 1, 1, 0, 0]
-                    ]
-                }
-            ]
-        };
+// ── 노노그램 풀이·생성 (페이지에 그대로 넣는 부분) ──
+// 줄 하나만 보고 확실한 칸을 채우는 '줄 풀이'를 반복한다. 이것만으로 끝까지 풀리면
+// 답이 하나뿐이고, 사람도 찍지 않고 풀 수 있는 퍼즐이다.
+function cluesOf(line) {
+    const out = []; let run = 0;
+    for (const v of line) { if (v === 1) run++; else if (run) { out.push(run); run = 0; } }
+    if (run) out.push(run);
+    return out;
+}
 
-        let currentSize = 5;
-        let puzzleIndex = 0;
-        let activeTool = 'fill'; // 'fill' or 'x'
-        let boardState = []; // 0: empty, 1: filled, 2: X-marked
-        let elapsed = 0;
-        let elapsedTimer = null;
-        const bestKey = () => `nonogram-best-${currentSize}-${puzzleIndex}`;
-
-        function formatElapsed(sec) {
-            return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+// line: -1 모름, 1 칠함, 0 빈칸. 가능한 배치를 모두 겹쳐 본 결과를 돌려준다(모순이면 null).
+function solveLine(line, clue) {
+    const n = line.length, k = clue.length;
+    const idx = (i, j) => i * (k + 1) + j;
+    const F = new Uint8Array((n + 1) * (k + 1));
+    const B = new Uint8Array((n + 1) * (k + 1));
+    const blockOk = (i, b) => {
+        if (i + b > n) return false;
+        for (let t = i; t < i + b; t++) if (line[t] === 0) return false;
+        return i + b === n || line[i + b] !== 1;
+    };
+    const next = (i, b) => Math.min(n, i + b + 1);
+    F[idx(0, 0)] = 1;
+    for (let i = 0; i < n; i++) for (let j = 0; j <= k; j++) {
+        if (!F[idx(i, j)]) continue;
+        if (line[i] !== 1) F[idx(i + 1, j)] = 1;
+        if (j < k && blockOk(i, clue[j])) F[idx(next(i, clue[j]), j + 1)] = 1;
+    }
+    if (!F[idx(n, k)]) return null;
+    B[idx(n, k)] = 1;
+    for (let i = n - 1; i >= 0; i--) for (let j = k; j >= 0; j--) {
+        let ok = 0;
+        if (line[i] !== 1 && B[idx(i + 1, j)]) ok = 1;
+        if (!ok && j < k && blockOk(i, clue[j]) && B[idx(next(i, clue[j]), j + 1)]) ok = 1;
+        B[idx(i, j)] = ok;
+    }
+    const canFill = new Uint8Array(n), canEmpty = new Uint8Array(n);
+    for (let i = 0; i < n; i++) for (let j = 0; j <= k; j++) {
+        if (!F[idx(i, j)]) continue;
+        if (line[i] !== 1 && B[idx(i + 1, j)]) canEmpty[i] = 1;
+        if (j < k && blockOk(i, clue[j]) && B[idx(next(i, clue[j]), j + 1)]) {
+            for (let t = i; t < i + clue[j]; t++) canFill[t] = 1;
+            if (i + clue[j] < n) canEmpty[i + clue[j]] = 1;
         }
+    }
+    const out = line.slice();
+    for (let i = 0; i < n; i++) {
+        if (canFill[i] && !canEmpty[i]) out[i] = 1;
+        else if (!canFill[i] && canEmpty[i]) out[i] = 0;
+        else if (!canFill[i] && !canEmpty[i]) return null;
+    }
+    return out;
+}
 
-        function renderBestTime() {
-            const best = loadBestRecord(bestKey());
-            document.getElementById('best-time').textContent = best === null ? '-' : formatElapsed(best);
+// 줄 풀이만으로 끝까지 풀리면 답(0/1 격자), 아니면 null
+function lineSolve(rowClues, colClues) {
+    const R = rowClues.length, C = colClues.length;
+    const g = Array.from({ length: R }, () => Array(C).fill(-1));
+    const dirtyR = new Set([...Array(R).keys()]), dirtyC = new Set([...Array(C).keys()]);
+    while (dirtyR.size || dirtyC.size) {
+        for (const r of [...dirtyR]) {
+            dirtyR.delete(r);
+            const res = solveLine(g[r], rowClues[r]);
+            if (!res) return null;
+            for (let c = 0; c < C; c++) if (g[r][c] !== res[c]) { g[r][c] = res[c]; dirtyC.add(c); }
         }
-
-        function startTimer() {
-            clearInterval(elapsedTimer);
-            elapsed = 0;
-            document.getElementById('elapsed').textContent = formatElapsed(0);
-            elapsedTimer = setInterval(() => {
-                elapsed++;
-                document.getElementById('elapsed').textContent = formatElapsed(elapsed);
-            }, 1000);
+        for (const c of [...dirtyC]) {
+            dirtyC.delete(c);
+            const col = g.map(row => row[c]);
+            const res = solveLine(col, colClues[c]);
+            if (!res) return null;
+            for (let r = 0; r < R; r++) if (g[r][c] !== res[r]) { g[r][c] = res[r]; dirtyR.add(r); }
         }
-        let isMouseDown = false;
-        let dragMode = null; // 'fill', 'empty', 'x'
+    }
+    return g.every(row => row.every(v => v !== -1)) ? g : null;
+}
 
-        function setTool(tool) {
-            activeTool = tool;
-            document.getElementById('tool-fill').classList.toggle('active', tool === 'fill');
-            document.getElementById('tool-x').classList.toggle('active', tool === 'x');
-        }
+function cluesOfGrid(grid) {
+    return {
+        rows: grid.map(cluesOf),
+        cols: grid[0].map((_, c) => cluesOf(grid.map(row => row[c]))),
+    };
+}
 
-        function changeSize(size, btn) {
-            document.querySelectorAll('.btn-select').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            currentSize = size;
-            puzzleIndex = 0;
-            initPuzzleSelector();
-            loadPuzzle();
-        }
+function isFairPuzzle(grid) {
+    const { rows, cols } = cluesOfGrid(grid);
+    return lineSolve(rows, cols) !== null;
+}
 
-        function initPuzzleSelector() {
-            const selector = document.getElementById('puzzle-selector');
-            selector.innerHTML = '';
-            PUZZLES[currentSize].forEach((p, idx) => {
-                const btn = document.createElement('button');
-                btn.className = 'btn-select' + (idx === puzzleIndex ? ' active' : '');
-                btn.innerText = p.name;
-                btn.onclick = () => {
-                    document.querySelectorAll('#puzzle-selector .btn-select').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    puzzleIndex = idx;
-                    loadPuzzle();
-                };
-                selector.appendChild(btn);
-            });
-        }
+// 같은 씨앗이면 어느 기기에서나 같은 수열 (오늘의 퍼즐용)
+function seededRandom(seedText) {
+    let h = 1779033703 ^ seedText.length;
+    for (let i = 0; i < seedText.length; i++) {
+        h = Math.imul(h ^ seedText.charCodeAt(i), 3432918353);
+        h = (h << 13) | (h >>> 19);
+    }
+    let a = h >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
 
-        function generateHints(solution) {
-            const rowHints = [];
-            const colHints = [];
-
-            // Row hints
-            for (let r = 0; r < currentSize; r++) {
-                const row = solution[r];
-                const hints = [];
-                let count = 0;
-                for (let c = 0; c < currentSize; c++) {
-                    if (row[c] === 1) {
-                        count++;
-                    } else if (count > 0) {
-                        hints.push(count);
-                        count = 0;
-                    }
-                }
-                if (count > 0) hints.push(count);
-                rowHints.push(hints.length > 0 ? hints : [0]);
+// 칠한 칸이 뭉쳐 보이도록 무작위 점을 한 번 다듬은 뒤, 줄 풀이로 풀리는 것만 쓴다
+function generatePuzzle(size, rand = Math.random) {
+    for (let attempt = 0; attempt < 400; attempt++) {
+        const density = 0.5 + rand() * 0.15;
+        let g = Array.from({ length: size }, () => Array.from({ length: size }, () => rand() < density ? 1 : 0));
+        // 이웃 다수결로 한 번 다듬어 노이즈 대신 덩어리가 생기게
+        g = g.map((row, r) => row.map((v, c) => {
+            let n = 0, t = 0;
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                const rr = r + dr, cc = c + dc;
+                if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+                t++; n += g[rr][cc];
             }
+            const ratio = n / t;
+            return ratio > 0.55 ? 1 : ratio < 0.4 ? 0 : v;
+        }));
+        const filled = g.flat().filter(Boolean).length;
+        if (filled < size * size * 0.35 || filled > size * size * 0.75) continue;
+        if (isFairPuzzle(g)) return g;
+    }
+    return null;
+}
 
-            // Col hints
-            for (let c = 0; c < currentSize; c++) {
-                const hints = [];
-                let count = 0;
-                for (let r = 0; r < currentSize; r++) {
-                    if (solution[r][c] === 1) {
-                        count++;
-                    } else if (count > 0) {
-                        hints.push(count);
-                        count = 0;
-                    }
-                }
-                if (count > 0) hints.push(count);
-                colHints.push(hints.length > 0 ? hints : [0]);
+// 그림 퍼즐: '.'은 빈칸, 글자는 다 풀었을 때 입힐 색
+const PALETTE = {
+    R: '#ef4444', O: '#f97316', Y: '#facc15', G: '#22c55e', D: '#15803d', B: '#3b82f6',
+    L: '#7dd3fc', P: '#f472b6', V: '#a78bfa', W: '#f1f5f9', K: '#334155', N: '#a16207', C: '#fde68a',
+};
+const PICTURES = [
+    // ── 5×5 ──
+    { id: 'heart', legacy: '5-0', name: '하트', emoji: '❤️', art: [
+        '.R.R.',
+        'RRRRR',
+        'RRRRR',
+        '.RRR.',
+        '..R..'] },
+    { id: 'smile', legacy: '5-1', name: '스마일', emoji: '🙂', art: [
+        '.....',
+        '.K.K.',
+        '.K.K.',
+        'K...K',
+        '.KKK.'] },
+    { id: 'tree', legacy: '5-2', name: '나무', emoji: '🌲', art: [
+        '..G..',
+        '.GGG.',
+        'GGGGG',
+        '..N..',
+        '..N..'] },
+    { id: 'house', name: '집', emoji: '🏠', art: [
+        '..R..',
+        '.RRR.',
+        'RRRRR',
+        '.NNN.',
+        '.N.N.'] },
+    { id: 'mushroom', name: '버섯', emoji: '🍄', art: [
+        '.RRR.',
+        'RWRWR',
+        'RRRRR',
+        '..C..',
+        '.CCC.'] },
+    { id: 'cup', name: '머그컵', emoji: '☕', art: [
+        'NNNN.',
+        'NNN.N',
+        'NNN.N',
+        'NNNN.',
+        '.NN..'] },
+    { id: 'fish', name: '물고기', emoji: '🐟', art: [
+        '.....',
+        '.BB.B',
+        'BBBBB',
+        '.BB.B',
+        '.....'] },
+    { id: 'snowman', name: '눈사람', emoji: '⛄', art: [
+        '.KKK.',
+        '..L..',
+        '.LLL.',
+        'LLLLL',
+        '.LLL.'] },
+
+    // ── 10×10 ──
+    { id: 'rocket', legacy: '10-0', name: '우주선', emoji: '🚀', art: [
+        '....RR....',
+        '...RRRR...',
+        '...W..W...',
+        '...WWWW...',
+        '..WWWWWW..',
+        '.WWWWWWWW.',
+        '.WW.WW.WW.',
+        'BBBBBBBBBB',
+        'B.B....B.B',
+        '..OO..OO..'] },
+    { id: 'puppy', legacy: '10-1', name: '강아지', emoji: '🐶', art: [
+        '..N.......',
+        '.NNN......',
+        '..NNNNN...',
+        '..NNNNNNN.',
+        '...NNNNN.N',
+        '...NNNNN.N',
+        '...NNNNNNN',
+        '...NNNNNN.',
+        '...N...N..',
+        '...NN.NN..'] },
+    { id: 'cat', name: '고양이', emoji: '🐱', art: [
+        '.O......O.',
+        '.OO....OO.',
+        '.OOOOOOOO.',
+        'OOOOOOOOOO',
+        'OO.OOOO.OO',
+        'OOOOOOOOOO',
+        'OOOOPPOOOO',
+        '.OOOOOOOO.',
+        '..OOOOOO..',
+        '..........'] },
+    { id: 'umbrella', name: '우산', emoji: '☂️', art: [
+        '.....K....',
+        '...VVVVV..',
+        '.VVVVVVVV.',
+        'VVVVVVVVVV',
+        'VV.V.KV.VV',
+        '.....K....',
+        '.....K....',
+        '.....K....',
+        '..K..K....',
+        '...KK.....'] },
+    { id: 'note', name: '음표', emoji: '🎵', art: [
+        '....KKKKKK',
+        '....KKKKKK',
+        '....K....K',
+        '....K....K',
+        '....K....K',
+        '..KKK..KKK',
+        '.KKKK.KKKK',
+        '.KKKK.KKKK',
+        '..KK...KK.',
+        '..........'] },
+    { id: 'ghost', name: '유령', emoji: '👻', art: [
+        '...VVVV...',
+        '..VVVVVV..',
+        '.VVVVVVVV.',
+        '.V..VV..V.',
+        '.VVVVVVVV.',
+        '.VVVPPVVV.',
+        '.VVVVVVVV.',
+        '.VVVVVVVV.',
+        '.VV.VV.VV.',
+        '.V..V..V..'] },
+    { id: 'star', name: '별', emoji: '⭐', art: [
+        '....YY....',
+        '...YYYY...',
+        '...YYYY...',
+        'YYYYYYYYYY',
+        '.YYYYYYYY.',
+        '..YYYYYY..',
+        '..YYYYYY..',
+        '.YYYYYYYY.',
+        '.YYY..YYY.',
+        '.YY....YY.'] },
+    { id: 'apple', name: '사과', emoji: '🍎', art: [
+        '.....N.GG.',
+        '.....NGG..',
+        '..RRRNRRR.',
+        '.RRRRRRRRR',
+        '.RRRRRRRRR',
+        '.RRRRRRRRR',
+        '.RRRRRRRRR',
+        '..RRRRRRR.',
+        '...RRRRR..',
+        '....R.R...'] },
+    { id: 'cupcake', name: '컵케이크', emoji: '🧁', art: [
+        '....R.....',
+        '...PPP....',
+        '..PPPPP...',
+        '.PPPPPPP..',
+        'PPPPPPPPP.',
+        '.NNNNNNN..',
+        '.N.N.N.N..',
+        '.NNNNNNN..',
+        '..NNNNN...',
+        '..........'] },
+    { id: 'rabbit', name: '토끼', emoji: '🐰', art: [
+        '..W....W..',
+        '.WW....WW.',
+        '.WP....PW.',
+        '.WW....WW.',
+        '..WWWWWW..',
+        '.WWWWWWWW.',
+        '.W.WWWW.W.',
+        '.WWWPPWWW.',
+        '..WWWWWW..',
+        '...WWWW...'] },
+    { id: 'whale', name: '고래', emoji: '🐳', art: [
+        '..........',
+        '.......L.L',
+        '........L.',
+        '..BBBBB.L.',
+        '.BBBBBBBB.',
+        'BB.BBBBBBB',
+        'BBBBBBBBBB',
+        '.BBBBBBBB.',
+        '..BBBBBB..',
+        '..........'] },
+    { id: 'gift', name: '선물 상자', emoji: '🎁', art: [
+        '...R..R...',
+        '....RR....',
+        'GGGGRRGGGG',
+        'GGGGRRGGGG',
+        'RRRRRRRRRR',
+        '.GGGRRGGG.',
+        '.GGGRRGGG.',
+        '.GGGRRGGG.',
+        '.GGGRRGGG.',
+        '.GGGRRGGG.'] },
+    { id: 'car', name: '자동차', emoji: '🚗', art: [
+        '..........',
+        '...RRRR...',
+        '..R.R..R..',
+        '.RRRRRRRR.',
+        'RRRRRRRRRR',
+        'RRRRRRRRRR',
+        '.KK....KK.',
+        '.KK....KK.',
+        '..........',
+        '..........'] },
+
+    // ── 15×15 ──
+    { id: 'penguin', name: '펭귄', emoji: '🐧', art: [
+        '.....KKKKK.....',
+        '...KKKKKKKKK...',
+        '..KKK.KKK.KKK..',
+        '..KKKKKOKKKKK..',
+        '..KKKKOOOKKKK..',
+        '.KKKWWWWWWWKKK.',
+        '.KKWWWWWWWWWKK.',
+        'KKKWWWWWWWWWKKK',
+        'KK.WWWWWWWWW.KK',
+        'K..WWWWWWWWW..K',
+        '...WWWWWWWWW...',
+        '...WWWWWWWWW...',
+        '...KWWWWWWWK...',
+        '....KKKKKKK....',
+        '...OOO...OOO...'] },
+    { id: 'sailboat', name: '돛단배', emoji: '⛵', art: [
+        '.......K.......',
+        '.......KR......',
+        '.......KRR.....',
+        '......WKRRR....',
+        '.....WWKRRRR...',
+        '....WWWKRRRRR..',
+        '...WWWWKRRRRRR.',
+        '..WWWWWKRRRRRR.',
+        '.WWWWWWKRRRRRRR',
+        '.......K.......',
+        'NNNNNNNNNNNNNNN',
+        '.NNNNNNNNNNNNN.',
+        '..NNNNNNNNNNN..',
+        '...............',
+        'LL.LL.LL.LL.LL.'] },
+    { id: 'robot', name: '로봇', emoji: '🤖', art: [
+        '.......R.......',
+        '.......K.......',
+        '...KKKKKKKKK...',
+        '...K.......K...',
+        '...K.YY.YY.K...',
+        '...K.YY.YY.K...',
+        '...K.......K...',
+        '...K..RRR..K...',
+        '...KKKKKKKKK...',
+        '.....KKKKK.....',
+        'BBBBBBBBBBBBBBB',
+        'BB.BBBBBBBBB.BB',
+        'BB.BBYBYBYBB.BB',
+        'K..BBBBBBBBB..K',
+        '...KK.....KK...'] },
+    { id: 'cake', name: '케이크', emoji: '🎂', art: [
+        '...Y...Y...Y...',
+        '...R...R...R...',
+        '...R...R...R...',
+        '.PPPPPPPPPPPPP.',
+        '.P.P.PPPPP.P.P.',
+        '.BBBBBBBBBBBBB.',
+        '.BBBBBBBBBBBBB.',
+        '.PPPPPPPPPPPPP.',
+        '.P.P.P.P.P.P.P.',
+        '.BBBBBBBBBBBBB.',
+        '.BBBBBBBBBBBBB.',
+        '.BBBBBBBBBBBBB.',
+        'KKKKKKKKKKKKKKK',
+        '...............',
+        '...............'] },
+    { id: 'owl', name: '부엉이', emoji: '🦉', art: [
+        '..N.........N..',
+        '..NN.......NN..',
+        '..NNNNNNNNNNN..',
+        '.NNNNNNNNNNNNN.',
+        '.NN...NNN...NN.',
+        '.N.YY.NNN.YY.N.',
+        '.NN...NON...NN.',
+        '.NNNNNNONNNNNN.',
+        '.NNNNNNNNNNNNN.',
+        '.NN.N.N.N.N.NN.',
+        '.NNNNNNNNNNNNN.',
+        '.NN.N.N.N.N.NN.',
+        '..NNNNNNNNNNN..',
+        '...OO.....OO...',
+        '...............'] },
+    { id: 'castle', name: '성', emoji: '🏰', art: [
+        'K.K.K.....K.K.K',
+        'KKKKK..R..KKKKK',
+        '.KKK..RR...KKK.',
+        '.KKK...K...KKK.',
+        '.K.K.K.K.K.K.K.',
+        '.KKKKKKKKKKKKK.',
+        '.KKKKKKKKKKKKK.',
+        '.KK.KKKKKKK.KK.',
+        '.KK.KKKKKKK.KK.',
+        '.KKKKKKKKKKKKK.',
+        '.KKKKKNNNKKKKK.',
+        '.KKKKNNNNNKKKK.',
+        '.KKKKNNNNNKKKK.',
+        '.KKKKNNNNNKKKK.',
+        'GGGGGGGGGGGGGGG'] },
+    { id: 'butterfly', name: '나비', emoji: '🦋', art: [
+        '...............',
+        '.VVV.......VVV.',
+        'VVVVV..K..VVVVV',
+        'VVPVVV.K.VVVPVV',
+        'VPPPVV.K.VVPPPV',
+        'VVPVVVVKVVVVPVV',
+        '.VVVVVVKVVVVVV.',
+        '..VVVVVKVVVVV..',
+        '...VVVVKVVVV...',
+        '..VVVVVKVVVVV..',
+        '.VVLVVVKVVVLVV.',
+        '.VLLLVVKVVLLLV.',
+        '.VVLVV.K.VVLVV.',
+        '..VVV..K..VVV..',
+        '...............'] },
+];
+// ── 화면 ──
+const SIZES = [5, 10, 15];
+const DAILY_SIZE = 10;
+const SOLVED_KEY = 'nonogram-solved:v1';
+const PROGRESS_KEY = 'nonogram-progress:v1';
+const DAILY_LOG_KEY = 'nonogram-daily:v1';
+const MODE_KEY = 'nonogram-mode:v1';
+
+const store = {
+    get(key, fallback) {
+        try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); } catch { return fallback; }
+    },
+    set(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장 실패는 무시 */ }
+    },
+};
+
+const pictureGrid = (p) => p.art.map(row => [...row].map(ch => ch === '.' ? 0 : 1));
+const gridToText = (g) => g.map(r => r.join('')).join('/');
+const textToGrid = (t) => t.split('/').map(r => [...r].map(Number));
+
+// 예전 버전에서 푼 그림은 최고 기록이 남아 있으니 도감에도 푼 것으로 올린다
+function loadSolved() {
+    const solved = new Set(store.get(SOLVED_KEY, []));
+    PICTURES.forEach(p => {
+        if (p.legacy && loadBestRecord(`nonogram-best-${p.legacy}`) !== null) solved.add(p.id);
+    });
+    return solved;
+}
+let solved = loadSolved();
+
+let mode = 'picture';          // picture | random | daily
+let pictureSize = 5;
+let randomSize = 10;
+let current = null;            // { key, kind, grid, size, rows, cols, picture? }
+let board = [];                // 0 빈칸, 1 칠함, 2 X
+let undoStack = [];
+let stroke = null;
+let hintsUsed = 0;
+let elapsed = 0;
+let timerId = null;
+let finished = false;
+let activeTool = 'fill';
+
+const $ = (id) => document.getElementById(id);
+
+// ── 저장 ──
+function saveProgress() {
+    if (!current) return;
+    const all = store.get(PROGRESS_KEY, {});
+    all[current.key] = {
+        board: board.map(r => r.join('')).join('/'),
+        elapsed, hintsUsed, finished,
+        grid: current.kind === 'random' ? gridToText(current.grid) : undefined,
+        at: Date.now(),
+    };
+    // 오래된 진행은 정리 (최근 30개만)
+    const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+    keys.slice(30).forEach(k => delete all[k]);
+    // 지난 날의 오늘의 퍼즐 진행은 필요 없다
+    Object.keys(all).forEach(k => { if (k.startsWith('daily-') && k !== dailyKey()) delete all[k]; });
+    store.set(PROGRESS_KEY, all);
+    store.set(MODE_KEY, { mode, pictureSize, randomSize, pictureId: current.picture?.id });
+}
+function loadProgress(key) {
+    return store.get(PROGRESS_KEY, {})[key] || null;
+}
+
+// ── 퍼즐 고르기 ──
+const dailyKey = () => `daily-${todayKey()}`;
+
+function makePuzzle(kind, grid, extra = {}) {
+    const { rows, cols } = cluesOfGrid(grid);
+    return { kind, grid, size: grid.length, rows, cols, ...extra };
+}
+
+function openPicture(p) {
+    startPuzzle(makePuzzle('picture', pictureGrid(p), { key: `pic-${p.id}`, picture: p }));
+}
+
+function openRandom(forceNew = false) {
+    const key = `random-${randomSize}`;
+    const saved = !forceNew && loadProgress(key);
+    let grid = saved && saved.grid && !saved.finished ? textToGrid(saved.grid) : null;
+    const reuse = !!grid && grid.length === randomSize;
+    if (!reuse) grid = generatePuzzle(randomSize);
+    startPuzzle(makePuzzle('random', grid, { key }), !reuse);
+}
+
+function openDaily() {
+    const grid = generatePuzzle(DAILY_SIZE, seededRandom(`nonogram-daily-${todayKey()}`));
+    startPuzzle(makePuzzle('daily', grid, { key: dailyKey() }));
+}
+
+function startPuzzle(puzzle, fresh = false) {
+    current = puzzle;
+    const saved = fresh ? null : loadProgress(puzzle.key);
+    const n = puzzle.size;
+    board = Array.from({ length: n }, () => Array(n).fill(0));
+    hintsUsed = 0; elapsed = 0; finished = false;
+    if (saved && saved.board) {
+        const rows = saved.board.split('/');
+        if (rows.length === n) board = rows.map(r => [...r].map(Number));
+        hintsUsed = saved.hintsUsed || 0;
+        elapsed = saved.elapsed || 0;
+        finished = !!saved.finished;
+    }
+    undoStack = [];
+    buildBoard();
+    renderInfo();
+    renderUndo();
+    if (finished) { stopTimer(); revealBoard(); renderFinishedBanner(); }
+    else startTimer();
+    saveProgress();
+}
+
+function bestKey() {
+    if (!current) return '';
+    if (current.kind === 'picture') {
+        return current.picture.legacy ? `nonogram-best-${current.picture.legacy}` : `nonogram-best-pic-${current.picture.id}`;
+    }
+    if (current.kind === 'daily') return 'nonogram-best-daily';
+    return `nonogram-best-random-${current.size}`;
+}
+
+// ── 시간 ──
+function formatElapsed(sec) {
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+function startTimer() {
+    clearInterval(timerId);
+    $('elapsed').textContent = formatElapsed(elapsed);
+    timerId = setInterval(() => {
+        if (document.hidden) return;
+        elapsed++;
+        $('elapsed').textContent = formatElapsed(elapsed);
+        if (elapsed % 5 === 0) saveProgress();
+    }, 1000);
+}
+function stopTimer() { clearInterval(timerId); timerId = null; }
+
+// ── 위쪽 패널 ──
+function setMode(next) {
+    mode = next;
+    document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === next));
+    renderPanel();
+    if (next === 'picture') {
+        const pref = store.get(MODE_KEY, {});
+        const p = PICTURES.find(x => x.id === pref.pictureId && x.art.length === pictureSize)
+            || PICTURES.find(x => x.art.length === pictureSize && !solved.has(x.id))
+            || PICTURES.find(x => x.art.length === pictureSize);
+        openPicture(p);
+    } else if (next === 'random') openRandom();
+    else openDaily();
+}
+
+function sizeChips(active, onPick) {
+    const row = document.createElement('div');
+    row.className = 'selector-row';
+    SIZES.forEach(s => {
+        const b = document.createElement('button');
+        b.className = 'btn-select' + (s === active ? ' active' : '');
+        b.textContent = `${s}×${s}`;
+        b.onclick = () => onPick(s);
+        row.appendChild(b);
+    });
+    return row;
+}
+
+function renderPanel() {
+    const box = $('mode-body');
+    box.innerHTML = '';
+    if (mode === 'picture') {
+        box.appendChild(sizeChips(pictureSize, (s) => {
+            pictureSize = s;
+            renderPanel();
+            openPicture(PICTURES.find(x => x.art.length === s && !solved.has(x.id)) || PICTURES.find(x => x.art.length === s));
+        }));
+        const total = PICTURES.length;
+        const done = PICTURES.filter(p => solved.has(p.id)).length;
+        const head = document.createElement('div');
+        head.className = 'album-head';
+        head.innerHTML = `<span>🖼️ 그림 도감</span><strong>${done} / ${total}</strong>`;
+        box.appendChild(head);
+        const album = document.createElement('div');
+        album.className = 'album';
+        album.id = 'album';
+        PICTURES.filter(p => p.art.length === pictureSize).forEach((p, i) => {
+            const b = document.createElement('button');
+            b.className = 'album-item' + (solved.has(p.id) ? ' solved' : '');
+            b.dataset.id = p.id;
+            const prog = loadProgress(`pic-${p.id}`);
+            if (solved.has(p.id)) {
+                b.appendChild(drawPicture(p, 40));
+                b.setAttribute('aria-label', `${p.name} (완성)`);
+            } else {
+                b.innerHTML = `<span class="album-q">?</span><span class="album-no">${i + 1}</span>`;
+                b.setAttribute('aria-label', `${i + 1}번 그림` + (prog ? ' (푸는 중)' : ''));
+                if (prog) b.classList.add('started');
             }
-
-            return { rowHints, colHints };
-        }
-
-        function loadPuzzle() {
-            startTimer();
-            renderBestTime();
-            const puzzle = PUZZLES[currentSize][puzzleIndex];
-            const { rowHints, colHints } = generateHints(puzzle.grid);
-            
-            // Initialize board state
-            boardState = Array(currentSize).fill(null).map(() => Array(currentSize).fill(0));
-
-            // Construct Nonogram DOM
-            const outer = document.getElementById('nonogram-outer');
-            outer.innerHTML = '';
-
-            // Layout styling
-            outer.style.gridTemplateColumns = `var(--hints-width) max-content`;
-            outer.style.gridTemplateRows = `auto max-content`;
-
-            // Top-left corner (empty)
-            const tl = document.createElement('div');
-            outer.appendChild(tl);
-
-            // Col hints header
-            const colHeader = document.createElement('div');
-            colHeader.className = 'col-hints-container';
-            colHeader.style.gridTemplateColumns = `repeat(${currentSize}, var(--cell-size))`;
-            colHints.forEach(hints => {
-                const colHint = document.createElement('div');
-                colHint.className = 'col-hint';
-                hints.forEach(h => {
-                    const span = document.createElement('span');
-                    span.innerText = h;
-                    span.className = h === 0 ? '' : 'active';
-                    colHint.appendChild(span);
-                });
-                colHeader.appendChild(colHint);
-            });
-            outer.appendChild(colHeader);
-
-            // Row hints header
-            const rowHeader = document.createElement('div');
-            rowHeader.className = 'row-hints-container';
-            rowHints.forEach(hints => {
-                const rowHint = document.createElement('div');
-                rowHint.className = 'row-hint';
-                hints.forEach(h => {
-                    const span = document.createElement('span');
-                    span.innerText = h;
-                    span.className = h === 0 ? '' : 'active';
-                    rowHint.appendChild(span);
-                });
-                rowHeader.appendChild(rowHint);
-            });
-            outer.appendChild(rowHeader);
-
-            // Grid Container
-            const grid = document.createElement('div');
-            grid.className = 'grid';
-            grid.style.gridTemplateColumns = `repeat(${currentSize}, var(--cell-size))`;
-            grid.style.gridTemplateRows = `repeat(${currentSize}, var(--cell-size))`;
-
-            for (let r = 0; r < currentSize; r++) {
-                for (let c = 0; c < currentSize; c++) {
-                    const cell = document.createElement('div');
-                    cell.className = 'cell';
-                    
-                    // Borders separating 5x5 sub-grids (for 10x10)
-                    if (currentSize === 10) {
-                        if (c === 4) cell.classList.add('border-right-bold');
-                        if (r === 4) cell.classList.add('border-bottom-bold');
-                    }
-
-                    // Touch / Mouse events for drawing
-                    cell.addEventListener('pointerdown', (e) => {
-                        e.preventDefault();
-                        isMouseDown = true;
-                        cell.releasePointerCapture(e.pointerId); // Support slide drawing
-                        handleInteraction(r, c);
-                    });
-
-                    cell.addEventListener('pointerenter', (e) => {
-                        if (isMouseDown) {
-                            handleInteraction(r, c, true);
-                        }
-                    });
-
-                    grid.appendChild(cell);
-                }
-            }
-            outer.appendChild(grid);
-        }
-
-        function handleInteraction(r, c, isDrag = false) {
-            const current = boardState[r][c];
-
-            if (!isDrag) {
-                // Set drag mode based on initial cell touch
-                if (activeTool === 'fill') {
-                    dragMode = current === 1 ? 'empty' : 'fill';
-                } else {
-                    dragMode = current === 2 ? 'empty' : 'x';
-                }
-            }
-
-            if (dragMode === 'fill') {
-                boardState[r][c] = 1;
-            } else if (dragMode === 'x') {
-                boardState[r][c] = 2;
-            } else if (dragMode === 'empty') {
-                boardState[r][c] = 0;
-            }
-
-            updateCellUI(r, c);
-            checkSolution();
-        }
-
-        function updateCellUI(r, c) {
-            const gridIdx = r * currentSize + c;
-            const grid = document.querySelector('.grid');
-            const cell = grid.children[gridIdx];
-            const state = boardState[r][c];
-
-            cell.classList.remove('filled', 'marked-x');
-            if (state === 1) cell.classList.add('filled');
-            if (state === 2) cell.classList.add('marked-x');
-        }
-
-        function checkSolution() {
-            const puzzle = PUZZLES[currentSize][puzzleIndex];
-            let isSolved = true;
-
-            for (let r = 0; r < currentSize; r++) {
-                for (let c = 0; c < currentSize; c++) {
-                    const sol = puzzle.grid[r][c];
-                    const player = boardState[r][c] === 1 ? 1 : 0;
-                    if (sol !== player) {
-                        isSolved = false;
-                        break;
-                    }
-                }
-                if (!isSolved) break;
-            }
-
-            if (isSolved) {
-                // Success!
-                markGameCompleted('nonogram');   // 오늘의 도전
-                clearInterval(elapsedTimer);
-                const isNewRecord = saveBestRecord(bestKey(), elapsed);
-                renderBestTime();
-                document.getElementById('clear-time').textContent = formatElapsed(elapsed);
-                document.getElementById('clear-record').style.display = isNewRecord ? '' : 'none';
-                document.getElementById('clear-overlay').classList.add('active');
-            }
-        }
-
-        function closeClearModal() {
-            document.getElementById('clear-overlay').classList.remove('active');
-        }
-
-        function resetGame() {
-            loadPuzzle();
-        }
-
-        // Global mouseup to stop dragging
-        window.addEventListener('pointerup', () => {
-            isMouseDown = false;
-            dragMode = null;
+            b.onclick = () => openPicture(p);
+            album.appendChild(b);
         });
+        box.appendChild(album);
+    } else if (mode === 'random') {
+        box.appendChild(sizeChips(randomSize, (s) => { randomSize = s; renderPanel(); openRandom(); }));
+        const row = document.createElement('div');
+        row.className = 'selector-row';
+        row.innerHTML = `<button class="btn-select wide" id="btn-new-random">🎲 새 퍼즐 만들기</button>`;
+        box.appendChild(row);
+        $('btn-new-random').onclick = () => openRandom(true);
+        const note = document.createElement('p');
+        note.className = 'panel-note';
+        note.textContent = '매번 새로 만들고, 찍지 않아도 풀리는 퍼즐만 내요.';
+        box.appendChild(note);
+    } else {
+        const log = store.get(DAILY_LOG_KEY, {});
+        const days = Object.keys(log).length;
+        const doneToday = !!log[todayKey()];
+        const note = document.createElement('div');
+        note.className = 'daily-box';
+        note.innerHTML = `
+            <div class="daily-date">📅 ${todayKey().replace(/-/g, '.')} · ${DAILY_SIZE}×${DAILY_SIZE}</div>
+            <div class="daily-sub">${doneToday ? `✅ 오늘 완료 (${formatElapsed(log[todayKey()])})` : '모두에게 같은 퍼즐이 나와요. 친구와 시간을 겨뤄 보세요.'}</div>
+            <div class="daily-sub">지금까지 푼 날 <strong>${days}</strong>일</div>`;
+        box.appendChild(note);
+    }
+    highlightAlbum();
+}
 
-        // Initialize first puzzle
-        initPuzzleSelector();
-        loadPuzzle();
+function highlightAlbum() {
+    document.querySelectorAll('.album-item').forEach(b => {
+        b.classList.toggle('current', current?.picture?.id === b.dataset.id);
+    });
+}
+
+function renderInfo() {
+    const best = loadBestRecord(bestKey());
+    $('best-time').textContent = best === null ? '-' : formatElapsed(best);
+    $('elapsed').textContent = formatElapsed(elapsed);
+    $('hint-count').textContent = hintsUsed;
+    let title = '';
+    if (current.kind === 'picture') {
+        const idx = PICTURES.filter(p => p.art.length === current.size).indexOf(current.picture) + 1;
+        title = solved.has(current.picture.id) ? `${current.picture.emoji} ${current.picture.name}` : `${current.size}×${current.size} · ${idx}번 그림`;
+    } else if (current.kind === 'daily') title = `📅 오늘의 퍼즐`;
+    else title = `🎲 무작위 ${current.size}×${current.size}`;
+    $('puzzle-title').textContent = title;
+    $('finished-banner').hidden = true;
+    highlightAlbum();
+}
+
+function renderFinishedBanner() {
+    const b = $('finished-banner');
+    b.hidden = false;
+    b.innerHTML = current.kind === 'random'
+        ? '✅ 다 풀었어요. <button class="link-btn" onclick="openRandom(true)">새 퍼즐</button>'
+        : '✅ 다 푼 퍼즐이에요. <button class="link-btn" onclick="replayCurrent()">다시 풀기</button>';
+}
+
+function replayCurrent() {
+    startPuzzle(current, true);
+}
+
+// ── 판 그리기 ──
+function layoutSizes() {
+    const n = current.size;
+    const maxRowClue = Math.max(...current.rows.map(r => Math.max(1, r.length)));
+    const gap = n >= 15 ? 1 : n >= 10 ? 2 : 3;
+    const avail = Math.min(window.innerWidth, 560) - 24 - 24;   // 화면 여백 + 판 안쪽 여백
+    // 칸 크기 c: 힌트 폭(숫자 하나에 c*0.62) + 칸 n개가 avail 안에 들어가게
+    let cell = Math.floor((avail - 10 - n * gap) / (n + maxRowClue * 0.62));
+    cell = Math.max(16, Math.min(n <= 5 ? 48 : 36, cell));
+    const font = Math.max(10, Math.min(16, Math.round(cell * 0.52)));
+    const hintsW = Math.ceil(maxRowClue * Math.max(cell * 0.62, font * 0.9)) + 10;
+    return { cell, gap, font, hintsW };
+}
+
+function buildBoard() {
+    const n = current.size;
+    const { cell, gap, font, hintsW } = layoutSizes();
+    const outer = $('nonogram-outer');
+    outer.style.setProperty('--cell-size', `${cell}px`);
+    outer.style.setProperty('--hint-font', `${font}px`);
+    outer.style.setProperty('--hints-width', `${hintsW}px`);
+    outer.style.setProperty('--gap', `${gap}px`);
+    outer.innerHTML = '';
+    outer.appendChild(document.createElement('div'));
+
+    const colHeader = document.createElement('div');
+    colHeader.className = 'col-hints-container';
+    current.cols.forEach((clue, c) => {
+        const el = document.createElement('div');
+        el.className = 'col-hint';
+        el.dataset.c = c;
+        (clue.length ? clue : [0]).forEach(h => {
+            const s = document.createElement('span');
+            s.textContent = h;
+            el.appendChild(s);
+        });
+        colHeader.appendChild(el);
+    });
+    outer.appendChild(colHeader);
+
+    const rowHeader = document.createElement('div');
+    rowHeader.className = 'row-hints-container';
+    current.rows.forEach((clue, r) => {
+        const el = document.createElement('div');
+        el.className = 'row-hint';
+        el.dataset.r = r;
+        (clue.length ? clue : [0]).forEach(h => {
+            const s = document.createElement('span');
+            s.textContent = h;
+            el.appendChild(s);
+        });
+        rowHeader.appendChild(el);
+    });
+    outer.appendChild(rowHeader);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    grid.id = 'grid';
+    grid.style.gridTemplateColumns = `repeat(${n}, var(--cell-size))`;
+    grid.style.gridTemplateRows = `repeat(${n}, var(--cell-size))`;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const el = document.createElement('div');
+        el.className = 'cell';
+        el.dataset.r = r; el.dataset.c = c;
+        if (n > 5) {
+            if (c % 5 === 4 && c !== n - 1) el.classList.add('border-right-bold');
+            if (r % 5 === 4 && r !== n - 1) el.classList.add('border-bottom-bold');
+        }
+        grid.appendChild(el);
+    }
+    grid.addEventListener('pointerdown', onPointerDown);
+    grid.addEventListener('pointermove', onPointerMove);
+    outer.appendChild(grid);
+
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) paintCell(r, c);
+    refreshLines();
+}
+
+function cellEl(r, c) { return $('grid').children[r * current.size + c]; }
+
+function paintCell(r, c) {
+    const el = cellEl(r, c);
+    el.classList.toggle('filled', board[r][c] === 1);
+    el.classList.toggle('marked-x', board[r][c] === 2);
+}
+
+// 힌트와 똑같이 칠한 줄은 힌트를 흐리게
+function lineDone(line, clue) {
+    const got = cluesOf(line.map(v => v === 1 ? 1 : 0));
+    return got.length === clue.length && got.every((v, i) => v === clue[i]);
+}
+function refreshLines(rs, cs) {
+    const n = current.size;
+    (rs || [...Array(n).keys()]).forEach(r => {
+        document.querySelector(`.row-hint[data-r="${r}"]`).classList.toggle('done', lineDone(board[r], current.rows[r]));
+    });
+    (cs || [...Array(n).keys()]).forEach(c => {
+        document.querySelector(`.col-hint[data-c="${c}"]`).classList.toggle('done', lineDone(board.map(row => row[c]), current.cols[c]));
+    });
+}
+
+function setFocusLine(r, c) {
+    document.querySelectorAll('.row-hint.focus, .col-hint.focus').forEach(el => el.classList.remove('focus'));
+    if (r === null) return;
+    document.querySelector(`.row-hint[data-r="${r}"]`)?.classList.add('focus');
+    document.querySelector(`.col-hint[data-c="${c}"]`)?.classList.add('focus');
+}
+
+// ── 칠하기 ──
+// 한 번 누른 채 끌면 처음 움직인 방향(가로나 세로) 한 줄로만 칠해진다
+function cellFromPoint(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !el.classList.contains('cell')) return null;
+    return { r: +el.dataset.r, c: +el.dataset.c };
+}
+
+function onPointerDown(e) {
+    if (finished) return;
+    const at = cellFromPoint(e.clientX, e.clientY);
+    if (!at) return;
+    e.preventDefault();
+    unlockAudio();
+    const cur = board[at.r][at.c];
+    let target;
+    if (activeTool === 'fill') target = cur === 1 ? 0 : 1;
+    else target = cur === 2 ? 0 : 2;
+    stroke = { target, start: at, axis: null, changes: [], last: at };
+    applyCell(at.r, at.c);
+    setFocusLine(at.r, at.c);
+}
+
+function onPointerMove(e) {
+    if (!stroke) return;
+    const at = cellFromPoint(e.clientX, e.clientY);
+    if (!at || (at.r === stroke.last.r && at.c === stroke.last.c)) return;
+    if (!stroke.axis) stroke.axis = at.r === stroke.start.r ? 'row' : at.c === stroke.start.c ? 'col' : (Math.abs(at.r - stroke.start.r) < Math.abs(at.c - stroke.start.c) ? 'row' : 'col');
+    const r = stroke.axis === 'row' ? stroke.start.r : at.r;
+    const c = stroke.axis === 'col' ? stroke.start.c : at.c;
+    // 빠르게 끌어 칸을 건너뛰어도 사이 칸을 모두 칠한다
+    const from = stroke.axis === 'row' ? stroke.last.c : stroke.last.r;
+    const to = stroke.axis === 'row' ? c : r;
+    const step = to > from ? 1 : -1;
+    for (let i = from + step; step > 0 ? i <= to : i >= to; i += step) {
+        if (stroke.axis === 'row') applyCell(r, i); else applyCell(i, c);
+    }
+    stroke.last = { r, c };
+    setFocusLine(r, c);
+}
+
+function onPointerUp() {
+    if (!stroke) return;
+    if (stroke.changes.length) {
+        undoStack.push(stroke.changes);
+        if (undoStack.length > 300) undoStack.shift();
+        renderUndo();
+        saveProgress();
+        if (activeTool === 'fill' && stroke.target === 1) playTick();
+        checkSolution();
+    }
+    stroke = null;
+    setFocusLine(null);
+}
+
+function applyCell(r, c) {
+    const prev = board[r][c];
+    let next = stroke.target;
+    // 칠하기로 끌 때 X 칸은 건너뛴다 (실수로 X를 지우지 않게), X로 끌 때 칠한 칸도 그대로
+    if (next === 1 && prev === 2) return;
+    if (next === 2 && prev === 1) return;
+    if (next === 0 && prev !== (activeTool === 'fill' ? 1 : 2)) return;
+    if (prev === next) return;
+    board[r][c] = next;
+    stroke.changes.push([r, c, prev]);
+    paintCell(r, c);
+    refreshLines([r], [c]);
+}
+
+function undo() {
+    if (finished) return;
+    const changes = undoStack.pop();
+    if (!changes) return;
+    const rs = new Set(), cs = new Set();
+    for (let i = changes.length - 1; i >= 0; i--) {
+        const [r, c, prev] = changes[i];
+        board[r][c] = prev;
+        paintCell(r, c);
+        rs.add(r); cs.add(c);
+    }
+    refreshLines([...rs], [...cs]);
+    renderUndo();
+    saveProgress();
+}
+function renderUndo() { $('tool-undo').disabled = !undoStack.length; }
+
+// ── 힌트: 틀린 칸이 있으면 먼저 바로잡고, 없으면 칠해야 할 칸 하나를 칠해 준다 ──
+function useHint() {
+    if (finished) return;
+    const n = current.size;
+    const wrong = [], missing = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const sol = current.grid[r][c], cur = board[r][c];
+        if ((sol === 1 && cur === 2) || (sol === 0 && cur === 1)) wrong.push([r, c]);
+        else if (sol === 1 && cur === 0) missing.push([r, c]);
+    }
+    const pool = wrong.length ? wrong : missing;
+    if (!pool.length) return;
+    const [r, c] = pool[Math.floor(Math.random() * pool.length)];
+    const prev = board[r][c];
+    board[r][c] = current.grid[r][c] === 1 ? 1 : 2;
+    undoStack.push([[r, c, prev]]);
+    paintCell(r, c);
+    refreshLines([r], [c]);
+    const el = cellEl(r, c);
+    el.classList.remove('hinted'); void el.offsetWidth; el.classList.add('hinted');
+    hintsUsed++;
+    $('hint-count').textContent = hintsUsed;
+    showToast(wrong.length ? '틀린 칸 하나를 바로잡았어요' : '칸 하나를 칠해 줬어요');
+    renderUndo();
+    saveProgress();
+    checkSolution();
+}
+
+function setTool(tool) {
+    activeTool = tool;
+    $('tool-fill').classList.toggle('active', tool === 'fill');
+    $('tool-x').classList.toggle('active', tool === 'x');
+}
+
+// ── 완성 ──
+function checkSolution() {
+    const n = current.size;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if ((board[r][c] === 1 ? 1 : 0) !== current.grid[r][c]) return;
+    }
+    finished = true;
+    stopTimer();
+    markGameCompleted('nonogram');   // 오늘의 도전
+    // 남은 빈칸은 X로 정리해서 그림만 남긴다
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if (board[r][c] === 0) board[r][c] = 2;
+    }
+    let isNewRecord = false;
+    if (hintsUsed === 0) isNewRecord = saveBestRecord(bestKey(), elapsed);
+    if (current.kind === 'picture') {
+        solved.add(current.picture.id);
+        store.set(SOLVED_KEY, [...solved]);
+    }
+    if (current.kind === 'daily') {
+        const log = store.get(DAILY_LOG_KEY, {});
+        if (!log[todayKey()]) { log[todayKey()] = elapsed; store.set(DAILY_LOG_KEY, log); }
+    }
+    saveProgress();
+    revealBoard();
+    playClear();
+    if ('vibrate' in navigator) { try { navigator.vibrate([30, 40, 60]); } catch { /* 무시 */ } }
+    setTimeout(() => showClearModal(isNewRecord), 700);
+}
+
+// 다 풀면 칸마다 그림 색을 입힌다 (무작위·오늘 퍼즐은 한 가지 색)
+function revealBoard() {
+    $("grid").classList.add("done");
+    const n = current.size;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const el = cellEl(r, c);
+        paintCell(r, c);
+        if (current.grid[r][c] === 1) {
+            const ch = current.picture ? current.picture.art[r][c] : null;
+            el.style.setProperty('--reveal', ch ? PALETTE[ch] : '#38bdf8');
+            el.style.animationDelay = `${(r + c) * 18}ms`;
+            el.classList.add('revealed');
+        }
+    }
+}
+
+function drawPicture(p, px) {
+    const n = p.art.length;
+    const canvas = document.createElement('canvas');
+    const scale = Math.max(1, Math.floor(px / n));
+    canvas.width = canvas.height = n * scale;
+    canvas.style.width = canvas.style.height = `${px}px`;
+    const ctx = canvas.getContext('2d');
+    p.art.forEach((row, r) => [...row].forEach((ch, c) => {
+        if (ch === '.') return;
+        ctx.fillStyle = PALETTE[ch];
+        ctx.fillRect(c * scale, r * scale, scale, scale);
+    }));
+    return canvas;
+}
+
+function showClearModal(isNewRecord) {
+    const pic = $('clear-picture');
+    pic.innerHTML = '';
+    if (current.kind === 'picture') {
+        pic.appendChild(drawPicture(current.picture, 132));
+        $('clear-title').textContent = `${current.picture.emoji} ${current.picture.name}`;
+        const done = PICTURES.filter(p => solved.has(p.id)).length;
+        $('clear-sub').textContent = `도감 ${done} / ${PICTURES.length}`;
+    } else if (current.kind === 'daily') {
+        $('clear-title').textContent = '📅 오늘의 퍼즐 완료';
+        $('clear-sub').textContent = '내일 새 퍼즐이 나와요';
+    } else {
+        $('clear-title').textContent = '🎲 완성!';
+        $('clear-sub').textContent = `무작위 ${current.size}×${current.size}`;
+    }
+    $('clear-time').textContent = formatElapsed(elapsed);
+    $('clear-record').hidden = !isNewRecord;
+    $('clear-hints').hidden = hintsUsed === 0;
+    $('clear-hints').textContent = `힌트 ${hintsUsed}번을 써서 최고 기록에는 넣지 않았어요`;
+    const next = $('btn-next');
+    if (current.kind === 'picture') {
+        const nextPic = PICTURES.find(p => !solved.has(p.id) && p.art.length === current.size)
+            || PICTURES.find(p => !solved.has(p.id));
+        next.hidden = !nextPic;
+        next.textContent = nextPic && nextPic.art.length !== current.size ? `다음 그림 (${nextPic.art.length}×${nextPic.art.length})` : '다음 그림';
+        next.onclick = () => {
+            closeClearModal();
+            if (nextPic.art.length !== pictureSize) pictureSize = nextPic.art.length;
+            renderPanel();
+            openPicture(nextPic);
+        };
+    } else if (current.kind === 'random') {
+        next.hidden = false;
+        next.textContent = '새 퍼즐';
+        next.onclick = () => { closeClearModal(); openRandom(true); };
+    } else {
+        next.hidden = false;
+        next.textContent = '무작위 퍼즐 하러 가기';
+        next.onclick = () => { closeClearModal(); setMode('random'); };
+    }
+    $('clear-overlay').classList.add('active');
+}
+
+function closeClearModal() {
+    $('clear-overlay').classList.remove('active');
+    renderPanel();
+    renderInfo();
+    renderFinishedBanner();
+}
+
+function resetGame() {
+    if (!current) return;
+    if (!finished && board.some(r => r.some(v => v)) && !confirm('지금 퍼즐을 처음부터 다시 풀까요?')) return;
+    startPuzzle(current, true);
+}
+
+// ── 소리 (첫 터치 뒤에만) ──
+let audioCtx = null;
+function unlockAudio() {
+    try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch { audioCtx = null; }
+}
+function beep(freq, dur, when = 0, vol = 0.05) {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime + when;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur);
+}
+function playTick() { beep(660, 0.05, 0, 0.025); }
+function playClear() { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.18, i * 0.09)); }
+
+let toastTimer = null;
+function showToast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+// ── 시작 ──
+window.addEventListener('pointerup', onPointerUp);
+window.addEventListener('pointercancel', onPointerUp);
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (current) { buildBoard(); if (finished) revealBoard(); } }, 150);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+});
+
+(function init() {
+    const pref = store.get(MODE_KEY, {});
+    if (SIZES.includes(pref.pictureSize)) pictureSize = pref.pictureSize;
+    if (SIZES.includes(pref.randomSize)) randomSize = pref.randomSize;
+    setMode(['picture', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'picture');
+})();
 
     </script>
 <script type="application/json" id="game-rules">
 {
  "title": "노노그램",
- "goal": "숫자 힌트를 읽고 칠할 칸을 찾아 그림을 완성하세요.",
+ "goal": "줄마다 적힌 숫자 힌트를 보고 칸을 칠해 숨은 그림을 완성하세요.",
  "steps": [
-  "크기와 퍼즐을 고릅니다.",
-  "행과 열의 숫자는 연속해서 칠해야 하는 칸 수입니다.",
-  "칠하기 도구로 칸을 채우고, X 도구로 확실히 빈 칸을 표시합니다.",
-  "모든 칸이 힌트와 맞으면 자동으로 완성 처리됩니다."
+  "위에서 🖼️ 그림 도감, 🎲 무작위, 📅 오늘의 퍼즐 중 하나를 고릅니다.",
+  "줄 옆 숫자는 그 줄에서 이어서 칠할 칸 수예요. 숫자가 여러 개면 그 순서대로, 사이에 한 칸 이상 비워요.",
+  "칸을 누르면 칠해지고, 누른 채 끌면 한 줄을 이어서 칠해요. 다시 누르면 지워져요.",
+  "확실히 빈칸인 곳은 X 표시 도구로 표시해 두면 헷갈리지 않아요.",
+  "힌트와 똑같이 칠한 줄은 숫자가 흐려져요. 모든 칸이 맞으면 그림에 색이 입혀지며 완성돼요."
  ],
  "tips": [
-  "숫자 여러 개는 그 순서대로, 사이에 최소 한 칸을 비우고 배치됩니다.",
-  "퍼즐별 최고 기록이 저장됩니다."
+  "큰 숫자부터 보세요. 10칸 줄에 8이 있으면 가운데 6칸은 무조건 칠해져요.",
+  "모든 퍼즐은 찍지 않고 줄 하나씩 따져서 풀 수 있게 만들었어요.",
+  "↩ 되돌리기는 한 번 끌어서 칠한 만큼 되돌려요. 💡 힌트는 틀린 칸을 먼저 바로잡아 주고, 힌트를 쓰면 최고 기록에는 들어가지 않아요.",
+  "푸는 중인 퍼즐은 자동으로 저장돼서, 나갔다 와도 이어서 풀 수 있어요.",
+  "그림 도감에서 다 푼 그림은 색이 입혀진 모습으로 모여요."
  ],
  "players": "1인",
- "time": "약 10분"
+ "time": "5×5는 1분, 15×15는 10분 안팎"
 }
 </script>
 </body>
