@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>별 자리 찾기 - 미니게임 천국</title>
+    <meta name="description" content="가로줄·세로줄·색 구역마다 별을 하나씩, 서로 닿지 않게 놓는 논리 퍼즐. 60단계, 매번 새 무작위 퍼즐, 모두 같은 오늘의 퍼즐">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        body { padding: 0; font-family: 'Pretendard', sans-serif; }
+        :root {
+            --star: #f59e0b;
+            --star-ink: #a16207;
+            --x-ink: #64748b;
+            --bad: #e11d48;
+            --wall: #1e293b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: var(--bg);
+            background-image: radial-gradient(at 100% 0%, rgba(245, 158, 11, 0.14) 0, transparent 55%), radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.10) 0, transparent 50%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center;
+            overflow-x: hidden;
+            /* 오른쪽 아래 ? 도움말 버튼에 도구 막대가 가리지 않게 */
+            padding-bottom: calc(84px + env(safe-area-inset-bottom));
+        }
+        header {
+            width: 100%; max-width: 600px; padding: 16px 15px 12px;
+            padding-top: calc(16px + env(safe-area-inset-top));
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        h1 { font-size: 1.45rem; font-weight: 900; letter-spacing: -0.5px; color: var(--star-ink); }
+        h1 span { color: var(--star); }
+        .btn-icon {
+            background: var(--tint-1); border: 1px solid var(--line); color: var(--text);
+            width: 42px; height: 42px; border-radius: 50%; cursor: pointer; text-decoration: none;
+            display: flex; align-items: center; justify-content: center; font-size: 1.3rem;
+        }
+        @media (hover: hover) { .btn-icon:hover { border-color: var(--star); } }
+
+        .mode-tabs {
+            width: calc(100% - 24px); max-width: 520px;
+            display: flex; gap: 6px; padding: 5px; margin-bottom: 10px;
+            background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+        }
+        .mode-tab {
+            flex: 1; padding: 10px 4px; border: none; border-radius: 12px; background: transparent;
+            color: var(--text-muted); font-weight: 700; font-size: 0.92rem; cursor: pointer;
+        }
+        .mode-tab.active { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #2a1a02; box-shadow: 0 0 16px rgba(245, 158, 11, 0.2); }
+
+        .settings-panel {
+            width: calc(100% - 24px); max-width: 520px;
+            background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+            padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+            box-shadow: 0 12px 30px rgba(20, 26, 42, 0.08);
+        }
+        .selector-row { display: flex; gap: 6px; }
+        .btn-select {
+            flex: 1; padding: 9px 2px; background: var(--tint-1);
+            border: 1px solid var(--line); border-radius: 12px;
+            color: var(--text-muted); cursor: pointer; font-weight: 700; font-size: 0.88rem; line-height: 1.25;
+        }
+        .btn-select small { display: block; font-size: 0.7rem; font-weight: 600; opacity: 0.8; }
+        .btn-select.active { background: rgba(245, 158, 11, 0.12); border-color: var(--star); color: var(--star-ink); font-weight: 800; }
+        .btn-row-main {
+            border: none; border-radius: 12px; padding: 10px; font-weight: 800; font-size: 0.92rem; cursor: pointer;
+            background: var(--tint-2); color: var(--text);
+        }
+        .panel-note { font-size: 0.8rem; color: var(--text-muted); text-align: center; }
+
+        .stage-nav { display: flex; align-items: center; gap: 10px; }
+        .stage-nav button {
+            width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--tint-1);
+            font-size: 1.2rem; cursor: pointer; color: var(--text);
+        }
+        .stage-nav button:disabled { opacity: 0.3; cursor: default; }
+        .stage-mid { flex: 1; text-align: center; }
+        .stage-no { font-weight: 900; font-size: 1.05rem; }
+        .stage-no .tag { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-left: 4px; }
+        .stage-bar { height: 6px; background: var(--tint-2); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+        .stage-bar > div { height: 100%; background: linear-gradient(90deg, #f59e0b, #fbbf24); border-radius: 99px; }
+        .stage-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 4px; }
+
+        .daily-box { text-align: center; display: flex; flex-direction: column; gap: 4px; }
+        .daily-date { font-weight: 800; color: var(--star-ink); }
+        .daily-sub { font-size: 0.84rem; color: var(--text-muted); }
+
+        .status-row {
+            width: calc(100% - 24px); max-width: 520px; margin-top: 10px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            font-size: 0.86rem; color: var(--text-muted);
+        }
+        #puzzle-title { font-weight: 800; color: var(--text); font-size: 0.95rem; }
+        .status-row strong { color: var(--text); }
+        .stats { display: flex; gap: 12px; white-space: nowrap; }
+        .rule-line {
+            width: calc(100% - 24px); max-width: 520px; margin-top: 6px;
+            font-size: 0.8rem; color: var(--text-muted); text-align: center;
+        }
+        .rule-line b { color: var(--star-ink); }
+        #finished-banner { margin-top: 6px; font-size: 0.88rem; color: var(--text-muted); }
+        .link-btn { border: none; background: none; color: var(--star-ink); font-weight: 800; text-decoration: underline; cursor: pointer; font-size: inherit; }
+
+        /* 판 */
+        .board-wrap {
+            margin-top: 10px; padding: 10px; border-radius: 18px;
+            background: var(--surface); border: 1px solid var(--line);
+            box-shadow: 0 20px 50px rgba(20, 26, 42, 0.12);
+        }
+        .grid {
+            display: grid; touch-action: none;
+            border: 3px solid var(--wall); border-radius: 6px; overflow: hidden;
+            background: var(--wall);
+        }
+        .cell {
+            width: var(--cell); height: var(--cell);
+            position: relative; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            border-color: rgba(30, 41, 59, 0.18); border-style: solid; border-width: 0;
+        }
+        .cell.wt { border-top: 2.5px solid var(--wall); }
+        .cell.wl { border-left: 2.5px solid var(--wall); }
+        .cell.lt { border-top-width: 1px; }
+        .cell.ll { border-left-width: 1px; }
+        .cell .mk { pointer-events: none; line-height: 1; }
+        .cell.x .mk::before { content: "×"; color: var(--x-ink); font-size: calc(var(--cell) * 0.5); font-weight: 700; opacity: 0.7; }
+        .cell.auto .mk::before { opacity: 0.4; }
+        .cell.star .mk::before {
+            content: "★"; color: var(--star); font-size: calc(var(--cell) * 0.72);
+            text-shadow: 0 1px 0 #b45309, 0 0 8px rgba(245, 158, 11, 0.45);
+        }
+        .cell.star .mk { animation: pop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes pop { 0% { transform: scale(0.5); } 100% { transform: scale(1); } }
+        .cell.bad .mk::before { color: var(--bad); text-shadow: 0 0 8px rgba(225, 29, 72, 0.45); }
+        .cell.bad::after { content: ""; position: absolute; inset: 2px; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(225, 29, 72, 0.55); pointer-events: none; }
+        @keyframes hint-flash { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(250, 204, 21, 0); } 30% { box-shadow: inset 0 0 0 4px rgba(234, 179, 8, 0.95); } }
+        .cell.hinted { animation: hint-flash 1.1s ease 2; }
+        @keyframes twinkle { 0% { transform: scale(1); } 40% { transform: scale(1.35) rotate(18deg); } 100% { transform: scale(1); } }
+        .grid.done .cell.star .mk { animation: twinkle 0.6s ease backwards; }
+        .grid.done .cell.x .mk::before { content: none; }
+
+        .tool-bar {
+            display: flex; gap: 6px; margin-top: 12px; width: calc(100% - 24px); max-width: 520px;
+            background: var(--surface); border: 1px solid var(--line);
+            padding: 6px; border-radius: 16px; box-shadow: 0 8px 24px rgba(20, 26, 42, 0.08);
+        }
+        .btn-tool {
+            flex: 1; padding: 12px 4px; background: transparent; border: 1px solid transparent; border-radius: 12px;
+            color: var(--text-muted); font-weight: 700; font-size: 0.92rem;
+            display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+        }
+        .btn-tool i { font-size: 1.15rem; }
+        .btn-tool.main { flex: 1.3; }
+        .btn-tool.small { flex: 0.8; flex-direction: column; gap: 1px; font-size: 0.72rem; padding: 6px 2px; }
+        .btn-tool:disabled { opacity: 0.35; cursor: default; }
+        .btn-tool.active { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #2a1a02; font-weight: 800; }
+        .btn-tool#tool-x.active { background: linear-gradient(135deg, #334155, #475569); color: #fff; }
+        .auto-row { margin-top: 8px; font-size: 0.82rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .auto-row input { width: 16px; height: 16px; accent-color: #f59e0b; }
+
+        .toast {
+            position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+            background: #1e293b; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 0.88rem;
+            opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 1200; white-space: nowrap;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        .overlay {
+            position: fixed; inset: 0; background: var(--veil);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .overlay.active { display: flex; }
+        .modal {
+            background: var(--surface); border: 1px solid rgba(245, 158, 11, 0.35);
+            padding: 28px 24px; border-radius: 26px; width: 86%; max-width: 380px;
+            text-align: center; box-shadow: 0 30px 70px rgba(20, 26, 42, 0.16);
+            animation: modal-zoom 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+        }
+        @keyframes modal-zoom { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .modal .big { font-size: 2.6rem; line-height: 1; }
+        .modal h2 { font-size: 1.45rem; color: var(--star-ink); }
+        .modal p { color: var(--text-muted); font-size: 0.98rem; }
+        .modal-actions { display: flex; gap: 8px; margin-top: 8px; width: 100%; }
+        .btn-main {
+            flex: 1; background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #2a1a02; border: none;
+            padding: 13px 10px; border-radius: 50px; font-weight: 800; font-size: 1rem; cursor: pointer;
+        }
+        .btn-sub {
+            flex: 1; background: var(--tint-1); color: var(--text); border: 1px solid var(--line);
+            padding: 13px 10px; border-radius: 50px; font-weight: 700; font-size: 1rem; cursor: pointer;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .cell, .cell .mk, .modal, .grid.done .cell.star .mk { animation: none !important; }
+        }
+    </style>
+    <script src="../scripts/game-common.js?v=d8237453"></script>
+</head>
+<body>
+
+    <header>
+        <a href="../index.html" aria-label="메인으로" class="btn-icon"><i class="ri-home-4-line"></i></a>
+        <h1><span>★</span> 별 자리 찾기</h1>
+        <button class="btn-icon" onclick="resetGame()" aria-label="처음부터 다시"><i class="ri-refresh-line"></i></button>
+    </header>
+
+    <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="stage" onclick="setMode('stage')">🪜 단계</button>
+        <button class="mode-tab" data-mode="random" onclick="setMode('random')">🎲 무작위</button>
+        <button class="mode-tab" data-mode="daily" onclick="setMode('daily')">📅 오늘의 퍼즐</button>
+    </div>
+
+    <div class="settings-panel" id="mode-body"></div>
+
+    <div class="status-row">
+        <span id="puzzle-title"></span>
+        <span class="stats">
+            <span>⏱ <strong id="elapsed">0:00</strong></span>
+            <span>🏆 <strong id="best-time">-</strong></span>
+            <span>💡 <strong id="hint-count">0</strong></span>
+        </span>
+    </div>
+    <div class="rule-line" id="rule-line"></div>
+    <div id="finished-banner" hidden></div>
+
+    <div class="board-wrap"><div class="grid" id="grid"></div></div>
+
+    <div class="tool-bar">
+        <button class="btn-tool main active" id="tool-star" onclick="setTool('star')">★ 별 놓기</button>
+        <button class="btn-tool main" id="tool-x" onclick="setTool('x')"><i class="ri-close-fill"></i>X 표시</button>
+        <button class="btn-tool small" id="tool-undo" onclick="undo()" aria-label="되돌리기"><i class="ri-arrow-go-back-line"></i>되돌리기</button>
+        <button class="btn-tool small" id="tool-hint" onclick="useHint()" aria-label="힌트"><i class="ri-lightbulb-line"></i>힌트</button>
+    </div>
+    <label class="auto-row"><input type="checkbox" id="auto-x" onchange="setAutoX(this.checked)"> 별을 놓으면 둘레 8칸에 X 자동 표시</label>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <div class="overlay" id="clear-overlay">
+        <div class="modal">
+            <div class="big">🌟</div>
+            <h2 id="clear-title">완성!</h2>
+            <p id="clear-sub"></p>
+            <p>소요 시간 <strong id="clear-time">0:00</strong></p>
+            <p id="clear-record" hidden>🏆 최고 기록 경신!</p>
+            <p id="clear-hints" hidden></p>
+            <div class="modal-actions">
+                <button class="btn-sub" onclick="closeClearModal()">닫기</button>
+                <button class="btn-main" id="btn-next">다음</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+// ===== 별 자리 찾기 코어: 생성기 · 해 개수 세기 · 논리 풀이기 =====
+function makeRng(seedStr) {
+    let h = 1779033703 ^ seedStr.length;
+    for (let i = 0; i < seedStr.length; i++) { h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// 영역을 무작위로 키운다: n개 씨앗에서 번갈아 이웃 칸을 먹어 들어간다
+function growRegions(n, rng) {
+    const reg = new Array(n * n).fill(-1);
+    const cells = [...Array(n * n).keys()];
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    const frontier = [];
+    for (let r = 0; r < n; r++) { reg[cells[r]] = r; frontier.push([cells[r]]); }
+    let left = n * n - n;
+    const nb = (c) => { const y = Math.floor(c / n), x = c % n, o = []; if (y) o.push(c - n); if (y < n - 1) o.push(c + n); if (x) o.push(c - 1); if (x < n - 1) o.push(c + 1); return o; };
+    const size = new Array(n).fill(1);
+    while (left > 0) {
+        // 작은 영역이 먼저 자라도록 가중치
+        let pick = -1, tries = 0;
+        while (pick < 0 && tries++ < 50) {
+            const r = Math.floor(rng() * n);
+            if (rng() < 0.5 && size[r] > (n * n) / n * 1.6) continue;
+            const opts = [];
+            for (const c of frontier[r]) for (const d of nb(c)) if (reg[d] < 0) opts.push(d);
+            if (!opts.length) continue;
+            const d = opts[Math.floor(rng() * opts.length)];
+            reg[d] = r; frontier[r].push(d); size[r]++; left--; pick = r;
+        }
+        if (pick < 0) { // 막혔으면 남은 칸을 이웃 영역에 붙인다
+            for (let c = 0; c < n * n; c++) if (reg[c] < 0) { const d = nb(c).find(d => reg[d] >= 0); if (d !== undefined) { reg[c] = reg[d]; frontier[reg[d]].push(c); size[reg[d]]++; left--; } }
+        }
+    }
+    return reg;
+}
+
+// 해 개수 세기 (limit개까지). 행 순서로 별 k개씩 놓는다.
+function countSolutions(n, k, reg, limit = 2) {
+    const colCnt = new Array(n).fill(0), regCnt = new Array(n).fill(0);
+    const star = new Uint8Array(n * n);
+    let count = 0, first = null;
+    const ok = (c) => {
+        const y = Math.floor(c / n), x = c % n;
+        if (colCnt[x] >= k || regCnt[reg[c]] >= k) return false;
+        for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) {
+            if (!dy && !dx) continue; const yy = y + dy, xx = x + dx;
+            if (yy < 0 || xx < 0 || xx >= n) continue;
+            if (star[yy * n + xx]) return false;
+        }
+        return true;
+    };
+    // 남은 줄에서 영역/열이 아직 채울 수 있는지 대충 가지치기
+    const feasible = (row) => {
+        const rowsLeft = n - row;
+        for (let i = 0; i < n; i++) if (k - colCnt[i] > Math.ceil(rowsLeft / 2) + (k === 1 ? 0 : 0) && k - colCnt[i] > rowsLeft) return false;
+        // 영역: 남은 줄 안에 칸이 있어야 한다
+        for (let r = 0; r < n; r++) if (regCnt[r] < k && regMaxRow[r] < row) return false;
+        return true;
+    };
+    const regMaxRow = new Array(n).fill(-1);
+    for (let c = 0; c < n * n; c++) regMaxRow[reg[c]] = Math.max(regMaxRow[reg[c]], Math.floor(c / n));
+    const rec = (row, startX, placed) => {
+        if (count >= limit) return;
+        if (placed === k) {
+            if (row === n - 1) { count++; if (!first) first = Array.from(star); return; }
+            if (!feasible(row + 1)) return;
+            rec(row + 1, 0, 0); return;
+        }
+        for (let x = startX; x < n; x++) {
+            const c = row * n + x;
+            if (!ok(c)) continue;
+            star[c] = 1; colCnt[x]++; regCnt[reg[c]]++;
+            rec(row, x + 2, placed + 1);
+            star[c] = 0; colCnt[x]--; regCnt[reg[c]]--;
+            if (count >= limit) return;
+        }
+    };
+    rec(0, 0, 0);
+    return { count, first };
+}
+
+// 사람처럼 푸는 풀이기: 확정 규칙 + 한 칸 가정해 보기(놓으면 어떤 줄/영역이 불가능해지는 칸은 X)
+// 반환: 다 풀렸는지, 어떤 기술이 필요했는지(난이도)
+function logicSolve(n, k, reg, maxLevel = 2) {
+    const N = n * n;
+    const units = []; // 행, 열, 영역
+    for (let y = 0; y < n; y++) units.push([...Array(n).keys()].map(x => y * n + x));
+    for (let x = 0; x < n; x++) units.push([...Array(n).keys()].map(y => y * n + x));
+    for (let r = 0; r < n; r++) units.push([]);
+    for (let c = 0; c < N; c++) units[2 * n + reg[c]].push(c);
+    const unitsOf = [...Array(N)].map(() => []);
+    units.forEach((u, i) => u.forEach(c => unitsOf[c].push(i)));
+    const nbs = [...Array(N)].map((_, c) => { const y = Math.floor(c / n), x = c % n, o = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dy && !dx) continue; const yy = y + dy, xx = x + dx; if (yy >= 0 && xx >= 0 && yy < n && xx < n) o.push(yy * n + xx); } return o; });
+    // state: 0 미정, 1 별, 2 X
+    const maxIndep = (cands, isLine) => {
+        // 줄은 붙지 않게 놓을 수 있는 최대 개수(정확), 영역은 근사(개수, 상한 k)
+        if (!isLine) {
+            // 탐욕: 붙지 않는 칸을 차례로 고른다 → 하한이라 위험. 정확히: 작은 집합이니 k<=2면 쌍 검사
+            if (k === 1) return cands.length ? 1 : 0;
+            if (cands.length === 0) return 0;
+            for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) if (!nbs[cands[i]].includes(cands[j])) return 2;
+            return 1;
+        }
+        let cnt = 0, last = -9;
+        for (const c of cands) { const p = isLine === 'row' ? c % n : Math.floor(c / n); if (p - last > 1) { cnt++; last = p; } }
+        return cnt;
+    };
+    function propagate(st) {
+        // 반환 false면 모순
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (let c = 0; c < N; c++) if (st[c] === 1) for (const d of nbs[c]) { if (st[d] === 1) return false; if (st[d] === 0) { st[d] = 2; changed = true; } }
+            for (let ui = 0; ui < units.length; ui++) {
+                const u = units[ui];
+                let stars = 0; const cands = [];
+                for (const c of u) { if (st[c] === 1) stars++; else if (st[c] === 0) cands.push(c); }
+                if (stars > k) return false;
+                const need = k - stars;
+                if (need === 0) { if (cands.length) { cands.forEach(c => st[c] = 2); changed = true; } continue; }
+                const isLine = ui < n ? 'row' : ui < 2 * n ? 'col' : false;
+                const mx = maxIndep(cands, isLine);
+                if (mx < need) return false;
+                if (cands.length === need) { cands.forEach(c => st[c] = 1); changed = true; continue; }
+                // 줄에서 need개를 붙지 않게 놓는 방법이 cands 모양상 강제되면(예: 3칸 연속에 2개) — 생략
+            }
+        }
+        return true;
+    }
+    const st = new Uint8Array(N);
+    if (!propagate(st)) return { solved: false, level: 9 };
+    let level = 0;
+    for (let guard = 0; guard < 200; guard++) {
+        if (st.every(v => v !== 0)) return { solved: true, level, st };
+        if (maxLevel < 1) break;
+        // 한 칸에 별을 놓아 보고, 확정 규칙만으로 모순이 나면 그 칸은 X
+        let progress = false;
+        for (let c = 0; c < N; c++) {
+            if (st[c] !== 0) continue;
+            const t = Uint8Array.from(st); t[c] = 1;
+            if (!propagate(t)) { st[c] = 2; progress = true; if (!propagate(st)) return { solved: false, level: 9 }; }
+        }
+        if (progress) { level = Math.max(level, 1); continue; }
+        break;
+    }
+    return { solved: st.every(v => v !== 0), level, st };
+}
+
+function makeSolutionStars(n, k, reg) { const r = countSolutions(n, k, reg, 1); return r.first; }
+
+// 퍼즐 만들기: 답 하나 + 논리로 풀림
+function generatePuzzle(n, k, rng, maxTries = 3000) {
+    for (let t = 1; t <= maxTries; t++) {
+        const reg = growRegions(n, rng);
+        const { count, first } = countSolutions(n, k, reg, 2);
+        if (count !== 1) continue;
+        const ls = logicSolve(n, k, reg);
+        if (!ls.solved) continue;
+        return { n, k, reg, sol: first, tries: t, level: ls.level };
+    }
+    return null;
+}
+
+
+// 10×10 별 2개 판: 만드는 데 1초 넘게 걸려서 미리 만들어 둔 것 (답 하나 + 논리로 풀림 확인, 칸마다 구역 번호)
+const BAKED10 = [
+    '7333399999773377799977777777554477775555444475550544442255004488622550448666255048816666558811116655',
+    '9933333666999322377199922237719992233711998822371199588844115558884111055584411100555541410005554441',
+    '1111111199010111333900001777990087777799008777799400876776940888666654888266655428822565442222555555',
+    '4444444444440333333400033333367003366666779936665579993955551229999955112222255511122828551112288888',
+    '5555555555445888866643998877764339877776439988777633399772261119922266111000022211100022221100000022',
+    '3333339999336338989936608898946660088894667074499467777444446777755544657755554265555551126551111112',
+    '4444322222043333236603353323660005533363800055333388011557338811155737999117777799911717779999111777',
+    '7711333888777113888877111322227711155222776115522266611552256669955555669990055466999000446699000044',
+    '2222221999222221179922001147753000144775366614475533611111583666115558333661585833661188583888888888',
+    '1444888888144484488811444488851114448555777424455533722225993373399999333333399033630030903666000000',
+    '8888888888888588833368855581136555551114666955544426295544442229544444222900047422290007742229900774',
+    '4446667777440006777740006673774400633377444166377744111333772411138899222133888922233388892225555559',
+    '3555555555333500055144350255114444225551494422255149944281114944888771994666887794499688879999988888',
+    '2224444488222444448822222448883332999688333399666835339176685555117768505511777800551777770000007777',
+    '2222277777222077733320000773442204444448600444444860654888886665488911455544899145544888914444999991',
+    '9333333888937337338893777744489979700488999996008299566600025555600022515566622151111122215551111111',
+    '0000884999000888449906000004490660070449666607749911166574993111155599331115555933222255993222222229',
+    '1166688899166666688916666228891777622299117760000911776777094447777709334747755933444445553333445555',
+    '1111999555611119999566411129556644412555666402255560000055856777335588777333388877333333887777388888',
+    '1119555553199956553319105665631110066666011100666600000000440228004444002888777720222877772228888887',
+    '1114444777614447477761147777736114477733661933333366999033336695503888699550282265552228226666222222',
+    '8855332222888553332255853331124555333111445550311147770030117770000011677666611166666991116666699911',
+    '4444447772555494762259999666625590966222500091662250088111125500832222858883223285588333328888333333',
+    '2222277775222427797524442299552444899550248881155044481155004688111500666113155066111315003333331555',
+    '0666666888000068888800666688785229666771522999977152999777715993774777593337444753344444445544444444',
+    '2222555551255555000166600000016660000111663330331166663331196663333999864337777988444447998844447799',
+    '3388888888333322286633933288663990022064999900000499190504449115554477911115547791441554479114444444',
+    '2277777115222291111522009111552209900155280000005688800000564888888856483888888643333836664433333666',
+    '0008888888000088866608888556660055555116077591116607559911660799931166299333444622222334662223333446',
+    '7777755500777755500587277755558222855556822288886688888446643883334444388311449438331111943333119999',
+    '6666448833662448833862288883886228888338662008888872210055897721055599772111555922211199592221999999',
+    '0000006444000000664490009966689999996668559999667855559177782255117788222211777822231777882333118888',
+    '8888889922889998922208889896220999999622009333662209993466270003344727055331477705531177770055111177',
+    '8888111149888811114988888814498221181149622211111960000533116770053333667705553376700535337777773333',
+    '1888888800118855888011115580001133555500193335560019363366664996666626496667222644466722664444676666',
+    '5555533331655333311165553311116555391717555539771744333977774433099922400008299244800822224488882222',
+    '7777718888777111886877011668687000666668000006656600003655440999335544999332244499932224449993322444',
+    '3333388887358888778755800077775555117777566511117756699122224666911122446699922246666962224446666622',
+    '8888887777888999799985599999295559999229055222922200333222110333441111006664441100666666660000666666',
+    '3333399999333000999933008069593388866959348888695944818865594111886655442222255544477775574447777777',
+    '3333555224339966222439996224443966664444999666666496666688647006888888700011188877701188117111111111',
+    '7777777773744470077355447000335554740033594444404359999144435999911113696696681366666688882226666888',
+    '0000000055884000005584444055558844400555884444777168844777116633337771633399922166669699216666662222',
+    '7700000000777000099077222666997744466699744446566644444556668884445563888888833318888333331118888833',
+    '1114442222111422272211144727773315777787335577708793550000879355500088999998888899666688886666666688',
+    '0000777771000077111100443111110443355512044435552264445555226448899992668888999266688999226668899922',
+    '1333888888111188224411188224446166822244666222444466627744496667775599667777599977777759007777000000',
+    '8777777334879777003489997000348899770133288855513322855151132288611133228661113322266661132222266663',
+    '9999990000229000000022222220064232202066433200005644322755561477775566111117566611117756861111788886',
+    '6663333111446633311144663311114466661111488699222144888922554888992555488887775588880755558000000055',
+    '9999999999888522292900855229290085522222055555523300555663330051116637004111773740414177374444477777',
+    '2222222288266662822822777288882007777758200975555800997777580999977558113333555414334345541444444444',
+    '9999999999222666669925266666982555633388550554438700055433370000547777000454477104444411710044441111',
+    '6644444444666455555546644455584444411088434411009843411909973322999977332292999733322222773322277777',
+    '5555555033759555003377995503337997000033777700101377444011117776681811677668881267776628826666622222',
+    '5555555339111555339911155439981114443328114400032816646002287666602228766666628877662222886666662228',
+    '4444444499334341119933331111190222177999000211777900222777790055278787006557888706665787770066777777',
+    '5553388888555333880055223300072222330777222223377744933316664993111116449919116644999911664499911116',
+    '1111111999222333119922336319992233601119223360000982266600008266000700866605770746445577774444555777',
+    '2226666666222222666699992222889999552288999555588099959353009999935330944443333044447377701117777700',
+    '9999993333899339377788933337728899222222180922222210044455521004455552101645665210164566521116666555',
+    '5111111113555441133354444799995554477799055555777905077777990008772799088882229906668629990006662299',
+    '7333388111737333881177733338887703306888770300668899000006489999004448925544444422254454445555555544',
+    '7772224411777224441170744411117000443111774444333877774733885757777338575555593855566559385566669998',
+    '9999922222999666022389961100038886610103888661110355868771035588877303558847733388884444438444444443',
+    '5555888880555558888033388888803337887744323777774432222677743322261744932226114499922611142222661111',
+    '0000088888100006666611100666661110446645111744444599777444459977444444997773222299973322229977322222',
+    '6661119999261111899921111188892277777889227007889922700383932250338333555443333455544444445555544444',
+    '9999999999111004449911110444991110004499515244447655524447765552477776355222288833522323383333333388',
+    '0000047753888044475388002447538002247773800024777388222447339811224633981112163999991116999999999999',
+    '8888866666811188866488188866641118888844711998088877779000037207900333720000555322255553335555333333',
+    '8888999997488899977744889977774449999777444496557744469657702266665000222666551122263655112333335511',
+    '1111111118666281811866628888886662222855466000000544400055554333777755444777555544997775554499997555',
+    '2222222799222577777925557447492255584446288588444620858834462085833346208883336620888113332111113333',
+    '4444666688344466668833444666683344496600334749922033779992203557799200557777922051117712105551111111',
+    '0066666665000669465500099946550099944665700992465577002244457000024888770144488377111138837111133333',
+    '3333384444553388888455533348442533334444255994444429999776412220077611220000766122000077712200007771',
+    '8877773332887333322289773372229977777702911147000599144440559114400005911444400591646665056666666555',
+    '8866000033866600003388222000378229900037822995577788995555578885511777888855117784485551178844555111',
+    '3222222222322211112234449911113433991181333339918133399999885336669888550006688850000068770066666777',
+    '2222226666552226663655522226335599926633155999333318888933441778799334177877444411777740041117777700',
+    '1544444222155584442215558844421115888822131511882213111168821377176689007777688900000766690000777766',
+    '6666633311655363333166533331115555331111527553811952777889995272748949227274444922224400442444444000',
+    '2222222211223227777122322277713339297111033999777103300977110000844115006884411506688441550688845555',
+    '6666662228666696628869999670083399977708379977170837777111083711111188331444558533144455554444444555',
+    '8888888844888115884488881555448668154449861111000966111110997661222093796119299379999999937777777333',
+    '0111115999000155599901115555990001588599001118444900118844990611177479061222777966322227993333333999',
+    '9999911111994999111688444444168884446466828454666682885506662235550676223350067622535077762555507777',
+    '1125555577122229577611124957668112495766811249406688224440068844400006844430066688333333663333333666',
+    '0007777777033676776733366666663444466626344442222233444411993384451999888455119984441519998881111999',
+    '8855555555885666444485556444409955664440999511140099999110009922900030799292233079722222307772222230',
+    '0000005555400555521140050652214400062221344406666134000887113888887777338997799733399999773333399997',
+    '9977777666999977666622299666465522966644552899614055288991405555841140588884444053338844405538884000',
+    '1111119888011999998801111998880017729858007772885800737233580773333358007734445507733444440733666664',
+    '5577777444577537733455553333345554444444880411144482044411168200411166822241996622299196662222999966',
+    '5555555555252255550022222545002332254440233224470099321447709336144700999614400899661180889666688888',
+    '7799999999799996889977222689987772268888732221000033222100003321111110533334441055533454405555555500',
+    '0000099555000009955823300999882230006668213111668821111166882221114668222244446822244444687774444668',
+    '5555222222555566244255756664425777777442559800444219980000441988883004188888330418181833441111113344',
+    '2222220999222220098726222008875661210877561111088756641113775444433337555444443755444333374444433377',
+    '0007777777033744455700373345573333334457333333441766338331176333881111666328999966332292296632222299',
+    '9998888886995588866699555888669955556666555222222257222220025733202002773000001173300041117730444444',
+    '5555599977555529299745552229774556229997466662997746666319774643331110444833300048888830004444888800',
+    '3322200055332220000513332000051222220555122220005599999700559669670455996667044896666744489996668888',
+    '5544444466550446666650004668885550441888555003118195590331819999337111223337711122377777712333777111',
+    '4499998888444498888144499988914666999991444677977104777777220473332722047733222204455332320000553333',
+    '7799222055777922205577799000557477944055744444001577664441117666641118333664448833666888883666666688',
+    '9744444440977442400097799233009999922330999992223069882211306688888130666668515068888855506888885550',
+    '3333555444333335444638355556463833665666388666666688889996968800099996222099997720000111172222001117',
+    '0666622222061612522201111155220711115522771814554477188455447999845554799984444479999933437799933333',
+    '8822223333988233333399922337739999236773199926677711190665771100006557440000665544440665554440006655',
+    '0009977788009999778800009997780000449988605049999866544499226655522222632222212233322211223322111111',
+    '3333336644335355644433555566043355550004888155004488811110048811111104889222110077999999007779999900',
+    '8888666644385566666431155644443111544444333152222733112227773332220077333322000099933000009933300000',
+    '6699999999669999779066654477706885540000888854111088855511108888353110282833331022233331102223333111',
+    '6699991111699629915169662251516660255158060005555806003444880000344888707333444870788348887778888888',
+    '3336666699333886666923388876692333877699277388799924777779994444755959411100595941110555551100005555',
+    '3300222229300229292930052999993005291919350555111135555111113558881111368848444436664844746644444777',
+    '1111111116515550199655522019665352201966335220199632220066663332000044377800000477780404447778044444',
+    '8888888888000066648204444464220000444492050004449205544422920544333222054431127700333111771111111117',
+];
+// ── 화면 ──
+// 주의: 단계·오늘의 퍼즐은 씨앗 문자열로 만들어지므로 생성기(growRegions·countSolutions·logicSolve·generatePuzzle)를
+// 바꾸면 이미 푼 단계의 판 모양이 달라진다. 고칠 일이 생기면 STAGE_SEED 판(v1)을 올릴 것.
+const STAGE_SEED = 'star-finder-stage-v1';
+const RANDOM_SIZES = [6, 7, 8, 9, 10];
+const DAILY_SIZE = 8;
+const STAGE_COUNT = 60;
+const PROGRESS_KEY = 'star-finder-progress:v1';
+const STAGE_KEY = 'star-finder-stages:v1';
+const DAILY_LOG_KEY = 'star-finder-daily:v1';
+const PREF_KEY = 'star-finder-pref:v1';
+// 구역 색 (밝은 파스텔). 비슷한 색끼리 같은 무리 번호를 줘서, 맞닿은 구역에는 되도록 다른 무리 색을 칠한다
+const REGION_COLORS = [
+    ['#fde68a', 0], ['#bfdbfe', 1], ['#fecaca', 2], ['#bbf7d0', 3], ['#e9d5ff', 4],
+    ['#fed7aa', 2], ['#a5f3fc', 1], ['#f9c4e4', 5], ['#d9f99d', 3], ['#e2e8f0', 6],
+];
+function regionColors(n, reg) {
+    const adj = [...Array(n)].map(() => new Set());
+    for (let c = 0; c < n * n; c++) {
+        const x = c % n;
+        if (x < n - 1 && reg[c] !== reg[c + 1]) { adj[reg[c]].add(reg[c + 1]); adj[reg[c + 1]].add(reg[c]); }
+        if (c + n < n * n && reg[c] !== reg[c + n]) { adj[reg[c]].add(reg[c + n]); adj[reg[c + n]].add(reg[c]); }
+    }
+    const pick = new Array(n).fill(-1), used = new Set();
+    // 이웃이 많은 구역부터 고른다
+    const order = [...Array(n).keys()].sort((a, b) => adj[b].size - adj[a].size);
+    for (const r of order) {
+        let best = -1, bestScore = Infinity;
+        REGION_COLORS.forEach(([, group], i) => {
+            if (used.has(i)) return;
+            let score = 0;
+            for (const o of adj[r]) if (pick[o] >= 0 && REGION_COLORS[pick[o]][1] === group) score++;
+            if (score < bestScore) { bestScore = score; best = i; }
+        });
+        pick[r] = best; used.add(best);
+    }
+    return pick.map(i => REGION_COLORS[i][0]);
+}
+
+const store = {
+    get(key, fallback) {
+        try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); } catch { return fallback; }
+    },
+    set(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장 실패는 무시 */ }
+    },
+};
+const $ = (id) => document.getElementById(id);
+
+// 단계 → 판 크기 (51단계부터 10×10 별 2개, 미리 만들어 둔 판 0~9번)
+function stageSpec(no) {
+    if (no <= 6) return { n: 5, k: 1 };
+    if (no <= 15) return { n: 6, k: 1 };
+    if (no <= 27) return { n: 7, k: 1 };
+    if (no <= 39) return { n: 8, k: 1 };
+    if (no <= 50) return { n: 9, k: 1 };
+    return { n: 10, k: 2, baked: no - 51 };
+}
+const sizeLabel = (n, k) => `${n}×${n}${k === 2 ? ' ★★' : ''}`;
+
+let mode = 'stage';
+let stageNo = 1;
+let randomSize = 8;
+let autoX = false;
+let current = null;   // { key, kind, n, k, reg, sol, title, seed?, baked?, stage? }
+let board = [];       // 0 빈칸, 1 별, 2 X, 3 자동 X
+let undoStack = [];
+let stroke = null;
+let hintsUsed = 0;
+let elapsed = 0;
+let timerId = null;
+let finished = false;
+let activeTool = 'star';
+
+// ── 판 만들기 ──
+function buildPuzzle({ kind, key, n, k, seed, baked, title, stage }) {
+    let reg, sol;
+    if (baked !== undefined) {
+        reg = [...BAKED10[baked % BAKED10.length]].map(Number);
+        sol = countSolutions(10, 2, reg, 1).first;
+    } else {
+        const p = generatePuzzle(n, k, makeRng(seed));
+        reg = p.reg; sol = p.sol;
+    }
+    return { kind, key, n, k, reg, sol, title, seed, baked, stage };
+}
+function openStage(no) {
+    stageNo = no;
+    const spec = stageSpec(no);
+    savePref();
+    startPuzzle(buildPuzzle({
+        kind: 'stage', key: `stage-${no}`, n: spec.n, k: spec.k,
+        seed: `${STAGE_SEED}-${no}`, baked: spec.baked, title: `${no}단계 · ${sizeLabel(spec.n, spec.k)}`, stage: no,
+    }));
+}
+function openRandom(forceNew = false) {
+    const key = `random-${randomSize}`;
+    const saved = forceNew ? null : loadProgress(key);
+    const k = randomSize === 10 ? 2 : 1;
+    let seed, baked;
+    if (saved && (saved.seed || saved.baked !== undefined)) { seed = saved.seed; baked = saved.baked; }
+    else if (k === 2) baked = 10 + Math.floor(Math.random() * (BAKED10.length - 10));   // 0~9번은 단계용
+    else seed = `random-${Date.now()}-${Math.random()}`;
+    startPuzzle(buildPuzzle({ kind: 'random', key, n: randomSize, k, seed, baked, title: `무작위 · ${sizeLabel(randomSize, k)}` }), !saved);
+}
+function openDaily() {
+    startPuzzle(buildPuzzle({
+        kind: 'daily', key: `daily-${todayKey()}`, n: DAILY_SIZE, k: 1,
+        seed: `star-finder-daily-${todayKey()}`, title: `오늘의 퍼즐 · ${sizeLabel(DAILY_SIZE, 1)}`,
+    }));
+}
+
+// ── 저장 ──
+function saveProgress() {
+    if (!current) return;
+    const all = store.get(PROGRESS_KEY, {});
+    all[current.key] = {
+        board: board.join(''), elapsed, hintsUsed, finished,
+        seed: current.kind === 'random' ? current.seed : undefined,
+        baked: current.kind === 'random' ? current.baked : undefined,
+        at: Date.now(),
+    };
+    // 지난 오늘의 퍼즐은 지우고, 오래된 것부터 30개만 남긴다
+    const today = `daily-${todayKey()}`;
+    const keys = Object.keys(all).filter(k => !(k.startsWith('daily-') && k !== today))
+        .sort((a, b) => all[b].at - all[a].at).slice(0, 30);
+    store.set(PROGRESS_KEY, Object.fromEntries(keys.map(k => [k, all[k]])));
+}
+function loadProgress(key) { return store.get(PROGRESS_KEY, {})[key] || null; }
+function savePref() { store.set(PREF_KEY, { mode, stageNo, randomSize, autoX, tool: activeTool }); }
+const stagesDone = () => new Set(store.get(STAGE_KEY, []));
+
+function startPuzzle(puzzle, fresh = false) {
+    current = puzzle;
+    const saved = fresh ? null : loadProgress(puzzle.key);
+    const N = puzzle.n * puzzle.n;
+    board = saved && saved.board && saved.board.length === N ? [...saved.board].map(Number) : new Array(N).fill(0);
+    elapsed = saved ? saved.elapsed || 0 : 0;
+    hintsUsed = saved ? saved.hintsUsed || 0 : 0;
+    finished = !!(saved && saved.finished);
+    undoStack = [];
+    buildBoard();
+    renderInfo();
+    renderUndo();
+    renderFinishedBanner();
+    if (finished) { stopTimer(); $('grid').classList.add('done'); }
+    else startTimer();
+    saveProgress();
+}
+
+function bestKey() {
+    if (!current) return '';
+    if (current.kind === 'daily') return 'star-finder-best-daily';
+    return `star-finder-best-${current.n}x${current.k}`;
+}
+
+// ── 시간 ──
+function formatElapsed(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+function startTimer() {
+    clearInterval(timerId);
+    $('elapsed').textContent = formatElapsed(elapsed);
+    timerId = setInterval(() => {
+        if (document.hidden) return;
+        elapsed++;
+        $('elapsed').textContent = formatElapsed(elapsed);
+        if (elapsed % 5 === 0) saveProgress();
+    }, 1000);
+}
+function stopTimer() { clearInterval(timerId); timerId = null; }
+
+// ── 위쪽 패널 ──
+function setMode(next) {
+    mode = next;
+    document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === next));
+    savePref();
+    renderPanel();
+    if (next === 'stage') openStage(stageNo);
+    else if (next === 'random') openRandom();
+    else openDaily();
+}
+function maxOpenStage() {
+    const done = stagesDone();
+    let no = 1;
+    while (no < STAGE_COUNT && done.has(no)) no++;
+    return Math.max(no, ...[...done].map(d => Math.min(STAGE_COUNT, d + 1)));
+}
+function renderPanel() {
+    const body = $('mode-body');
+    if (mode === 'stage') {
+        const done = stagesDone();
+        const open = maxOpenStage();
+        const spec = stageSpec(stageNo);
+        body.innerHTML = `
+            <div class="stage-nav">
+                <button onclick="stepStage(-1)" aria-label="이전 단계" ${stageNo <= 1 ? 'disabled' : ''}>‹</button>
+                <div class="stage-mid">
+                    <div class="stage-no">${done.has(stageNo) ? '✅ ' : ''}${stageNo}단계<span class="tag">${sizeLabel(spec.n, spec.k)}</span></div>
+                    <div class="stage-bar"><div style="width:${(done.size / STAGE_COUNT) * 100}%"></div></div>
+                    <div class="stage-sub">푼 단계 ${done.size} / ${STAGE_COUNT}</div>
+                </div>
+                <button onclick="stepStage(1)" aria-label="다음 단계" ${stageNo >= open ? 'disabled' : ''}>›</button>
+            </div>`;
+    } else if (mode === 'random') {
+        body.innerHTML = `
+            <div class="selector-row">${RANDOM_SIZES.map(s => `
+                <button class="btn-select ${s === randomSize ? 'active' : ''}" onclick="pickRandomSize(${s})">${s}×${s}<small>${s === 10 ? '별 2개씩' : '별 1개씩'}</small></button>`).join('')}
+            </div>
+            <button class="btn-row-main" onclick="newRandom()">🎲 새 퍼즐</button>`;
+    } else {
+        const log = store.get(DAILY_LOG_KEY, {});
+        const doneToday = log[todayKey()] !== undefined;
+        body.innerHTML = `
+            <div class="daily-box">
+                <div class="daily-date">📅 ${todayKey().replace(/-/g, '.')} · ${sizeLabel(DAILY_SIZE, 1)}</div>
+                <div class="daily-sub">${doneToday ? `✅ 오늘 완료 (${formatElapsed(log[todayKey()])}) · 푼 날 ${Object.keys(log).length}일` : '모두에게 같은 퍼즐이 나와요. 친구와 시간을 겨뤄 보세요.'}</div>
+            </div>`;
+    }
+}
+function stepStage(d) {
+    const next = stageNo + d;
+    if (next < 1 || next > maxOpenStage()) return;
+    openStage(next);
+    renderPanel();
+}
+function pickRandomSize(s) { randomSize = s; savePref(); renderPanel(); openRandom(); }
+function newRandom() {
+    if (!finished && board.some(v => v === 1 || v === 2) && !confirm('지금 퍼즐을 두고 새 퍼즐을 만들까요?')) return;
+    openRandom(true);
+}
+
+function renderInfo() {
+    $('puzzle-title').textContent = current.title;
+    const best = loadBestRecord(bestKey());
+    $('best-time').textContent = best === null ? '-' : formatElapsed(best);
+    $('hint-count').textContent = hintsUsed;
+    $('elapsed').textContent = formatElapsed(elapsed);
+    $('rule-line').innerHTML = `줄마다 · 구역마다 별 <b>${current.k}개</b>, 별끼리는 대각선으로도 안 닿게`;
+}
+function renderFinishedBanner() {
+    const el = $('finished-banner');
+    if (!finished) { el.hidden = true; return; }
+    el.hidden = false;
+    const next = current.kind === 'stage' && current.stage < STAGE_COUNT
+        ? `<button class="link-btn" onclick="goNext()">다음 단계 ›</button>`
+        : current.kind === 'random' ? `<button class="link-btn" onclick="openRandom(true)">새 퍼즐 ›</button>` : '';
+    el.innerHTML = `✅ 다 푼 퍼즐이에요 · <button class="link-btn" onclick="resetGame(true)">다시 풀기</button> ${next}`;
+}
+
+// ── 판 그리기 ──
+function cellSize() {
+    const n = current.n;
+    const avail = Math.min(window.innerWidth, 560) - 24 - 20 - 6;
+    return Math.max(26, Math.min(56, Math.floor(avail / n)));
+}
+function buildBoard() {
+    const { n, reg } = current;
+    const grid = $('grid');
+    grid.classList.remove('done');
+    grid.style.setProperty('--cell', `${cellSize()}px`);
+    grid.style.gridTemplateColumns = `repeat(${n}, var(--cell))`;
+    grid.innerHTML = '';
+    const colors = regionColors(n, reg);
+    for (let c = 0; c < n * n; c++) {
+        const y = Math.floor(c / n), x = c % n;
+        const el = document.createElement('div');
+        el.className = 'cell';
+        if (y) el.classList.add(reg[c] !== reg[c - n] ? 'wt' : 'lt');
+        if (x) el.classList.add(reg[c] !== reg[c - 1] ? 'wl' : 'll');
+        el.style.background = colors[reg[c]];
+        el.dataset.i = c;
+        el.innerHTML = '<span class="mk"></span>';
+        grid.appendChild(el);
+    }
+    grid.onpointerdown = onPointerDown;
+    grid.onpointermove = onPointerMove;
+    refreshAll();
+}
+function paintCell(c) {
+    const el = $('grid').children[c];
+    const v = board[c];
+    el.classList.toggle('star', v === 1);
+    el.classList.toggle('x', v === 2 || v === 3);
+    el.classList.toggle('auto', v === 3);
+}
+// 규칙에 어긋난 별: 이웃 별, 줄·열·구역 개수 초과
+function conflicts() {
+    const { n, k, reg } = current;
+    const bad = new Set();
+    const rows = {}, cols = {}, regs = {};
+    for (let c = 0; c < n * n; c++) {
+        if (board[c] !== 1) continue;
+        const y = Math.floor(c / n), x = c % n;
+        (rows[y] = rows[y] || []).push(c); (cols[x] = cols[x] || []).push(c); (regs[reg[c]] = regs[reg[c]] || []).push(c);
+        for (const d of neighbors8(n, c)) if (board[d] === 1) { bad.add(c); bad.add(d); }
+    }
+    for (const group of [rows, cols, regs]) for (const list of Object.values(group)) if (list.length > k) list.forEach(c => bad.add(c));
+    return bad;
+}
+function neighbors8(n, c) {
+    const y = Math.floor(c / n), x = c % n, o = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dy && !dx) continue;
+        const yy = y + dy, xx = x + dx;
+        if (yy >= 0 && xx >= 0 && yy < n && xx < n) o.push(yy * n + xx);
+    }
+    return o;
+}
+function refreshAll() {
+    const bad = conflicts();
+    const cells = $('grid').children;
+    for (let c = 0; c < board.length; c++) { paintCell(c); cells[c].classList.toggle('bad', bad.has(c)); }
+}
+
+// ── 입력 ──
+function cellFromPoint(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const cell = el && el.closest ? el.closest('.cell') : null;
+    return cell && cell.parentElement === $('grid') ? Number(cell.dataset.i) : -1;
+}
+function onPointerDown(e) {
+    if (finished || !current) return;
+    unlockAudio();
+    const c = cellFromPoint(e.clientX, e.clientY);
+    if (c < 0) return;
+    e.preventDefault();
+    try { $('grid').setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+    stroke = { changes: [], last: c, tool: activeTool };
+    if (activeTool === 'star') {
+        setCell(c, board[c] === 1 ? 0 : 1);
+        if (board[c] === 1) {
+            playTick();
+            if (autoX) for (const d of neighbors8(current.n, c)) if (board[d] === 0) setCell(d, 3);
+        }
+        stroke.target = null;   // 별은 끌어서 이어 놓지 않는다
+    } else {
+        stroke.target = (board[c] === 2 || board[c] === 3) ? 0 : 2;
+        if (board[c] !== 1) setCell(c, stroke.target);
+    }
+    refreshAll();
+}
+function onPointerMove(e) {
+    if (!stroke || stroke.target === null) return;
+    const c = cellFromPoint(e.clientX, e.clientY);
+    if (c < 0 || c === stroke.last) return;
+    stroke.last = c;
+    if (board[c] === 1) return;   // 별은 X로 덮지 않는다
+    if (stroke.target === 0 ? (board[c] === 2 || board[c] === 3) : board[c] === 0) { setCell(c, stroke.target); refreshAll(); }
+}
+function onPointerUp() {
+    if (!stroke) return;
+    if (stroke.changes.length) { undoStack.push(stroke.changes); if (undoStack.length > 300) undoStack.shift(); }
+    stroke = null;
+    renderUndo();
+    saveProgress();
+    checkSolution();
+}
+function setCell(c, v) {
+    if (board[c] === v) return;
+    stroke.changes.push([c, board[c]]);
+    board[c] = v;
+}
+function undo() {
+    if (finished || !undoStack.length) return;
+    const changes = undoStack.pop();
+    for (let i = changes.length - 1; i >= 0; i--) board[changes[i][0]] = changes[i][1];
+    refreshAll();
+    renderUndo();
+    saveProgress();
+}
+function renderUndo() { $('tool-undo').disabled = !undoStack.length || finished; }
+function setTool(tool) {
+    activeTool = tool;
+    $('tool-star').classList.toggle('active', tool === 'star');
+    $('tool-x').classList.toggle('active', tool === 'x');
+    savePref();
+}
+function setAutoX(on) { autoX = on; savePref(); }
+
+// ── 힌트: 잘못 놓은 별 → 별 자리에 놓은 X → 비어 있는 별 하나 ──
+function useHint() {
+    if (finished || !current) return;
+    const { sol } = current;
+    let c = board.findIndex((v, i) => v === 1 && !sol[i]);
+    let msg;
+    if (c >= 0) { msg = '여기엔 별이 들어가지 않아요'; }
+    else {
+        c = board.findIndex((v, i) => (v === 2 || v === 3) && sol[i]);
+        if (c >= 0) msg = 'X를 지웠어요. 여기엔 별이 들어가요';
+        else {
+            c = pickHintStar();
+            msg = '별 하나를 놓았어요';
+        }
+    }
+    if (c < 0) return;
+    stroke = { changes: [], target: null };
+    setCell(c, sol[c] ? 1 : 0);
+    if (sol[c] && autoX) for (const d of neighbors8(current.n, c)) if (board[d] === 0) setCell(d, 3);
+    undoStack.push(stroke.changes);
+    stroke = null;
+    hintsUsed++;
+    $('hint-count').textContent = hintsUsed;
+    refreshAll();
+    const el = $('grid').children[c];
+    el.classList.remove('hinted'); void el.offsetWidth; el.classList.add('hinted');
+    showToast(`💡 ${msg}`);
+    renderUndo();
+    saveProgress();
+    checkSolution();
+}
+// 남은 후보 칸이 가장 적은 줄·구역의 별부터 알려 준다 (사람이 찾기 쉬운 순서)
+function pickHintStar() {
+    const { n, reg, sol } = current;
+    const missing = [];
+    for (let c = 0; c < n * n; c++) if (sol[c] && board[c] !== 1) missing.push(c);
+    if (!missing.length) return -1;
+    const open = (pred) => { let cnt = 0; for (let d = 0; d < n * n; d++) if (pred(d) && board[d] === 0) cnt++; return cnt; };
+    let best = missing[0], bestScore = Infinity;
+    for (const c of missing) {
+        const y = Math.floor(c / n), x = c % n;
+        const s = Math.min(open(d => Math.floor(d / n) === y), open(d => d % n === x), open(d => reg[d] === reg[c]));
+        if (s < bestScore) { bestScore = s; best = c; }
+    }
+    return best;
+}
+
+// ── 완성 ──
+function checkSolution() {
+    if (finished || !current) return;
+    const { sol } = current;
+    for (let c = 0; c < board.length; c++) if ((board[c] === 1) !== !!sol[c]) return;
+    finished = true;
+    stopTimer();
+    for (let c = 0; c < board.length; c++) if (board[c] !== 1) board[c] = 0;
+    refreshAll();
+    $('grid').classList.add('done');
+    [...$('grid').children].forEach((el, i) => { if (board[i] === 1) el.querySelector('.mk').style.animationDelay = `${(i % 17) * 0.04}s`; });
+    markGameCompleted('star-finder');
+    let isNewRecord = false;
+    if (hintsUsed === 0) isNewRecord = saveBestRecord(bestKey(), elapsed);
+    if (current.kind === 'stage') {
+        const done = stagesDone(); done.add(current.stage);
+        store.set(STAGE_KEY, [...done].sort((a, b) => a - b));
+    }
+    if (current.kind === 'daily') {
+        const log = store.get(DAILY_LOG_KEY, {});
+        if (log[todayKey()] === undefined) { log[todayKey()] = elapsed; store.set(DAILY_LOG_KEY, log); }
+    }
+    saveProgress();
+    renderUndo();
+    playClear();
+    if ('vibrate' in navigator) { try { navigator.vibrate([30, 40, 60]); } catch { /* 무시 */ } }
+    setTimeout(() => showClearModal(isNewRecord), 650);
+}
+function showClearModal(isNewRecord) {
+    $('clear-title').textContent = current.kind === 'stage' ? `${current.stage}단계 완성!` : current.kind === 'daily' ? '오늘의 퍼즐 완성!' : '완성!';
+    $('clear-sub').textContent = current.kind === 'stage'
+        ? `푼 단계 ${stagesDone().size} / ${STAGE_COUNT}`
+        : `${sizeLabel(current.n, current.k)} 판의 별 ${current.n * current.k}개를 모두 찾았어요`;
+    $('clear-time').textContent = formatElapsed(elapsed);
+    $('clear-record').hidden = !isNewRecord;
+    $('clear-hints').hidden = hintsUsed === 0;
+    $('clear-hints').textContent = `💡 힌트 ${hintsUsed}번 사용 (최고 기록에는 안 들어가요)`;
+    const next = $('btn-next');
+    if (current.kind === 'stage' && current.stage < STAGE_COUNT) { next.hidden = false; next.textContent = '다음 단계'; next.onclick = () => { closeClearModal(); goNext(); }; }
+    else if (current.kind === 'random') { next.hidden = false; next.textContent = '새 퍼즐'; next.onclick = () => { closeClearModal(); openRandom(true); }; }
+    else next.hidden = true;
+    $('clear-overlay').classList.add('active');
+}
+function goNext() { openStage(current.stage + 1); renderPanel(); }
+function closeClearModal() {
+    $('clear-overlay').classList.remove('active');
+    renderPanel();
+    renderInfo();
+    renderFinishedBanner();
+}
+function resetGame(skipConfirm = false) {
+    if (!current) return;
+    if (!skipConfirm && !finished && board.some(v => v === 1 || v === 2) && !confirm('지금 퍼즐을 처음부터 다시 풀까요?')) return;
+    startPuzzle(current, true);   // 같은 판(무작위도 같은 씨앗)을 처음부터
+}
+
+// ── 소리 (첫 터치 뒤에만) ──
+let audioCtx = null;
+function unlockAudio() {
+    try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch { audioCtx = null; }
+}
+function beep(freq, dur, when = 0, vol = 0.05) {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime + when;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur);
+}
+function playTick() { beep(880, 0.07, 0, 0.03); }
+function playClear() { [659, 784, 988, 1319].forEach((f, i) => beep(f, 0.2, i * 0.09)); }
+
+let toastTimer = null;
+function showToast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+// ── 시작 ──
+window.addEventListener('pointerup', onPointerUp);
+window.addEventListener('pointercancel', onPointerUp);
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (current) { $('grid').style.setProperty('--cell', `${cellSize()}px`); } }, 150);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+});
+
+(function init() {
+    const pref = store.get(PREF_KEY, {});
+    if (RANDOM_SIZES.includes(pref.randomSize)) randomSize = pref.randomSize;
+    if (Number.isInteger(pref.stageNo) && pref.stageNo >= 1 && pref.stageNo <= STAGE_COUNT) stageNo = pref.stageNo;
+    stageNo = Math.min(stageNo, maxOpenStage());
+    autoX = !!pref.autoX;
+    $('auto-x').checked = autoX;
+    setTool(pref.tool === 'x' ? 'x' : 'star');
+    setMode(['stage', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'stage');
+})();
+
+    </script>
+
+<script type="application/json" id="game-rules">
+{
+ "title": "별 자리 찾기",
+ "goal": "가로줄, 세로줄, 굵은 선으로 나뉜 색 구역마다 별을 정해진 개수만큼 놓으세요.",
+ "steps": [
+  "위에서 🪜 단계, 🎲 무작위, 📅 오늘의 퍼즐 중 하나를 고릅니다.",
+  "보통 판은 가로줄 하나, 세로줄 하나, 색 구역 하나마다 별이 꼭 1개씩 들어가요. 10×10 ★★ 판은 2개씩이에요.",
+  "별끼리는 서로 닿으면 안 돼요. 위아래, 옆, 대각선까지 붙어 있으면 안 됩니다.",
+  "★ 별 놓기로 칸을 누르면 별이, X 표시로 누르면 X가 생겨요. X는 누른 채 끌어서 여러 칸에 한 번에 칠할 수 있어요.",
+  "규칙에 어긋난 별은 빨갛게 보여요. 별을 모두 맞게 놓으면 완성!"
+ ],
+ "tips": [
+  "칸이 적은 구역부터 보세요. 한 줄에 몰려 있는 구역이 있으면, 그 줄의 다른 칸에는 별이 못 들어가요.",
+  "어떤 칸에 별을 놓았을 때 다른 구역이 통째로 막혀 버린다면, 그 칸은 X예요.",
+  "모든 퍼즐은 답이 하나뿐이고, 찍지 않고 따져서 풀 수 있게 만들었어요.",
+  "↩ 되돌리기는 한 번 끌어서 표시한 만큼 되돌려요. 💡 힌트는 잘못 놓은 별을 먼저 치워 주고, 힌트를 쓰면 최고 기록에는 들어가지 않아요.",
+  "푸는 중인 퍼즐은 자동으로 저장돼서, 나갔다 와도 이어서 풀 수 있어요."
+ ],
+ "players": "1인",
+ "time": "5×5는 1분, 10×10 ★★는 10분 안팎"
+}
+</script>
+</body>
+</html>
