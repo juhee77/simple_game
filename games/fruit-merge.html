@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>톡톡 과일 머지 - 미니게임 천국</title>
+  <meta name="description" content="과일을 떨어뜨려 같은 과일끼리 합쳐 수박과 황금수박에 도전하는 물리 합성 퍼즐 게임">
+  <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+  <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+  <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+  <script src="../scripts/game-common.js?v=d8237453"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      padding: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+    }
+
+    .app-shell {
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* 상단 헤더 */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 12px;
+      border-radius: var(--r-pill);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .back-btn:active { transform: scale(0.95); }
+
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .title-wrap h1 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.muted { opacity: 0.55; }
+
+    /* 점수 & 다음 과일 HUD */
+    .hud-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .hud-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 7px 10px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .hud-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    .hud-value {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      margin-top: 1px;
+    }
+
+    .hud-value.accent { color: var(--accent-ink); }
+
+    .next-card {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+    }
+
+    .next-card-meta {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #nextCanvas {
+      width: 34px;
+      height: 34px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .shake-btn {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--r-md);
+      padding: 6px 11px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .shake-btn:active { transform: scale(0.94); }
+    .shake-btn:disabled {
+      background: var(--surface-3);
+      color: var(--muted);
+      box-shadow: none;
+      cursor: not-allowed;
+      opacity: 0.7;
+    }
+
+    .shake-count {
+      font-size: 0.66rem;
+      font-weight: 700;
+      opacity: 0.92;
+    }
+
+    /* 메인 게임판 (어두운 무대) */
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .stage-frame {
+      position: relative;
+      height: 100%;
+      max-width: 100%;
+      aspect-ratio: 380 / 520;
+      border-radius: var(--r-lg);
+      background: #101628;
+      border: 2px solid #242f4f;
+      box-shadow: var(--shadow-lg), inset 0 0 28px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* 콤보 배너 */
+    .combo-toast {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.8);
+      background: linear-gradient(135deg, #f59e0b, #ec4899);
+      color: #ffffff;
+      padding: 5px 14px;
+      border-radius: var(--r-pill);
+      font-size: 0.84rem;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      box-shadow: 0 6px 18px rgba(236, 72, 153, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+      z-index: 5;
+    }
+
+    .combo-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* 위험 경고 배지 */
+    .danger-pill {
+      position: absolute;
+      top: 14px;
+      right: 12px;
+      background: rgba(220, 38, 38, 0.92);
+      color: #ffffff;
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      font-size: 0.72rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      z-index: 6;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.45);
+    }
+
+    .danger-pill.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 진화 도감 바 */
+    .evo-bar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 6px 8px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px;
+      flex-shrink: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .evo-bar::-webkit-scrollbar { display: none; }
+
+    .evo-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      min-width: 28px;
+      padding: 2px;
+      border-radius: 8px;
+      opacity: 0.35;
+      filter: grayscale(0.7);
+      transition: opacity 0.25s ease, filter 0.25s ease, transform 0.25s ease, background 0.25s ease;
+    }
+
+    .evo-item.unlocked {
+      opacity: 1;
+      filter: none;
+    }
+
+    .evo-item.latest {
+      background: var(--accent-soft);
+      transform: scale(1.1);
+    }
+
+    .evo-emoji {
+      font-size: 1rem;
+      line-height: 1.1;
+    }
+
+    .evo-arrow {
+      font-size: 0.62rem;
+      color: var(--line-strong);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* 게임 오버 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 16, 32, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 320px;
+      background: var(--surface);
+      color: var(--text);
+      border-radius: var(--r-lg);
+      padding: 22px 18px 18px;
+      text-align: center;
+      box-shadow: var(--shadow-lg);
+      transform: translateY(10px) scale(0.96);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .overlay.show .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .record-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: var(--r-pill);
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-size: 1.35rem;
+      font-weight: 900;
+      margin-bottom: 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .modal-sub {
+      font-size: 0.84rem;
+      color: var(--text-2);
+      margin-bottom: 14px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 10px 8px;
+    }
+
+    .stat-box .k {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .stat-box .v {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--text);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-box.highlight .v { color: var(--accent-ink); }
+
+    .modal-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-primary, .btn-secondary {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.32);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+    }
+
+    .btn-primary:active, .btn-secondary:active { transform: scale(0.96); }
+
+    .copy-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #141a2a;
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: var(--r-pill);
+      font-size: 0.84rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 60;
+    }
+
+    .copy-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ? 규칙 버튼이 하단 도감과 겹치지 않게 살짝 위로 */
+    .rules-fab {
+      bottom: 66px !important;
+      right: 14px !important;
+    }
+
+    @media (max-height: 660px) {
+      .app-shell { gap: 5px; padding-top: 6px; padding-bottom: 6px; }
+      .hud-card { padding: 5px 8px; }
+      .hud-value { font-size: 1rem; }
+      .evo-bar { padding: 4px 6px; }
+      .evo-emoji { font-size: 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a href="../index.html" class="back-btn" aria-label="메인으로 돌아가기">← 메인</a>
+      <div class="title-wrap">
+        <h1>🍉 톡톡 과일 머지</h1>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="soundBtn" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+        <button type="button" class="icon-btn" id="restartBtn" aria-label="다시 시작" title="다시 시작">↻</button>
+      </div>
+    </header>
+
+    <section class="hud-bar" aria-label="게임 현황">
+      <div class="hud-card">
+        <span class="hud-label">점수</span>
+        <span class="hud-value accent" id="scoreVal">0</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">최고 점수</span>
+        <span class="hud-value" id="bestVal">0</span>
+      </div>
+      <div class="hud-card next-card" aria-label="다음 과일">
+        <div class="next-card-meta">
+          <span class="hud-label">다음</span>
+          <span style="font-size:0.72rem;font-weight:700;color:var(--text-2);" id="nextName">딸기</span>
+        </div>
+        <canvas id="nextCanvas" width="68" height="68"></canvas>
+      </div>
+      <button type="button" class="shake-btn" id="shakeBtn" aria-label="상자 흔들기">
+        <span>🫨 흔들기</span>
+        <span class="shake-count" id="shakeCount">2회 남음</span>
+      </button>
+    </section>
+
+    <main class="stage-wrap">
+      <div class="stage-frame" id="stageFrame">
+        <canvas id="gameCanvas"></canvas>
+        <div class="combo-toast" id="comboToast">🔥 2 COMBO!</div>
+        <div class="danger-pill" id="dangerPill">⚠️ 넘침 주의 2.2s</div>
+
+        <div class="overlay" id="gameOverOverlay" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+          <div class="modal-card">
+            <div class="record-badge" id="newRecordBadge" hidden>👑 NEW RECORD!</div>
+            <h2 class="modal-title" id="overTitle">과일이 넘쳤어요!</h2>
+            <p class="modal-sub" id="overSub">달콤한 과일 바구니가 가득 찼습니다.</p>
+            <div class="stats-grid">
+              <div class="stat-box highlight">
+                <div class="k">최종 점수</div>
+                <div class="v" id="finalScore">0</div>
+              </div>
+              <div class="stat-box">
+                <div class="k">최고 단계</div>
+                <div class="v" id="finalFruit">🍒 체리</div>
+              </div>
+              <div class="stat-box">
+                <div class="k">최대 콤보</div>
+                <div class="v" id="finalCombo">x1</div>
+              </div>
+              <div class="stat-box">
+                <div class="k">총 합체 횟수</div>
+                <div class="v" id="finalMerges">0회</div>
+              </div>
+            </div>
+            <div class="modal-btns">
+              <button type="button" class="btn-secondary" id="copyResultBtn">📋 기록 복사</button>
+              <button type="button" class="btn-primary" id="playAgainBtn">🍉 다시 하기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="evo-bar" id="evoBar" aria-label="과일 진화 도감"></footer>
+  </div>
+
+  <div class="copy-toast" id="copyToast">결과가 클립보드에 복사되었습니다!</div>
+
+  <script type="application/json" id="game-rules">
+  {
+    "title": "톡톡 과일 머지",
+    "players": "1인",
+    "time": "5분",
+    "goal": "과일을 떨어뜨려 같은 과일끼리 합체시키고, 궁극의 수박과 황금수박을 완성하세요!",
+    "steps": [
+      "화면 위를 좌우로 드래그(또는 키보드 ←/→)해 과일을 떨어뜨릴 위치를 조준합니다.",
+      "손가락을 떼거나 탭(또는 스페이스바)하면 과일이 상자 안으로 떨어집니다.",
+      "같은 종류의 과일이 서로 닿으면 톡! 터지며 한 단계 더 큰 과일로 진화합니다.",
+      "연속으로 합체에 성공하면 콤보 보너스 점수가 쌓입니다.",
+      "과일이 상단 빨간 점선 위로 2.2초 이상 넘치면 게임이 종료됩니다."
+    ],
+    "tips": [
+      "큰 과일을 한쪽 구석에 몰아두고, 작은 과일을 계단처럼 쌓으면 연쇄 콤보가 터지기 쉽습니다.",
+      "과일이 애매하게 끼어 안 붙을 때는 상단의 '흔들기' 버튼(게임당 2회)으로 상자를 흔들어 보세요!",
+      "수박 두 개를 합치면 전설의 '황금수박'이 탄생하고, 황금수박 두 개가 만나면 +500점 대폭발이 일어납니다."
+    ]
+  }
+  </script>
+
+  <script>
+    (() => {
+      // ── 상수 및 과일 도감 ───────────────────────────────────────
+      const W = 380;
+      const H = 520;
+      const WALL = 10;
+      const FLOOR_Y = H - 10;
+      const DANGER_Y = 92;
+      const DROP_Y = 44;
+      const DANGER_LIMIT = 2.2;      // 초
+      const DROP_COOLDOWN = 400;     // ms
+      const GRAVITY = 1280;          // px/s^2
+      const SUBSTEPS = 8;
+      const SOLVER_ITERS = 4;
+
+      const STORAGE_BEST = 'fruitMerge_bestScore_v1';
+      const STORAGE_MAX_TIER = 'fruitMerge_maxTier_v1';
+
+      const FRUITS = [
+        { name: '체리', emoji: '🍒', r: 15, score: 2,   c1: '#ff6b8b', c2: '#e11d48', rim: '#881337', juice: '#fb7185', type: 'cherry' },
+        { name: '딸기', emoji: '🍓', r: 20, score: 4,   c1: '#ff758f', c2: '#f43f5e', rim: '#9f1239', juice: '#fda4af', type: 'strawberry' },
+        { name: '포도', emoji: '🍇', r: 26, score: 8,   c1: '#c084fc', c2: '#7c3aed', rim: '#4c1d95', juice: '#c4b5fd', type: 'grape' },
+        { name: '한라봉', emoji: '🍊', r: 31, score: 12, c1: '#fdba74', c2: '#ea580c', rim: '#9a3412', juice: '#fb923c', type: 'orange' },
+        { name: '사과', emoji: '🍎', r: 38, score: 20,  c1: '#f87171', c2: '#dc2626', rim: '#7f1d1d', juice: '#fca5a5', type: 'apple' },
+        { name: '배',   emoji: '🍐', r: 44, score: 30,  c1: '#fef08a', c2: '#ca8a04', rim: '#713f12', juice: '#fde047', type: 'pear' },
+        { name: '복숭아', emoji: '🍑', r: 51, score: 44, c1: '#fbcfe8', c2: '#ec4899', rim: '#831843', juice: '#f9a8d4', type: 'peach' },
+        { name: '파인애플', emoji: '🍍', r: 58, score: 62, c1: '#fde047', c2: '#d97706', rim: '#78350f', juice: '#fbbf24', type: 'pineapple' },
+        { name: '멜론', emoji: '🍈', r: 66, score: 88,  c1: '#bbf7d0', c2: '#22c55e', rim: '#14532d', juice: '#86efac', type: 'melon' },
+        { name: '수박', emoji: '🍉', r: 76, score: 130, c1: '#4ade80', c2: '#15803d', rim: '#052e16', juice: '#ef4444', type: 'watermelon' },
+        { name: '황금수박', emoji: '👑', r: 86, score: 250, c1: '#fef08a', c2: '#d97706', rim: '#78350f', juice: '#fde047', type: 'golden' }
+      ];
+
+      // 드롭될 과일 가중치 (체리~사과)
+      const SPAWN_WEIGHTS = [26, 26, 22, 16, 10];
+
+      // ── DOM 요소 ───────────────────────────────────────────────
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const nextCanvas = document.getElementById('nextCanvas');
+      const nextCtx = nextCanvas.getContext('2d');
+      const stageFrame = document.getElementById('stageFrame');
+
+      const scoreValEl = document.getElementById('scoreVal');
+      const bestValEl = document.getElementById('bestVal');
+      const nextNameEl = document.getElementById('nextName');
+      const soundBtn = document.getElementById('soundBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const shakeBtn = document.getElementById('shakeBtn');
+      const shakeCountEl = document.getElementById('shakeCount');
+      const comboToast = document.getElementById('comboToast');
+      const dangerPill = document.getElementById('dangerPill');
+      const evoBar = document.getElementById('evoBar');
+
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const newRecordBadge = document.getElementById('newRecordBadge');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalFruitEl = document.getElementById('finalFruit');
+      const finalComboEl = document.getElementById('finalCombo');
+      const finalMergesEl = document.getElementById('finalMerges');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+      const copyResultBtn = document.getElementById('copyResultBtn');
+      const copyToast = document.getElementById('copyToast');
+
+      // ── 사운드 엔진 (Web Audio API) ────────────────────────────
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let audioCtx = null;
+      let soundOn = true;
+      let lastHitSound = 0;
+
+      function ensureAudio() {
+        if (!soundOn) return null;
+        if (!audioCtx && AudioCtx) {
+          try { audioCtx = new AudioCtx(); } catch { return null; }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      const PENTA_FREQ = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+
+      function playDropSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(210, now + 0.09);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      function playHitSound(intensity) {
+        const nowMs = performance.now();
+        if (nowMs - lastHitSound < 65 || intensity < 120) return;
+        lastHitSound = nowMs;
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const vol = Math.min(0.11, (intensity / 800) * 0.11);
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(140 + Math.random() * 40, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.06);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+
+      function playMergeSound(tier, combo) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const idx = Math.min(PENTA_FREQ.length - 1, tier + Math.min(combo - 1, 4));
+        const baseFreq = PENTA_FREQ[idx];
+
+        // 톡! 거품 팝
+        const pop = ac.createOscillator();
+        const popG = ac.createGain();
+        pop.type = 'sine';
+        pop.frequency.setValueAtTime(baseFreq * 0.72, now);
+        pop.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.08);
+        popG.gain.setValueAtTime(0.001, now);
+        popG.gain.linearRampToValueAtTime(0.22, now + 0.012);
+        popG.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        pop.connect(popG);
+        popG.connect(ac.destination);
+        pop.start(now);
+        pop.stop(now + 0.14);
+
+        // 반짝이는 하모닉 차임
+        const chime = ac.createOscillator();
+        const chimeG = ac.createGain();
+        chime.type = 'triangle';
+        chime.frequency.setValueAtTime(baseFreq * 1.5, now + 0.03);
+        chimeG.gain.setValueAtTime(0.001, now + 0.03);
+        chimeG.gain.linearRampToValueAtTime(0.14, now + 0.05);
+        chimeG.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        chime.connect(chimeG);
+        chimeG.connect(ac.destination);
+        chime.start(now + 0.03);
+        chime.stop(now + 0.30);
+
+        // 수박/황금수박 특별 팡파레
+        if (tier >= 9) {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const o = ac.createOscillator();
+            const g = ac.createGain();
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(f, now + 0.06 * i);
+            g.gain.setValueAtTime(0.001, now + 0.06 * i);
+            g.gain.linearRampToValueAtTime(0.18, now + 0.06 * i + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.06 * i + 0.42);
+            o.connect(g);
+            g.connect(ac.destination);
+            o.start(now + 0.06 * i);
+            o.stop(now + 0.06 * i + 0.45);
+          });
+        }
+      }
+
+      function playShakeSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.linearRampToValueAtTime(170, now + 0.09);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.2);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.1, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      function playGameOverSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        [440, 392, 329.63, 261.63].forEach((f, i) => {
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(f, now + i * 0.11);
+          g.gain.setValueAtTime(0.001, now + i * 0.11);
+          g.gain.linearRampToValueAtTime(0.14, now + i * 0.11 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.28);
+          o.connect(g);
+          g.connect(ac.destination);
+          o.start(now + i * 0.11);
+          o.stop(now + i * 0.11 + 0.30);
+        });
+      }
+
+      function safeVibrate(pattern) {
+        if ('vibrate' in navigator) {
+          try { navigator.vibrate(pattern); } catch {}
+        }
+      }
+
+      // ── 게임 상태 ──────────────────────────────────────────────
+      let bodies = [];
+      let particles = [];
+      let rings = [];
+      let popups = [];
+      let nextBodyId = 1;
+
+      let score = 0;
+      let displayScore = 0;
+      let bestScore = parseInt(localStorage.getItem(STORAGE_BEST) || '0', 10) || 0;
+      let beatRecordThisRun = false;
+      let currentTier = 0;
+      let nextTier = 1;
+      let aimX = W / 2;
+      let isAiming = false;
+      let lastDropAt = 0;
+      let gameOver = false;
+      let dangerTimer = 0;
+      let shakesLeft = 2;
+      let boxShakeTime = 0;
+
+      let comboCount = 0;
+      let maxCombo = 1;
+      let totalMerges = 0;
+      let lastMergeAt = 0;
+      let comboToastTimer = null;
+      let highestTier = 0;
+      let unlockedTiers = new Set([0]);
+
+      const keys = { left: false, right: false };
+
+      // ── 캔버스 DPR 설정 ────────────────────────────────────────
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      // ── 진화 도감 초기화 ───────────────────────────────────────
+      function buildEvoBar() {
+        evoBar.innerHTML = '';
+        FRUITS.forEach((f, idx) => {
+          const item = document.createElement('div');
+          item.className = 'evo-item';
+          item.id = `evo-${idx}`;
+          item.title = `${f.name} (+${f.score}점)`;
+          item.innerHTML = `<span class="evo-emoji">${f.emoji}</span>`;
+          evoBar.appendChild(item);
+          if (idx < FRUITS.length - 1) {
+            const arr = document.createElement('span');
+            arr.className = 'evo-arrow';
+            arr.textContent = '›';
+            evoBar.appendChild(arr);
+          }
+        });
+      }
+      buildEvoBar();
+
+      function updateEvoBar(latestTier = -1) {
+        FRUITS.forEach((_, idx) => {
+          const el = document.getElementById(`evo-${idx}`);
+          if (!el) return;
+          el.classList.toggle('unlocked', unlockedTiers.has(idx));
+          el.classList.toggle('latest', idx === latestTier);
+        });
+      }
+
+      // ── 유틸: 다음 과일 뽑기 & 미리보기 렌더 ───────────────────
+      function pickRandomTier() {
+        const total = SPAWN_WEIGHTS.reduce((a, b) => a + b, 0);
+        let r = Math.random() * total;
+        for (let i = 0; i < SPAWN_WEIGHTS.length; i++) {
+          r -= SPAWN_WEIGHTS[i];
+          if (r <= 0) return i;
+        }
+        return 0;
+      }
+
+      function renderNextPreview() {
+        const f = FRUITS[nextTier];
+        nextNameEl.textContent = f.name;
+        nextCtx.clearRect(0, 0, 68, 68);
+        nextCtx.save();
+        nextCtx.translate(34, 36);
+        const previewR = Math.min(24, Math.max(15, f.r * 0.68));
+        drawFruitShape(nextCtx, nextTier, previewR, 0, false, 0);
+        nextCtx.restore();
+      }
+
+      function clampAim(x, tier) {
+        const r = FRUITS[tier].r;
+        const minX = WALL + r + 2;
+        const maxX = W - WALL - r - 2;
+        return Math.max(minX, Math.min(maxX, x));
+      }
+
+      // ── 과일 아트 렌더링 (캔버스 직접 드로잉) ──────────────────
+      function drawFruitShape(c, tier, r, rot, isNervous, nowSec) {
+        const f = FRUITS[tier];
+        c.save();
+        c.rotate(rot);
+
+        // 본체 입체 그라디언트
+        const grad = c.createRadialGradient(-r * 0.3, -r * 0.32, r * 0.12, 0, 0, r * 1.05);
+        grad.addColorStop(0, f.c1);
+        grad.addColorStop(0.72, f.c2);
+        grad.addColorStop(1, f.rim);
+
+        c.beginPath();
+        c.arc(0, 0, r, 0, Math.PI * 2);
+        c.fillStyle = grad;
+        c.fill();
+
+        // 과일별 고유 디테일 패턴
+        c.save();
+        c.beginPath();
+        c.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+        c.clip();
+
+        if (f.type === 'strawberry') {
+          c.fillStyle = 'rgba(255, 245, 190, 0.72)';
+          const seeds = [[-0.45, -0.15], [0.45, -0.15], [-0.32, 0.35], [0.32, 0.35], [0, 0.55], [-0.55, 0.2], [0.55, 0.2]];
+          seeds.forEach(([sx, sy]) => {
+            c.beginPath();
+            c.ellipse(sx * r, sy * r, r * 0.06, r * 0.1, 0, 0, Math.PI * 2);
+            c.fill();
+          });
+          // 꼭지 잎
+          c.fillStyle = '#22c55e';
+          c.beginPath();
+          c.moveTo(-r * 0.48, -r * 0.85);
+          c.quadraticCurveTo(0, -r * 0.52, r * 0.48, -r * 0.85);
+          c.lineTo(0, -r * 1.05);
+          c.closePath();
+          c.fill();
+        } else if (f.type === 'grape') {
+          c.fillStyle = 'rgba(255,255,255,0.14)';
+          [[-0.38, 0.25], [0.38, 0.25], [0, -0.45], [-0.4, -0.22], [0.4, -0.22]].forEach(([gx, gy]) => {
+            c.beginPath();
+            c.arc(gx * r, gy * r, r * 0.28, 0, Math.PI * 2);
+            c.fill();
+          });
+        } else if (f.type === 'orange') {
+          c.fillStyle = 'rgba(154, 52, 18, 0.18)';
+          for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            c.beginPath();
+            c.arc(Math.cos(ang) * r * 0.72, Math.sin(ang) * r * 0.72, r * 0.04, 0, Math.PI * 2);
+            c.fill();
+          }
+        } else if (f.type === 'pear') {
+          c.fillStyle = 'rgba(120, 63, 18, 0.16)';
+          [[-0.5, 0.3], [0.48, -0.25], [0.3, 0.55], [-0.35, -0.45], [0.55, 0.25]].forEach(([px, py]) => {
+            c.beginPath();
+            c.arc(px * r, py * r, r * 0.04, 0, Math.PI * 2);
+            c.fill();
+          });
+        } else if (f.type === 'peach') {
+          const blush = c.createRadialGradient(0, r * 0.25, r * 0.1, 0, r * 0.2, r * 0.8);
+          blush.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+          blush.addColorStop(1, 'rgba(244, 63, 94, 0.25)');
+          c.fillStyle = blush;
+          c.fillRect(-r, -r, r * 2, r * 2);
+          c.strokeStyle = 'rgba(190, 24, 93, 0.25)';
+          c.lineWidth = Math.max(1.5, r * 0.05);
+          c.beginPath();
+          c.moveTo(0, -r * 0.95);
+          c.quadraticCurveTo(-r * 0.14, -r * 0.4, 0, -r * 0.1);
+          c.stroke();
+        } else if (f.type === 'pineapple') {
+          c.strokeStyle = 'rgba(146, 64, 14, 0.22)';
+          c.lineWidth = 1.6;
+          const step = r * 0.34;
+          for (let d = -r * 2; d <= r * 2; d += step) {
+            c.beginPath(); c.moveTo(d, -r); c.lineTo(d + r * 1.4, r); c.stroke();
+            c.beginPath(); c.moveTo(d, -r); c.lineTo(d - r * 1.4, r); c.stroke();
+          }
+        } else if (f.type === 'melon') {
+          c.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+          c.lineWidth = 1.5;
+          for (let k = -2; k <= 2; k++) {
+            c.beginPath();
+            c.ellipse(0, 0, Math.abs(k) * r * 0.32 + r * 0.12, r, 0, 0, Math.PI * 2);
+            c.stroke();
+          }
+          c.beginPath();
+          c.moveTo(-r, 0);
+          c.quadraticCurveTo(0, r * 0.22, r, 0);
+          c.stroke();
+        } else if (f.type === 'watermelon' || f.type === 'golden') {
+          c.strokeStyle = f.type === 'golden' ? 'rgba(180, 83, 9, 0.35)' : 'rgba(5, 46, 22, 0.55)';
+          c.lineWidth = Math.max(4, r * 0.11);
+          c.lineCap = 'round';
+          [-0.58, -0.22, 0.22, 0.58].forEach((offset) => {
+            c.beginPath();
+            c.moveTo(offset * r * 0.75, -r * 1.05);
+            c.bezierCurveTo(
+              offset * r * 1.25, -r * 0.35,
+              offset * r * 0.9, r * 0.35,
+              offset * r * 0.72, r * 1.05
+            );
+            c.stroke();
+          });
+          if (f.type === 'golden') {
+            // 반짝이 별
+            const pulse = 0.65 + 0.35 * Math.sin(nowSec * 5);
+            c.fillStyle = `rgba(255, 255, 255, ${pulse})`;
+            [[-0.45, -0.4], [0.5, -0.32], [0.42, 0.45]].forEach(([sx, sy]) => {
+              c.beginPath();
+              c.arc(sx * r, sy * r, r * 0.06, 0, Math.PI * 2);
+              c.fill();
+            });
+          }
+        }
+
+        // 상단 글로시 하이라이트
+        c.fillStyle = 'rgba(255, 255, 255, 0.30)';
+        c.beginPath();
+        c.ellipse(-r * 0.28, -r * 0.36, r * 0.34, r * 0.18, -0.55, 0, Math.PI * 2);
+        c.fill();
+
+        c.restore();
+
+        // 테두리 선명하게
+        c.lineWidth = Math.max(1.5, r * 0.045);
+        c.strokeStyle = f.rim;
+        c.beginPath();
+        c.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+        c.stroke();
+
+        // 상단 꼭지/잎 장식 (클립 바깥)
+        if (f.type === 'cherry' || f.type === 'apple' || f.type === 'orange' || f.type === 'pear') {
+          c.strokeStyle = '#78350f';
+          c.lineWidth = Math.max(2, r * 0.08);
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(0, -r * 0.88);
+          c.quadraticCurveTo(r * 0.08, -r * 1.14, r * 0.2, -r * 1.16);
+          c.stroke();
+
+          c.fillStyle = '#22c55e';
+          c.beginPath();
+          c.ellipse(r * 0.18, -r * 0.98, r * 0.22, r * 0.11, -0.4, 0, Math.PI * 2);
+          c.fill();
+        } else if (f.type === 'pineapple') {
+          c.fillStyle = '#16a34a';
+          [-0.24, 0, 0.24].forEach((dx, i) => {
+            c.beginPath();
+            c.moveTo(dx * r, -r * 0.86);
+            c.lineTo(dx * r * 1.4, -r * (i === 1 ? 1.24 : 1.14));
+            c.lineTo(dx * r + r * 0.14, -r * 0.88);
+            c.closePath();
+            c.fill();
+          });
+        } else if (f.type === 'golden') {
+          // 작은 왕관
+          c.fillStyle = '#fde047';
+          c.strokeStyle = '#92400e';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.moveTo(-r * 0.24, -r * 0.88);
+          c.lineTo(-r * 0.28, -r * 1.12);
+          c.lineTo(-r * 0.1, -r * 1.0);
+          c.lineTo(0, -r * 1.18);
+          c.lineTo(r * 0.1, -r * 1.0);
+          c.lineTo(r * 0.28, -r * 1.12);
+          c.lineTo(r * 0.24, -r * 0.88);
+          c.closePath();
+          c.fill();
+          c.stroke();
+        }
+
+        // 귀여운 표정
+        const eyeY = -r * 0.04;
+        const eyeX = r * 0.26;
+        const eyeR = Math.max(1.7, r * 0.095);
+
+        // 볼터치
+        c.fillStyle = 'rgba(255, 110, 145, 0.38)';
+        c.beginPath();
+        c.ellipse(-eyeX * 1.32, eyeY + r * 0.16, r * 0.13, r * 0.08, 0, 0, Math.PI * 2);
+        c.ellipse(eyeX * 1.32, eyeY + r * 0.16, r * 0.13, r * 0.08, 0, 0, Math.PI * 2);
+        c.fill();
+
+        if (isNervous) {
+          // 위험선 근처 긴장 표정 (O_O)
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(-eyeX, eyeY, eyeR * 1.35, 0, Math.PI * 2);
+          c.arc(eyeX, eyeY, eyeR * 1.35, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = '#1e1b4b';
+          c.beginPath();
+          c.arc(-eyeX, eyeY, eyeR * 0.65, 0, Math.PI * 2);
+          c.arc(eyeX, eyeY, eyeR * 0.65, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = '#1e1b4b';
+          c.lineWidth = Math.max(1.4, r * 0.055);
+          c.beginPath();
+          c.arc(0, eyeY + r * 0.22, r * 0.09, 0, Math.PI * 2);
+          c.stroke();
+        } else {
+          // 눈
+          c.fillStyle = '#1e1b4b';
+          c.beginPath();
+          c.arc(-eyeX, eyeY, eyeR, 0, Math.PI * 2);
+          c.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+          c.fill();
+
+          // 눈 반짝이
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(-eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.38, 0, Math.PI * 2);
+          c.arc(eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.38, 0, Math.PI * 2);
+          c.fill();
+
+          // 웃는 입
+          c.strokeStyle = '#1e1b4b';
+          c.lineWidth = Math.max(1.5, r * 0.06);
+          c.lineCap = 'round';
+          c.beginPath();
+          c.arc(0, eyeY + r * 0.11, r * 0.14, 0.15 * Math.PI, 0.85 * Math.PI);
+          c.stroke();
+        }
+
+        c.restore();
+      }
+
+      // ── 파티클 & 효과 ──────────────────────────────────────────
+      function spawnMergeEffects(x, y, tier, points, combo, mega = false) {
+        const f = FRUITS[Math.min(tier, FRUITS.length - 1)];
+        const count = mega ? 34 : Math.min(24, 10 + tier * 2);
+
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = (mega ? 140 : 80) + Math.random() * (mega ? 220 : 150);
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 45,
+            r: (mega ? 4 : 2.5) + Math.random() * 4,
+            color: i % 3 === 0 ? '#ffffff' : f.juice,
+            life: 0.45 + Math.random() * 0.3,
+            maxLife: 0.75
+          });
+        }
+
+        rings.push({
+          x, y,
+          r: f.r * 0.55,
+          maxR: f.r * (mega ? 2.4 : 1.7),
+          color: mega ? '#fde047' : f.c1,
+          life: 0.36,
+          maxLife: 0.36
+        });
+
+        popups.push({
+          x, y: y - 10,
+          text: mega ? `💥 +${points}` : `+${points}`,
+          sub: combo >= 2 ? `${combo} COMBO!` : '',
+          color: mega ? '#fde047' : (combo >= 2 ? '#f472b6' : '#ffffff'),
+          life: 0.9,
+          maxLife: 0.9
+        });
+      }
+
+      function showComboToast(combo) {
+        if (combo < 2) return;
+        comboToast.textContent = combo >= 4 ? `⚡ MEGA ${combo} COMBO!!` : `🔥 ${combo} COMBO!`;
+        comboToast.classList.add('show');
+        clearTimeout(comboToastTimer);
+        comboToastTimer = setTimeout(() => comboToast.classList.remove('show'), 950);
+      }
+
+      // ── 과일 생성 & 드롭 ───────────────────────────────────────
+      function createBody(tier, x, y, vx = 0, vy = 0, popScale = 1) {
+        const f = FRUITS[tier];
+        const mass = f.r * f.r;
+        return {
+          id: nextBodyId++,
+          tier,
+          r: f.r,
+          x, y,
+          vx, vy,
+          rot: (Math.random() - 0.5) * 0.3,
+          angVel: 0,
+          mass,
+          invMass: 1 / mass,
+          scale: popScale,
+          scaleVel: 0,
+          createdAt: performance.now(),
+          touched: false,
+          merged: false
+        };
+      }
+
+      function dropCurrentFruit() {
+        if (gameOver) return;
+        const now = performance.now();
+        if (now - lastDropAt < DROP_COOLDOWN) return;
+        lastDropAt = now;
+
+        const x = clampAim(aimX, currentTier);
+        // 살짝 랜덤 수평 흔들림(±1.5px)을 주어 완전히 수직으로 쌓여 멈추는 부자연스러움 방지
+        const jitter = (Math.random() - 0.5) * 3;
+        const body = createBody(currentTier, clampAim(x + jitter, currentTier), DROP_Y, 0, 40, 1);
+        bodies.push(body);
+
+        unlockedTiers.add(currentTier);
+        updateEvoBar();
+
+        playDropSound();
+        safeVibrate(8);
+
+        currentTier = nextTier;
+        nextTier = pickRandomTier();
+        aimX = clampAim(aimX, currentTier);
+        renderNextPreview();
+      }
+
+      // ── 상자 흔들기 (전략 아이템) ──────────────────────────────
+      function triggerShake() {
+        if (gameOver || shakesLeft <= 0 || bodies.length === 0) return;
+        shakesLeft--;
+        updateShakeUI();
+        boxShakeTime = 0.32;
+        playShakeSound();
+        safeVibrate([25, 30, 35]);
+
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        bodies.forEach((b) => {
+          b.vx += dir * (160 + Math.random() * 140) * (1 - b.r / 130);
+          b.vy -= 170 + Math.random() * 120;
+          b.angVel += (Math.random() - 0.5) * 6;
+        });
+      }
+
+      function updateShakeUI() {
+        shakeCountEl.textContent = `${shakesLeft}회 남음`;
+        shakeBtn.disabled = shakesLeft <= 0 || gameOver;
+      }
+
+      // ── 점수 & 게임오버 처리 ───────────────────────────────────
+      function addScore(pts) {
+        score += pts;
+        if (score > bestScore) {
+          bestScore = score;
+          beatRecordThisRun = true;
+          localStorage.setItem(STORAGE_BEST, String(bestScore));
+          bestValEl.textContent = bestScore.toLocaleString();
+        }
+      }
+
+      function triggerGameOver() {
+        if (gameOver) return;
+        gameOver = true;
+        dangerPill.classList.remove('show');
+        updateShakeUI();
+        playGameOverSound();
+        safeVibrate([40, 40, 80]);
+
+        newRecordBadge.hidden = !beatRecordThisRun;
+
+        const topFruit = FRUITS[highestTier];
+        finalScoreEl.textContent = score.toLocaleString();
+        finalFruitEl.textContent = `${topFruit.emoji} ${topFruit.name}`;
+        finalComboEl.textContent = `x${maxCombo}`;
+        finalMergesEl.textContent = `${totalMerges}회`;
+
+        if (highestTier >= 9) {
+          document.getElementById('overTitle').textContent = '🎉 수박 마스터 달성!';
+          document.getElementById('overSub').textContent = '엄청난 실력이에요! 최고 기록에 도전해 보세요.';
+        } else {
+          document.getElementById('overTitle').textContent = '과일이 넘쳤어요!';
+          document.getElementById('overSub').textContent = `${topFruit.emoji} ${topFruit.name}까지 진화시켰습니다!`;
+        }
+
+        gameOverOverlay.classList.add('show');
+      }
+
+      function resetGame() {
+        bodies = [];
+        particles = [];
+        rings = [];
+        popups = [];
+        score = 0;
+        displayScore = 0;
+        beatRecordThisRun = false;
+        scoreValEl.textContent = '0';
+        bestValEl.textContent = bestScore.toLocaleString();
+
+        currentTier = 0;
+        nextTier = 1;
+        aimX = W / 2;
+        lastDropAt = 0;
+        gameOver = false;
+        dangerTimer = 0;
+        shakesLeft = 2;
+        boxShakeTime = 0;
+        comboCount = 0;
+        maxCombo = 1;
+        totalMerges = 0;
+        lastMergeAt = 0;
+        highestTier = 0;
+        unlockedTiers = new Set([0]);
+
+        gameOverOverlay.classList.remove('show');
+        dangerPill.classList.remove('show');
+        comboToast.classList.remove('show');
+
+        updateShakeUI();
+        updateEvoBar();
+        renderNextPreview();
+      }
+
+      // ── 물리 엔진 스텝 ─────────────────────────────────────────
+      function stepPhysics(dt) {
+        const subDt = dt / SUBSTEPS;
+        const now = performance.now();
+        const pendingMerges = [];
+
+        for (let s = 0; s < SUBSTEPS; s++) {
+          // 1. 중력 및 적분
+          for (let i = 0; i < bodies.length; i++) {
+            const b = bodies[i];
+            if (b.merged) continue;
+            b.vy += GRAVITY * subDt;
+            // 미세한 공기/회전 감쇠로 안정적인 정착 유도
+            b.vx *= Math.pow(0.992, subDt * 60);
+            b.vy *= Math.pow(0.997, subDt * 60);
+            b.angVel *= Math.pow(0.96, subDt * 60);
+
+            b.x += b.vx * subDt;
+            b.y += b.vy * subDt;
+            b.rot += b.angVel * subDt;
+          }
+
+          // 2. 충돌 해소 (벽/바닥 + 원형 바디)
+          for (let iter = 0; iter < SOLVER_ITERS; iter++) {
+            // 벽 & 바닥 제약
+            for (let i = 0; i < bodies.length; i++) {
+              const b = bodies[i];
+              if (b.merged) continue;
+
+              const minX = WALL + b.r;
+              const maxX = W - WALL - b.r;
+              const maxY = FLOOR_Y - b.r;
+
+              if (b.x < minX) {
+                b.x = minX;
+                if (b.vx < 0) b.vx = -b.vx * 0.18;
+              } else if (b.x > maxX) {
+                b.x = maxX;
+                if (b.vx > 0) b.vx = -b.vx * 0.18;
+              }
+
+              if (b.y > maxY) {
+                const impact = Math.abs(b.vy);
+                b.y = maxY;
+                if (b.vy > 0) {
+                  if (iter === 0 && s === 0) playHitSound(impact);
+                  b.vy = impact > 45 ? -b.vy * 0.15 : 0;
+                  // 바닥 마찰 및 굴림
+                  b.vx *= 0.94;
+                  b.angVel = b.vx / b.r;
+                }
+                b.touched = true;
+              }
+            }
+
+            // 원-원 충돌 및 합체 감지
+            for (let i = 0; i < bodies.length; i++) {
+              const a = bodies[i];
+              if (a.merged) continue;
+
+              for (let j = i + 1; j < bodies.length; j++) {
+                const b = bodies[j];
+                if (b.merged) continue;
+
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const minDist = a.r + b.r;
+                const distSq = dx * dx + dy * dy;
+
+                if (distSq < minDist * minDist) {
+                  // 같은 단계 과일이면 즉시 합체 예약!
+                  if (a.tier === b.tier) {
+                    a.merged = true;
+                    b.merged = true;
+                    pendingMerges.push([a, b]);
+                    break;
+                  }
+
+                  const dist = Math.sqrt(distSq) || 0.0001;
+                  const nx = dx / dist;
+                  const ny = dy / dist;
+                  const overlap = minDist - dist;
+
+                  a.touched = true;
+                  b.touched = true;
+
+                  // 위치 보정 (질량 비율 분배)
+                  const invSum = a.invMass + b.invMass;
+                  const corr = (Math.max(overlap - 0.15, 0) / invSum) * 0.82;
+                  a.x -= nx * corr * a.invMass;
+                  a.y -= ny * corr * a.invMass;
+                  b.x += nx * corr * b.invMass;
+                  b.y += ny * corr * b.invMass;
+
+                  // 상대 속도 법선 방향 충격량
+                  const rvx = b.vx - a.vx;
+                  const rvy = b.vy - a.vy;
+                  const velAlongNormal = rvx * nx + rvy * ny;
+
+                  if (velAlongNormal < 0) {
+                    if (iter === 0 && s === 0) playHitSound(-velAlongNormal);
+                    const restitution = -velAlongNormal > 65 ? 0.14 : 0.0;
+                    const jImp = (-(1 + restitution) * velAlongNormal) / invSum;
+                    const ix = jImp * nx;
+                    const iy = jImp * ny;
+
+                    a.vx -= ix * a.invMass;
+                    a.vy -= iy * a.invMass;
+                    b.vx += ix * b.invMass;
+                    b.vy += iy * b.invMass;
+
+                    // 접선 마찰 및 자연스러운 구름 회전
+                    const tx = -ny;
+                    const ty = nx;
+                    const velTangent = rvx * tx + rvy * ty;
+                    const jt = Math.max(-jImp * 0.24, Math.min(jImp * 0.24, -velTangent / invSum));
+                    a.vx -= jt * tx * a.invMass;
+                    a.vy -= jt * ty * a.invMass;
+                    b.vx += jt * tx * b.invMass;
+                    b.vy += jt * ty * b.invMass;
+
+                    a.angVel -= (jt * a.invMass) / a.r * 0.4;
+                    b.angVel += (jt * b.invMass) / b.r * 0.4;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 3. 합체 처리
+        if (pendingMerges.length > 0) {
+          bodies = bodies.filter((b) => !b.merged);
+
+          for (const [a, b] of pendingMerges) {
+            const mx = (a.x + b.x) * 0.5;
+            const my = (a.y + b.y) * 0.5;
+
+            if (now - lastMergeAt < 1250) {
+              comboCount++;
+            } else {
+              comboCount = 1;
+            }
+            lastMergeAt = now;
+            if (comboCount > maxCombo) maxCombo = comboCount;
+            totalMerges++;
+
+            const comboBonus = comboCount >= 2 ? Math.round(FRUITS[a.tier].score * 0.5 * (comboCount - 1)) : 0;
+
+            if (a.tier >= FRUITS.length - 1) {
+              // 황금수박 + 황금수박 = +500점 메가 폭발!
+              const megaPts = 500 + comboBonus;
+              addScore(megaPts);
+              spawnMergeEffects(mx, my, a.tier, megaPts, comboCount, true);
+              playMergeSound(a.tier, comboCount);
+              showComboToast(comboCount);
+              safeVibrate([30, 30, 60]);
+            } else {
+              const nextT = a.tier + 1;
+              const nf = FRUITS[nextT];
+              const cx = Math.max(WALL + nf.r, Math.min(W - WALL - nf.r, mx));
+              const cy = Math.min(FLOOR_Y - nf.r, my);
+              const nvx = (a.vx + b.vx) * 0.35;
+              const nvy = Math.min(0, (a.vy + b.vy) * 0.35) - 65;
+
+              const mergedBody = createBody(nextT, cx, cy, nvx, nvy, 0.58);
+              mergedBody.touched = true;
+              mergedBody.scaleVel = 4.6;
+              bodies.push(mergedBody);
+
+              if (nextT > highestTier) {
+                highestTier = nextT;
+                const savedMax = parseInt(localStorage.getItem(STORAGE_MAX_TIER) || '0', 10) || 0;
+                if (highestTier > savedMax) {
+                  localStorage.setItem(STORAGE_MAX_TIER, String(highestTier));
+                }
+              }
+              unlockedTiers.add(nextT);
+              updateEvoBar(nextT);
+
+              const pts = nf.score + comboBonus;
+              addScore(pts);
+              spawnMergeEffects(cx, cy, nextT, pts, comboCount, nextT >= 9);
+              playMergeSound(nextT, comboCount);
+              showComboToast(comboCount);
+              safeVibrate(nextT >= 7 ? [18, 20, 28] : 14);
+            }
+          }
+        }
+
+        // 4. 스프링 스케일 애니메이션 & 위험선 체크
+        let inDanger = false;
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          // 탄력 스프링 (1.0으로 복귀)
+          const force = (1 - b.scale) * 180;
+          b.scaleVel = (b.scaleVel + force * dt) * Math.pow(0.08, dt);
+          b.scale += b.scaleVel * dt;
+
+          const age = (now - b.createdAt) / 1000;
+          if ((b.touched || age > 1.1) && b.y - b.r < DANGER_Y) {
+            inDanger = true;
+          }
+        }
+
+        if (!gameOver) {
+          if (inDanger) {
+            dangerTimer += dt;
+            const remain = Math.max(0, DANGER_LIMIT - dangerTimer);
+            dangerPill.textContent = `⚠️ 넘침 주의 ${remain.toFixed(1)}s`;
+            dangerPill.classList.add('show');
+            if (dangerTimer >= DANGER_LIMIT) {
+              triggerGameOver();
+            }
+          } else {
+            dangerTimer = Math.max(0, dangerTimer - dt * 2.2);
+            if (dangerTimer <= 0.05) {
+              dangerPill.classList.remove('show');
+            }
+          }
+        }
+      }
+
+      function stepEffects(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vy += 420 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const rg = rings[i];
+          rg.life -= dt;
+          if (rg.life <= 0) rings.splice(i, 1);
+        }
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pp = popups[i];
+          pp.y -= 38 * dt;
+          pp.life -= dt;
+          if (pp.life <= 0) popups.splice(i, 1);
+        }
+
+        if (boxShakeTime > 0) {
+          boxShakeTime = Math.max(0, boxShakeTime - dt);
+        }
+
+        // 점수 롤업 애니메이션
+        if (displayScore < score) {
+          displayScore += Math.max(1, Math.ceil((score - displayScore) * 0.25));
+          if (displayScore > score) displayScore = score;
+          scoreValEl.textContent = displayScore.toLocaleString();
+        }
+      }
+
+      // ── 메인 렌더링 ────────────────────────────────────────────
+      function render(nowMs) {
+        const nowSec = nowMs / 1000;
+        ctx.clearRect(0, 0, W, H);
+
+        ctx.save();
+        if (boxShakeTime > 0) {
+          const mag = (boxShakeTime / 0.32) * 7;
+          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag);
+        }
+
+        // 1. 배경 그라디언트
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, '#141c33');
+        bgGrad.addColorStop(0.55, '#11172a');
+        bgGrad.addColorStop(1, '#0d1323');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 은은한 도트 그리드
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+        for (let gx = 28; gx < W - 20; gx += 36) {
+          for (let gy = 112; gy < H - 20; gy += 36) {
+            ctx.beginPath();
+            ctx.arc(gx, gy, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 2. 상자 내벽 & 바닥 (유리통 느낌)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.fillRect(0, DANGER_Y, WALL, H - DANGER_Y);
+        ctx.fillRect(W - WALL, DANGER_Y, WALL, H - DANGER_Y);
+        ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(WALL, DANGER_Y);
+        ctx.lineTo(WALL, FLOOR_Y);
+        ctx.lineTo(W - WALL, FLOOR_Y);
+        ctx.lineTo(W - WALL, DANGER_Y);
+        ctx.stroke();
+
+        // 3. 위험 점선 (DANGER_Y)
+        const dangerRatio = Math.min(1, dangerTimer / DANGER_LIMIT);
+        const pulseAlpha = dangerRatio > 0
+          ? 0.55 + 0.45 * Math.sin(nowSec * 14)
+          : 0.28;
+
+        ctx.save();
+        ctx.setLineDash([7, 7]);
+        ctx.lineWidth = dangerRatio > 0 ? 2.5 : 1.5;
+        ctx.strokeStyle = dangerRatio > 0
+          ? `rgba(248, 113, 113, ${pulseAlpha})`
+          : `rgba(248, 113, 113, ${pulseAlpha})`;
+        ctx.beginPath();
+        ctx.moveTo(WALL + 2, DANGER_Y);
+        ctx.lineTo(W - WALL - 2, DANGER_Y);
+        ctx.stroke();
+        ctx.restore();
+
+        // 위험 진행 바
+        if (dangerRatio > 0) {
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+          ctx.fillRect(WALL, 0, W - WALL * 2, DANGER_Y);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(WALL, DANGER_Y - 3, (W - WALL * 2) * dangerRatio, 3);
+        }
+
+        // 4. 조준 가이드라인 & 대기 중인 과일
+        if (!gameOver) {
+          const canDrop = (nowMs - lastDropAt) >= DROP_COOLDOWN;
+          const x = clampAim(aimX, currentTier);
+          const f = FRUITS[currentTier];
+
+          // 수직 가이드 점선
+          ctx.save();
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = canDrop ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x, DROP_Y + f.r + 4);
+          ctx.lineTo(x, FLOOR_Y);
+          ctx.stroke();
+          ctx.restore();
+
+          // 대기 과일
+          if (canDrop) {
+            ctx.save();
+            ctx.translate(x, DROP_Y);
+            drawFruitShape(ctx, currentTier, f.r, 0, false, nowSec);
+            ctx.restore();
+          }
+        }
+
+        // 5. 상자 안 과일들 렌더링
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          const isNearDanger = b.touched && (b.y - b.r < DANGER_Y + 24);
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.scale(b.scale, b.scale);
+          drawFruitShape(ctx, b.tier, b.r, b.rot, isNearDanger, nowSec);
+          ctx.restore();
+        }
+
+        // 6. 충격파 링
+        for (let i = 0; i < rings.length; i++) {
+          const rg = rings[i];
+          const t = 1 - rg.life / rg.maxLife;
+          const curR = rg.r + (rg.maxR - rg.r) * t;
+          ctx.save();
+          ctx.globalAlpha = (1 - t) * 0.75;
+          ctx.strokeStyle = rg.color;
+          ctx.lineWidth = 3 * (1 - t) + 1;
+          ctx.beginPath();
+          ctx.arc(rg.x, rg.y, curR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 7. 과즙 파티클
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 8. 점수 팝업 텍스트
+        for (let i = 0; i < popups.length; i++) {
+          const pp = popups[i];
+          const alpha = Math.min(1, (pp.life / pp.maxLife) * 1.6);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.textAlign = 'center';
+          ctx.font = '800 18px Pretendard, sans-serif';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.strokeText(pp.text, pp.x, pp.y);
+          ctx.fillStyle = pp.color;
+          ctx.fillText(pp.text, pp.x, pp.y);
+          if (pp.sub) {
+            ctx.font = '800 11px Pretendard, sans-serif';
+            ctx.strokeText(pp.sub, pp.x, pp.y - 16);
+            ctx.fillStyle = '#fde047';
+            ctx.fillText(pp.sub, pp.x, pp.y - 16);
+          }
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // ── 입력 처리 (터치 · 마우스 · 키보드) ─────────────────────
+      function clientToCanvasX(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        return ((clientX - rect.left) / rect.width) * W;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (gameOver) return;
+        ensureAudio();
+        isAiming = true;
+        aimX = clampAim(clientToCanvasX(e.clientX), currentTier);
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (gameOver) return;
+        if (isAiming || e.pointerType === 'mouse') {
+          aimX = clampAim(clientToCanvasX(e.clientX), currentTier);
+        }
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (!isAiming || gameOver) return;
+        isAiming = false;
+        aimX = clampAim(clientToCanvasX(e.clientX), currentTier);
+        dropCurrentFruit();
+      });
+
+      canvas.addEventListener('pointercancel', () => {
+        isAiming = false;
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const rulesOpen = document.querySelector('.rules-overlay:not([hidden])');
+        if (rulesOpen) return;
+        if (gameOver) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            resetGame();
+          }
+          return;
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          keys.left = true;
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          keys.right = true;
+        } else if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') {
+          e.preventDefault();
+          ensureAudio();
+          dropCurrentFruit();
+        } else if (e.key === 's' || e.key === 'S') {
+          ensureAudio();
+          triggerShake();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      });
+
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? '🔊' : '🔇';
+        soundBtn.classList.toggle('muted', !soundOn);
+        if (soundOn) ensureAudio();
+      });
+
+      restartBtn.addEventListener('click', () => {
+        ensureAudio();
+        resetGame();
+      });
+
+      playAgainBtn.addEventListener('click', () => {
+        ensureAudio();
+        resetGame();
+      });
+
+      shakeBtn.addEventListener('click', () => {
+        ensureAudio();
+        triggerShake();
+      });
+
+      copyResultBtn.addEventListener('click', async () => {
+        const topFruit = FRUITS[highestTier];
+        const text = `🍉 톡톡 과일 머지 기록!\n🏆 점수: ${score.toLocaleString()}점 (최고 ${bestScore.toLocaleString()}점)\n✨ 최고 과일: ${topFruit.emoji} ${topFruit.name}\n🔥 최대 콤보: x${maxCombo} · 총 합체 ${totalMerges}회\n👉 https://juhee77.github.io/simple_game/games/fruit-merge.html`;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        copyToast.classList.add('show');
+        setTimeout(() => copyToast.classList.remove('show'), 2000);
+      });
+
+      // ── 메인 루프 ──────────────────────────────────────────────
+      let lastTime = performance.now();
+
+      function loop(now) {
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        const dt = Math.min(rawDt, 0.04); // 탭 전환 후 물리 폭주 방지
+
+        if (!gameOver) {
+          if (keys.left) aimX = clampAim(aimX - 240 * dt, currentTier);
+          if (keys.right) aimX = clampAim(aimX + 240 * dt, currentTier);
+          stepPhysics(dt);
+        }
+
+        stepEffects(dt);
+        render(now);
+        requestAnimationFrame(loop);
+      }
+
+      // 시작!
+      resetGame();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
