@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>전등 달기 - 미니게임 천국</title>
+    <meta name="description" content="벽 숫자를 단서로 방마다 전등을 달아 모든 칸을 밝히는 논리 퍼즐. 60단계, 매번 새 무작위 퍼즐, 모두 같은 오늘의 퍼즐">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        body { padding: 0; font-family: 'Pretendard', sans-serif; }
+        :root {
+            --amber: #f59e0b;
+            --amber-ink: #92400e;
+            --wall: #1e293b;
+            --room: #f1f5f9;
+            --lit: #fef3c7;
+            --bad: #dc2626;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: var(--bg);
+            background-image: radial-gradient(at 100% 0%, rgba(245, 158, 11, 0.16) 0, transparent 55%), radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.10) 0, transparent 50%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center;
+            overflow-x: hidden;
+            /* 오른쪽 아래 ? 도움말 버튼에 도구 막대가 가리지 않게 */
+            padding-bottom: calc(84px + env(safe-area-inset-bottom));
+        }
+        header {
+            width: 100%; max-width: 600px; padding: 16px 15px 12px;
+            padding-top: calc(16px + env(safe-area-inset-top));
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        h1 { font-size: 1.45rem; font-weight: 900; letter-spacing: -0.5px; color: var(--amber-ink); }
+        .btn-icon {
+            background: var(--tint-1); border: 1px solid var(--line); color: var(--text);
+            width: 42px; height: 42px; border-radius: 50%; cursor: pointer; text-decoration: none;
+            display: flex; align-items: center; justify-content: center; font-size: 1.3rem;
+        }
+        @media (hover: hover) { .btn-icon:hover { border-color: var(--amber); } }
+
+        .mode-tabs {
+            width: calc(100% - 24px); max-width: 520px;
+            display: flex; gap: 6px; padding: 5px; margin-bottom: 10px;
+            background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+        }
+        .mode-tab {
+            flex: 1; padding: 10px 4px; border: none; border-radius: 12px; background: transparent;
+            color: var(--text-muted); font-weight: 700; font-size: 0.92rem; cursor: pointer;
+        }
+        .mode-tab.active { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #2a1a02; box-shadow: 0 0 16px rgba(245, 158, 11, 0.22); }
+
+        .settings-panel {
+            width: calc(100% - 24px); max-width: 520px;
+            background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+            padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+            box-shadow: 0 12px 30px rgba(20, 26, 42, 0.08);
+        }
+        .selector-row { display: flex; gap: 6px; }
+        .btn-select {
+            flex: 1; padding: 9px 2px; background: var(--tint-1);
+            border: 1px solid var(--line); border-radius: 12px;
+            color: var(--text-muted); cursor: pointer; font-weight: 700; font-size: 0.88rem; line-height: 1.25;
+        }
+        .btn-select small { display: block; font-size: 0.7rem; font-weight: 600; opacity: 0.8; }
+        .btn-select.active { background: rgba(245, 158, 11, 0.12); border-color: var(--amber); color: var(--amber-ink); font-weight: 800; }
+        .btn-row-main {
+            border: none; border-radius: 12px; padding: 10px; font-weight: 800; font-size: 0.92rem; cursor: pointer;
+            background: var(--tint-2); color: var(--text);
+        }
+
+        .stage-nav { display: flex; align-items: center; gap: 10px; }
+        .stage-nav button {
+            width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--tint-1);
+            font-size: 1.2rem; cursor: pointer; color: var(--text);
+        }
+        .stage-nav button:disabled { opacity: 0.3; cursor: default; }
+        .stage-mid { flex: 1; text-align: center; }
+        .stage-no { font-weight: 900; font-size: 1.05rem; }
+        .stage-no .tag { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-left: 4px; }
+        .stage-bar { height: 6px; background: var(--tint-2); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+        .stage-bar > div { height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); border-radius: 99px; }
+        .stage-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 4px; }
+
+        .daily-box { text-align: center; display: flex; flex-direction: column; gap: 4px; }
+        .daily-date { font-weight: 800; color: var(--amber-ink); }
+        .daily-sub { font-size: 0.84rem; color: var(--text-muted); }
+
+        .status-row {
+            width: calc(100% - 24px); max-width: 520px; margin-top: 10px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            font-size: 0.86rem; color: var(--text-muted);
+        }
+        #puzzle-title { font-weight: 800; color: var(--text); font-size: 0.95rem; }
+        .status-row strong { color: var(--text); }
+        .stats { display: flex; gap: 12px; white-space: nowrap; }
+        .rule-line {
+            width: calc(100% - 24px); max-width: 520px; margin-top: 6px;
+            font-size: 0.8rem; color: var(--text-muted); text-align: center;
+        }
+        .rule-line b { color: var(--amber-ink); }
+        #finished-banner { margin-top: 6px; font-size: 0.88rem; color: var(--text-muted); }
+        .link-btn { border: none; background: none; color: var(--amber-ink); font-weight: 800; text-decoration: underline; cursor: pointer; font-size: inherit; }
+
+        /* 판 */
+        .board-wrap {
+            margin-top: 10px; padding: 4px; border-radius: 14px;
+            background: #94a3b8; box-shadow: 0 20px 50px rgba(20, 26, 42, 0.18);
+        }
+        #grid { display: grid; gap: 1px; background: #cbd5e1; border-radius: 10px; overflow: hidden; touch-action: none; }
+        .cell {
+            position: relative; display: flex; align-items: center; justify-content: center;
+            background: var(--room); cursor: pointer; transition: background-color 0.18s ease;
+        }
+        .cell.lit { background: var(--lit); }
+        .cell.wall { background: var(--wall); cursor: default; color: #f8fafc; font-weight: 900; }
+        .cell.wall.ok { color: #86efac; }
+        .cell.wall.over { color: #fca5a5; box-shadow: inset 0 0 0 2px var(--bad); }
+        /* 전등: 노란 알 + 둘레 빛 */
+        .cell.lamp::before {
+            content: ''; width: 58%; height: 58%; border-radius: 50%;
+            background: radial-gradient(circle at 38% 35%, #fffbeb 0 18%, #fde047 45%, #f59e0b 100%);
+            box-shadow: 0 0 0 2px rgba(146, 64, 14, 0.55), 0 0 12px 3px rgba(250, 204, 21, 0.75);
+        }
+        .cell.lamp.new::before { animation: switch-on 0.3s ease; }
+        @keyframes switch-on { 0% { transform: scale(0.4); opacity: 0.3; } 100% { transform: scale(1); opacity: 1; } }
+        .cell.lamp.bad::before {
+            background: radial-gradient(circle at 38% 35%, #fff1f2 0 18%, #fca5a5 45%, #dc2626 100%);
+            box-shadow: 0 0 0 2px rgba(153, 27, 27, 0.7), 0 0 12px 3px rgba(220, 38, 38, 0.55);
+        }
+        .cell.mark::before { content: ''; width: 18%; height: 18%; border-radius: 50%; background: #64748b; }
+        @keyframes hint-ring { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(234, 179, 8, 0); } 30% { box-shadow: inset 0 0 0 4px rgba(234, 179, 8, 1); } }
+        .cell.hint { animation: hint-ring 1.1s ease 2; }
+        #grid.done .cell.lamp::before { animation: done-pop 0.5s ease backwards; animation-delay: var(--d, 0s); }
+        @keyframes done-pop { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+        .tool-bar {
+            display: flex; gap: 6px; margin-top: 12px; width: calc(100% - 24px); max-width: 520px;
+            background: var(--surface); border: 1px solid var(--line);
+            padding: 6px; border-radius: 16px; box-shadow: 0 8px 24px rgba(20, 26, 42, 0.08);
+        }
+        .btn-tool {
+            flex: 1; padding: 10px 4px; background: transparent; border: 1px solid transparent; border-radius: 12px;
+            color: var(--text-muted); font-weight: 700; font-size: 0.86rem;
+            display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+        }
+        .btn-tool i { font-size: 1.15rem; }
+        .btn-tool.main { flex: 1.3; }
+        .btn-tool.small { flex: 0.8; flex-direction: column; gap: 1px; font-size: 0.72rem; padding: 6px 2px; }
+        .btn-tool:disabled { opacity: 0.35; cursor: default; }
+        .btn-tool.active { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #2a1a02; font-weight: 800; }
+        .btn-tool#tool-mark.active { background: linear-gradient(135deg, #334155, #475569); color: #fff; }
+        .how-line { margin-top: 8px; font-size: 0.8rem; color: var(--text-muted); text-align: center; padding: 0 16px; }
+
+        .toast {
+            position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+            background: #1e293b; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 0.88rem;
+            opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 1200; white-space: nowrap;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        .overlay {
+            position: fixed; inset: 0; background: var(--veil);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .overlay.active { display: flex; }
+        .modal {
+            background: var(--surface); border: 1px solid rgba(245, 158, 11, 0.4);
+            padding: 28px 24px; border-radius: 26px; width: 86%; max-width: 380px;
+            text-align: center; box-shadow: 0 30px 70px rgba(20, 26, 42, 0.16);
+            animation: modal-zoom 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+        }
+        @keyframes modal-zoom { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .modal .big { font-size: 2.6rem; line-height: 1; }
+        .modal h2 { font-size: 1.45rem; color: var(--amber-ink); }
+        .modal p { color: var(--text-muted); font-size: 0.98rem; }
+        .modal-actions { display: flex; gap: 8px; margin-top: 8px; width: 100%; }
+        .btn-main {
+            flex: 1; background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #2a1a02; border: none;
+            padding: 13px 10px; border-radius: 50px; font-weight: 800; font-size: 1rem; cursor: pointer;
+        }
+        .btn-sub {
+            flex: 1; background: var(--tint-1); color: var(--text); border: 1px solid var(--line);
+            padding: 13px 10px; border-radius: 50px; font-weight: 700; font-size: 1rem; cursor: pointer;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .cell, .cell.lamp.new::before, .modal, #grid.done .cell.lamp::before, .cell.hint { animation: none !important; transition: none !important; }
+        }
+    </style>
+    <script src="../scripts/game-common.js?v=d8237453"></script>
+</head>
+<body>
+
+    <header>
+        <a href="../index.html" aria-label="메인으로" class="btn-icon"><i class="ri-home-4-line"></i></a>
+        <h1>💡 전등 달기</h1>
+        <button class="btn-icon" onclick="resetGame()" aria-label="처음부터 다시"><i class="ri-refresh-line"></i></button>
+    </header>
+
+    <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="stage" onclick="setMode('stage')">🪜 단계</button>
+        <button class="mode-tab" data-mode="random" onclick="setMode('random')">🎲 무작위</button>
+        <button class="mode-tab" data-mode="daily" onclick="setMode('daily')">📅 오늘의 퍼즐</button>
+    </div>
+
+    <div class="settings-panel" id="mode-body"></div>
+
+    <div class="status-row">
+        <span id="puzzle-title"></span>
+        <span class="stats">
+            <span>⏱ <strong id="elapsed">0:00</strong></span>
+            <span>🏆 <strong id="best-time">-</strong></span>
+            <span>🔍 <strong id="hint-count">0</strong></span>
+        </span>
+    </div>
+    <div class="rule-line">모든 칸을 밝히되, 전등끼리는 <b>서로 비추면 안 돼요</b></div>
+    <div id="finished-banner" hidden></div>
+
+    <div class="board-wrap"><div id="grid"></div></div>
+
+    <div class="tool-bar">
+        <button class="btn-tool main active" id="tool-lamp" onclick="setTool('lamp')">💡 전등 달기</button>
+        <button class="btn-tool main" id="tool-mark" onclick="setTool('mark')"><i class="ri-checkbox-blank-circle-fill" style="font-size:0.6rem"></i>빈칸 표시</button>
+        <button class="btn-tool small" id="tool-undo" onclick="undo()" aria-label="되돌리기"><i class="ri-arrow-go-back-line"></i>되돌리기</button>
+        <button class="btn-tool small" id="tool-hint" onclick="useHint()" aria-label="힌트"><i class="ri-search-eye-line"></i>힌트</button>
+    </div>
+    <div class="how-line">칸을 누르면 전등을 달고 떼요 · 빈칸 표시는 끌어서 여러 칸에 한 번에</div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <div class="overlay" id="clear-overlay">
+        <div class="modal">
+            <div class="big">💡</div>
+            <h2 id="clear-title">완성!</h2>
+            <p id="clear-sub"></p>
+            <p>소요 시간 <strong id="clear-time">0:00</strong></p>
+            <p id="clear-record" hidden>🏆 최고 기록 경신!</p>
+            <p id="clear-hints" hidden></p>
+            <div class="modal-actions">
+                <button class="btn-sub" onclick="closeClearModal()">닫기</button>
+                <button class="btn-main" id="btn-next">다음</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+// ===== 전등 달기 코어: 생성기 · 풀이기(전파 + 한 칸 앞보기) =====
+function makeRng(seedStr) {
+    let h = 1779033703 ^ seedStr.length;
+    for (let i = 0; i < seedStr.length; i++) { h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+// num[c]: -2 = 빈칸(방), -1 = 숫자 없는 벽, 0~4 = 숫자 벽
+// 빈칸마다 같은 가로·세로 줄(벽 전까지)에서 보이는 칸, 숫자 벽마다 붙은 빈칸을 미리 만든다
+function buildInfo(n, num) {
+    const N = n * n;
+    const sees = Array.from({ length: N }, () => []);
+    const white = [];
+    for (let c = 0; c < N; c++) {
+        if (num[c] !== -2) continue;
+        white.push(c);
+        const x = c % n, y = (c - x) / n;
+        for (const [dx, dy] of DIRS4) {
+            let xx = x + dx, yy = y + dy;
+            while (xx >= 0 && yy >= 0 && xx < n && yy < n && num[yy * n + xx] === -2) { sees[c].push(yy * n + xx); xx += dx; yy += dy; }
+        }
+    }
+    const clues = [];
+    for (let c = 0; c < N; c++) {
+        if (num[c] < 0) continue;
+        const x = c % n, y = (c - x) / n, nb = [];
+        for (const [dx, dy] of DIRS4) {
+            const xx = x + dx, yy = y + dy;
+            if (xx >= 0 && yy >= 0 && xx < n && yy < n && num[yy * n + xx] === -2) nb.push(yy * n + xx);
+        }
+        clues.push({ c, k: num[c], nb });
+    }
+    return { n, num, sees, white, clues };
+}
+
+// st[c]: 0 모름, 1 전등, 2 전등 없음. 규칙을 반복 적용한다. 모순이면 false.
+function propagate(P, st) {
+    const { sees, white, clues } = P;
+    let changed = true, ok = true;
+    const set = (c, v) => { if (st[c] === v) return; if (st[c] !== 0) { ok = false; return; } st[c] = v; changed = true; };
+    while (changed && ok) {
+        changed = false;
+        for (const c of white) if (st[c] === 1) for (const d of sees[c]) { set(d, 2); if (!ok) return false; }
+        for (const { k, nb } of clues) {
+            let lamps = 0, unk = 0;
+            for (const d of nb) { if (st[d] === 1) lamps++; else if (st[d] === 0) unk++; }
+            if (lamps > k || lamps + unk < k) return false;
+            if (unk && lamps === k) for (const d of nb) if (st[d] === 0) set(d, 2);
+            if (unk && lamps + unk === k) for (const d of nb) if (st[d] === 0) set(d, 1);
+            if (!ok) return false;
+        }
+        for (const c of white) {
+            if (st[c] === 1) continue;
+            let lit = false, cand = -1, cnt = st[c] === 0 ? 1 : 0;
+            if (cnt) cand = c;
+            for (const d of sees[c]) { if (st[d] === 1) { lit = true; break; } if (st[d] === 0) { cnt++; cand = d; } }
+            if (lit) continue;
+            if (cnt === 0) return false;
+            if (cnt === 1) { set(cand, 1); if (!ok) return false; }
+        }
+    }
+    return ok;
+}
+function isSolved(P, st) { return P.white.every(c => st[c] !== 0); }
+
+// 사람이 따지는 방식으로 풀어 본다. level 0: 규칙만, level 1: 한 칸을 가정해 모순을 찾는 앞보기까지.
+// 다 풀리면 그 답(유일), 막히면 null.
+function logicSolve(P, level = 1, start = null) {
+    const st = start ? Int8Array.from(start) : new Int8Array(P.n * P.n);
+    if (!propagate(P, st)) return null;
+    while (!isSolved(P, st)) {
+        if (level < 1) return null;
+        let progress = false;
+        for (const c of P.white) {
+            if (st[c] !== 0) continue;
+            for (const v of [1, 2]) {
+                const t = Int8Array.from(st); t[c] = v;
+                if (!propagate(P, t)) { st[c] = 3 - v; progress = true; break; }
+            }
+            if (progress && !propagate(P, st)) return null;
+        }
+        if (!progress) return null;
+    }
+    return st;
+}
+
+// 답 개수 세기 (limit개까지). 검증용.
+function countSolutions(P, st0 = null, limit = 2) {
+    let count = 0;
+    const rec = (st) => {
+        if (!propagate(P, st)) return;
+        // 아직 밝혀지지 않은 칸 중 후보가 가장 적은 칸의 후보로 가지치기
+        let best = null;
+        for (const c of P.white) {
+            if (st[c] === 1) continue;
+            let lit = false; const cands = st[c] === 0 ? [c] : [];
+            for (const d of P.sees[c]) { if (st[d] === 1) { lit = true; break; } if (st[d] === 0) cands.push(d); }
+            if (lit) continue;
+            if (!best || cands.length < best.length) best = cands;
+        }
+        if (!best) { count++; return; }
+        // 첫 후보에 전등 / 첫 후보는 전등 없음 — 겹치지 않게 둘로 나눈다
+        const d = best[0];
+        const a = Int8Array.from(st); a[d] = 1; rec(a);
+        if (count >= limit) return;
+        const b = Int8Array.from(st); b[d] = 2; rec(b);
+    };
+    rec(st0 ? Int8Array.from(st0) : new Int8Array(P.n * P.n));
+    return count;
+}
+
+// 180도 대칭으로 벽을 흩뿌린다
+function randomWalls(n, density, rng) {
+    const num = new Int8Array(n * n).fill(-2);
+    const N = n * n;
+    for (let c = 0; c < N; c++) {
+        const o = N - 1 - c;
+        if (o < c) continue;
+        if (rng() < density) { num[c] = -1; num[o] = -1; }
+    }
+    return num;
+}
+function randomLamps(P, rng) {
+    const order = P.white.slice();
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const lit = new Uint8Array(P.n * P.n), sol = new Int8Array(P.n * P.n);
+    for (const c of order) {
+        if (lit[c]) continue;
+        sol[c] = 1; lit[c] = 1;
+        for (const d of P.sees[c]) lit[d] = 1;
+    }
+    return sol;
+}
+
+// keep: 0~1, 지워도 되는 숫자 중 일부러 남겨 두는 비율(쉬운 판일수록 크게)
+function generatePuzzle(n, rng, { density = 0.2, level = 1, keep = 0 } = {}, maxTries = 200) {
+    for (let t = 0; t < maxTries; t++) {
+        const num = randomWalls(n, density, rng);
+        const P0 = buildInfo(n, num);
+        if (P0.white.length < n * n * 0.6) continue;
+        const sol = randomLamps(P0, rng);
+        // 모든 벽에 숫자를 적고 시작
+        const full = Int8Array.from(num);
+        for (let c = 0; c < n * n; c++) {
+            if (num[c] !== -1) continue;
+            const x = c % n, y = (c - x) / n;
+            let k = 0;
+            for (const [dx, dy] of DIRS4) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < n && yy < n && sol[yy * n + xx] === 1) k++; }
+            full[c] = k;
+        }
+        if (!logicSolve(buildInfo(n, full), level)) continue;
+        // 숫자를 하나씩 지워 보며, 여전히 따져서 풀리면 지운 채로 둔다
+        const walls = [];
+        for (let c = 0; c < n * n; c++) if (full[c] >= 0) walls.push(c);
+        for (let i = walls.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [walls[i], walls[j]] = [walls[j], walls[i]]; }
+        const cur = Int8Array.from(full);
+        for (const c of walls) {
+            if (keep && rng() < keep) continue;
+            const k = cur[c];
+            cur[c] = -1;
+            const P = buildInfo(n, cur);
+            if (!logicSolve(P, 0) && (level < 1 || !logicSolve(P, level))) cur[c] = k;
+        }
+        return { num: cur, sol, tries: t + 1 };
+    }
+    return null;
+}
+
+
+// ── 화면 ──
+// 주의: 단계·오늘의 퍼즐은 씨앗 문자열로 만들어지므로 생성기(randomWalls·randomLamps·propagate·logicSolve·generatePuzzle)를
+// 바꾸면 이미 푼 단계의 판 모양이 달라진다. 고칠 일이 생기면 STAGE_SEED 판(v1)을 올릴 것.
+const STAGE_SEED = 'lamp-lighter-stage-v1';
+const STAGE_COUNT = 60;
+const RANDOM_SPECS = {
+    7: { level: 0, keep: 0.2, label: '쉬움' },
+    9: { level: 1, keep: 0, label: '보통' },
+    10: { level: 1, keep: 0, label: '어려움' },
+    12: { level: 1, keep: 0, label: '고수' },
+};
+const DAILY_SPEC = { n: 9, level: 1, keep: 0 };
+const PROGRESS_KEY = 'lamp-lighter-progress:v1';
+const STAGE_KEY = 'lamp-lighter-stages:v1';
+const DAILY_LOG_KEY = 'lamp-lighter-daily:v1';
+const PREF_KEY = 'lamp-lighter-pref:v1';
+
+const store = {
+    get(key, fallback) {
+        try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); } catch { return fallback; }
+    },
+    set(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장 실패는 무시 */ }
+    },
+};
+const $ = (id) => document.getElementById(id);
+
+function stageSpec(no) {
+    if (no <= 8) return { n: 7, level: 0, keep: 0.35 };
+    if (no <= 18) return { n: 7, level: 0, keep: 0 };
+    if (no <= 30) return { n: 8, level: 0, keep: 0 };
+    if (no <= 42) return { n: 9, level: 1, keep: 0 };
+    if (no <= 52) return { n: 10, level: 1, keep: 0 };
+    return { n: 12, level: 1, keep: 0 };
+}
+
+let mode = 'stage';
+let stageNo = 1;
+let randomSize = 9;
+let activeTool = 'lamp';
+let current = null;   // { key, kind, n, P, sol, title, seed, stage }
+let board = null;     // 칸마다 0 빈칸 · 1 전등 · 2 빈칸 표시 (벽은 쓰지 않음)
+let undoStack = [];
+let hintsUsed = 0;
+let elapsed = 0;
+let timerId = null;
+let finished = false;
+let stroke = null;
+let lastLamp = -1;
+
+// ── 판 만들기 ──
+function buildPuzzle({ kind, key, n, level, keep, seed, title, stage }) {
+    let p = null;
+    for (let a = 0; a < 8 && !p; a++) p = generatePuzzle(n, makeRng(`${seed}#${a}`), { density: 0.2, level, keep });
+    return { kind, key, n, P: buildInfo(n, p.num), sol: p.sol, title, seed, stage };
+}
+function openStage(no) {
+    stageNo = no;
+    const spec = stageSpec(no);
+    savePref();
+    startPuzzle(buildPuzzle({ kind: 'stage', key: `stage-${no}`, ...spec, seed: `${STAGE_SEED}-${no}`, title: `${no}단계 · ${spec.n}×${spec.n}`, stage: no }));
+}
+function openRandom(forceNew = false) {
+    const key = `random-${randomSize}`;
+    const saved = forceNew ? null : loadProgress(key);
+    const seed = saved && saved.seed ? saved.seed : `random-${Date.now()}-${Math.random()}`;
+    const spec = RANDOM_SPECS[randomSize];
+    startPuzzle(buildPuzzle({ kind: 'random', key, n: randomSize, ...spec, seed, title: `무작위 · ${randomSize}×${randomSize}` }), !saved);
+}
+function openDaily() {
+    startPuzzle(buildPuzzle({
+        kind: 'daily', key: `daily-${todayKey()}`, ...DAILY_SPEC,
+        seed: `lamp-lighter-daily-${todayKey()}`, title: `오늘의 퍼즐 · ${DAILY_SPEC.n}×${DAILY_SPEC.n}`,
+    }));
+}
+
+// ── 저장 ──
+function saveProgress() {
+    if (!current) return;
+    const all = store.get(PROGRESS_KEY, {});
+    all[current.key] = {
+        board: Array.from(board).join(''), elapsed, hintsUsed, finished,
+        seed: current.kind === 'random' ? current.seed : undefined, at: Date.now(),
+    };
+    const today = `daily-${todayKey()}`;
+    const keys = Object.keys(all).filter(k => !(k.startsWith('daily-') && k !== today))
+        .sort((a, b) => all[b].at - all[a].at).slice(0, 30);
+    store.set(PROGRESS_KEY, Object.fromEntries(keys.map(k => [k, all[k]])));
+}
+function loadProgress(key) { return store.get(PROGRESS_KEY, {})[key] || null; }
+function savePref() { store.set(PREF_KEY, { mode, stageNo, randomSize, tool: activeTool }); }
+const stagesDone = () => new Set(store.get(STAGE_KEY, []));
+
+function startPuzzle(puzzle, fresh = false) {
+    current = puzzle;
+    const saved = fresh ? null : loadProgress(puzzle.key);
+    const N = puzzle.n * puzzle.n;
+    board = new Int8Array(N);
+    if (saved && saved.board && saved.board.length === N) {
+        [...saved.board].forEach((ch, i) => { if (puzzle.P.num[i] === -2) board[i] = Math.min(2, Number(ch) || 0); });
+    }
+    elapsed = saved ? saved.elapsed || 0 : 0;
+    hintsUsed = saved ? saved.hintsUsed || 0 : 0;
+    finished = !!(saved && saved.finished);
+    undoStack = [];
+    stroke = null; lastLamp = -1;
+    buildGrid();
+    refreshAll();
+    renderInfo();
+    renderUndo();
+    renderFinishedBanner();
+    if (finished) stopTimer(); else startTimer();
+    saveProgress();
+}
+function bestKey() { return current.kind === 'daily' ? 'lamp-lighter-best-daily' : `lamp-lighter-best-${current.n}`; }
+
+// ── 시간 ──
+function formatElapsed(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+function startTimer() {
+    clearInterval(timerId);
+    $('elapsed').textContent = formatElapsed(elapsed);
+    timerId = setInterval(() => {
+        if (document.hidden) return;
+        elapsed++;
+        $('elapsed').textContent = formatElapsed(elapsed);
+        if (elapsed % 5 === 0) saveProgress();
+    }, 1000);
+}
+function stopTimer() { clearInterval(timerId); timerId = null; }
+
+// ── 위쪽 패널 ──
+function setMode(next) {
+    mode = next;
+    document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === next));
+    savePref();
+    renderPanel();
+    if (next === 'stage') openStage(stageNo);
+    else if (next === 'random') openRandom();
+    else openDaily();
+}
+function maxOpenStage() {
+    const done = stagesDone();
+    let no = 1;
+    while (no < STAGE_COUNT && done.has(no)) no++;
+    return Math.max(no, ...[...done].map(d => Math.min(STAGE_COUNT, d + 1)));
+}
+function renderPanel() {
+    const body = $('mode-body');
+    if (mode === 'stage') {
+        const done = stagesDone();
+        const open = maxOpenStage();
+        const spec = stageSpec(stageNo);
+        body.innerHTML = `
+            <div class="stage-nav">
+                <button onclick="stepStage(-1)" aria-label="이전 단계" ${stageNo <= 1 ? 'disabled' : ''}>‹</button>
+                <div class="stage-mid">
+                    <div class="stage-no">${done.has(stageNo) ? '✅ ' : ''}${stageNo}단계<span class="tag">${spec.n}×${spec.n}</span></div>
+                    <div class="stage-bar"><div style="width:${(done.size / STAGE_COUNT) * 100}%"></div></div>
+                    <div class="stage-sub">푼 단계 ${done.size} / ${STAGE_COUNT}</div>
+                </div>
+                <button onclick="stepStage(1)" aria-label="다음 단계" ${stageNo >= open ? 'disabled' : ''}>›</button>
+            </div>`;
+    } else if (mode === 'random') {
+        body.innerHTML = `
+            <div class="selector-row">${Object.entries(RANDOM_SPECS).map(([s, spec]) => `
+                <button class="btn-select ${Number(s) === randomSize ? 'active' : ''}" onclick="pickRandomSize(${s})">${s}×${s}<small>${spec.label}</small></button>`).join('')}
+            </div>
+            <button class="btn-row-main" onclick="newRandom()">🎲 새 퍼즐</button>`;
+    } else {
+        const log = store.get(DAILY_LOG_KEY, {});
+        const doneToday = log[todayKey()] !== undefined;
+        body.innerHTML = `
+            <div class="daily-box">
+                <div class="daily-date">📅 ${todayKey().replace(/-/g, '.')} · ${DAILY_SPEC.n}×${DAILY_SPEC.n}</div>
+                <div class="daily-sub">${doneToday ? `✅ 오늘 완료 (${formatElapsed(log[todayKey()])}) · 푼 날 ${Object.keys(log).length}일` : '모두에게 같은 퍼즐이 나와요. 친구와 시간을 겨뤄 보세요.'}</div>
+            </div>`;
+    }
+}
+function stepStage(d) {
+    const next = stageNo + d;
+    if (next < 1 || next > maxOpenStage()) return;
+    openStage(next);
+    renderPanel();
+}
+function pickRandomSize(s) { randomSize = s; savePref(); renderPanel(); openRandom(); }
+function newRandom() {
+    if (!finished && board.some(v => v === 1) && !confirm('지금 퍼즐을 두고 새 퍼즐을 만들까요?')) return;
+    openRandom(true);
+}
+function renderInfo() {
+    $('puzzle-title').textContent = current.title;
+    const best = loadBestRecord(bestKey());
+    $('best-time').textContent = best === null ? '-' : formatElapsed(best);
+    $('hint-count').textContent = hintsUsed;
+    $('elapsed').textContent = formatElapsed(elapsed);
+}
+function renderFinishedBanner() {
+    const el = $('finished-banner');
+    if (!finished) { el.hidden = true; return; }
+    el.hidden = false;
+    const next = current.kind === 'stage' && current.stage < STAGE_COUNT
+        ? `<button class="link-btn" onclick="goNext()">다음 단계 ›</button>`
+        : current.kind === 'random' ? `<button class="link-btn" onclick="openRandom(true)">새 퍼즐 ›</button>` : '';
+    el.innerHTML = `✅ 다 푼 퍼즐이에요 · <button class="link-btn" onclick="resetGame(true)">다시 풀기</button> ${next}`;
+}
+
+// ── 판 그리기 ──
+function cellSize() {
+    const n = current.n;
+    const avail = Math.min(window.innerWidth, 560) - 24 - 8 - 2;
+    return Math.max(24, Math.min(46, Math.floor((avail - (n - 1)) / n)));
+}
+function buildGrid() {
+    const { n, P } = current;
+    const size = cellSize();
+    const grid = $('grid');
+    grid.style.gridTemplateColumns = `repeat(${n}, ${size}px)`;
+    grid.style.gridAutoRows = `${size}px`;
+    grid.innerHTML = '';
+    for (let c = 0; c < n * n; c++) {
+        const d = document.createElement('div');
+        d.className = 'cell';
+        d.dataset.i = c;
+        const v = P.num[c];
+        if (v !== -2) {
+            d.classList.add('wall');
+            if (v >= 0) { d.textContent = v; d.style.fontSize = `${Math.round(size * 0.5)}px`; }
+        }
+        grid.appendChild(d);
+    }
+}
+// 지금 판의 밝은 칸 · 서로 비추는 전등 · 숫자 벽 상태
+function analyze() {
+    const { P } = current;
+    const N = current.n * current.n;
+    const lit = new Uint8Array(N), bad = new Uint8Array(N);
+    for (const c of P.white) {
+        if (board[c] !== 1) continue;
+        lit[c] = 1;
+        for (const d of P.sees[c]) { lit[d] = 1; if (board[d] === 1) bad[c] = 1; }
+    }
+    const clue = new Map();
+    for (const { c, k, nb } of P.clues) {
+        const lamps = nb.filter(d => board[d] === 1).length;
+        clue.set(c, lamps === k ? 'ok' : lamps > k ? 'over' : '');
+    }
+    return { lit, bad, clue };
+}
+function refreshAll() {
+    const { lit, bad, clue } = analyze();
+    const cells = $('grid').children;
+    const N = current.n * current.n;
+    for (let c = 0; c < N; c++) {
+        const d = cells[c];
+        if (current.P.num[c] !== -2) {
+            if (current.P.num[c] >= 0) { const s = clue.get(c); d.classList.toggle('ok', s === 'ok'); d.classList.toggle('over', s === 'over'); }
+            continue;
+        }
+        d.classList.toggle('lit', !!lit[c]);
+        d.classList.toggle('lamp', board[c] === 1);
+        d.classList.toggle('bad', !!bad[c]);
+        d.classList.toggle('mark', board[c] === 2);
+        d.classList.toggle('new', c === lastLamp);
+    }
+    $('grid').classList.toggle('done', finished);
+}
+
+// ── 입력 ──
+function cellFromPoint(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const cell = el && el.closest ? el.closest('.cell') : null;
+    if (!cell || cell.parentElement !== $('grid')) return -1;
+    const c = Number(cell.dataset.i);
+    return current.P.num[c] === -2 ? c : -1;
+}
+function onPointerDown(e) {
+    if (finished || !current) return;
+    unlockAudio();
+    const c = cellFromPoint(e.clientX, e.clientY);
+    if (c < 0) return;
+    e.preventDefault();
+    try { $('grid').setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+    stroke = { changes: [], last: c, pt: { x: e.clientX, y: e.clientY } };
+    if (activeTool === 'lamp') {
+        const on = board[c] !== 1;
+        setCell(c, on ? 1 : 0);
+        lastLamp = on ? c : -1;
+        if (on) {
+            const { bad } = analyze();
+            if (bad[c]) { playBuzz(); showToast('전등끼리 서로 비추고 있어요'); } else playTick();
+        } else playOff();
+        stroke.target = null;   // 전등은 끌어서 이어 달지 않는다
+    } else {
+        stroke.target = board[c] === 2 ? 0 : 2;
+        if (board[c] !== 1) setCell(c, stroke.target);
+        lastLamp = -1;
+    }
+    refreshAll();
+}
+function onPointerMove(e) {
+    if (!stroke || stroke.target === null || stroke.target === undefined) return;
+    // 빠르게 끌면 칸을 건너뛸 수 있어서, 지난 위치부터 지금 위치까지 촘촘히 훑는다
+    const from = stroke.pt || { x: e.clientX, y: e.clientY };
+    const dist = Math.hypot(e.clientX - from.x, e.clientY - from.y);
+    const steps = Math.max(1, Math.ceil(dist / 8));
+    let changed = false;
+    for (let s = 1; s <= steps; s++) {
+        const c = cellFromPoint(from.x + (e.clientX - from.x) * s / steps, from.y + (e.clientY - from.y) * s / steps);
+        if (c < 0 || c === stroke.last) continue;
+        stroke.last = c;
+        if (board[c] === 1) continue;   // 전등은 점으로 덮지 않는다
+        if (stroke.target === 0 ? board[c] === 2 : board[c] === 0) { setCell(c, stroke.target); changed = true; }
+    }
+    stroke.pt = { x: e.clientX, y: e.clientY };
+    if (changed) refreshAll();
+}
+function onPointerUp() {
+    if (!stroke) return;
+    if (stroke.changes.length) { undoStack.push(stroke.changes); if (undoStack.length > 300) undoStack.shift(); }
+    stroke = null;
+    renderUndo();
+    saveProgress();
+    checkSolution();
+}
+function setCell(c, v) {
+    if (board[c] === v) return;
+    stroke.changes.push([c, board[c]]);
+    board[c] = v;
+}
+function undo() {
+    if (finished || !undoStack.length) return;
+    const changes = undoStack.pop();
+    for (let i = changes.length - 1; i >= 0; i--) board[changes[i][0]] = changes[i][1];
+    lastLamp = -1;
+    refreshAll();
+    renderUndo();
+    saveProgress();
+}
+function renderUndo() {
+    $('tool-undo').disabled = !undoStack.length || finished;
+    $('tool-hint').disabled = finished;
+}
+function setTool(tool) {
+    activeTool = tool;
+    $('tool-lamp').classList.toggle('active', tool === 'lamp');
+    $('tool-mark').classList.toggle('active', tool === 'mark');
+    savePref();
+}
+
+// ── 힌트: 잘못 단 전등 → 잘못 찍은 점 → 지금 따져서 알 수 있는 전등 → 답의 전등 하나 ──
+function useHint() {
+    if (finished || !current) return;
+    const { P, sol } = current;
+    let c = P.white.find(d => board[d] === 1 && sol[d] !== 1) ?? -1;
+    let to = 0, msg = '';
+    if (c >= 0) { to = 0; msg = '여기엔 전등이 들어가지 않아요'; }
+    else {
+        c = P.white.find(d => board[d] === 2 && sol[d] === 1) ?? -1;
+        if (c >= 0) { to = 1; msg = '여기는 빈칸이 아니라 전등 자리예요'; }
+    }
+    if (c < 0) {
+        const st = new Int8Array(board.length);
+        for (const d of P.white) st[d] = board[d];
+        if (propagate(P, st)) c = P.white.find(d => st[d] === 1 && board[d] !== 1) ?? -1;
+        if (c < 0) {
+            // 한 칸을 비워 두면 모순이 나는 자리 = 전등 자리
+            for (const d of P.white) {
+                if (st[d] !== 0) continue;
+                const t = Int8Array.from(st); t[d] = 2;
+                if (!propagate(P, t)) { c = d; break; }
+            }
+        }
+        if (c >= 0) msg = '따져 보면 여기에 전등이 들어가요';
+        else { c = P.white.find(d => sol[d] === 1 && board[d] !== 1) ?? -1; msg = '전등을 하나 달았어요'; }
+        if (c < 0) return;
+        to = 1;
+    }
+    undoStack.push([[c, board[c]]]);
+    board[c] = to;
+    hintsUsed++;
+    $('hint-count').textContent = hintsUsed;
+    lastLamp = to === 1 ? c : -1;
+    refreshAll();
+    const cellEl = $('grid').children[c];
+    cellEl.classList.remove('hint'); void cellEl.offsetWidth; cellEl.classList.add('hint');
+    setTimeout(() => cellEl.classList.remove('hint'), 2300);
+    showToast(`🔍 ${msg}`);
+    renderUndo();
+    saveProgress();
+    checkSolution();
+}
+
+// ── 완성 ──
+function checkSolution() {
+    if (finished || !current) return;
+    const { lit, bad, clue } = analyze();
+    if (!current.P.white.every(c => lit[c])) return;
+    if (current.P.white.some(c => bad[c])) return;
+    if ([...clue.values()].some(s => s !== 'ok')) { showToast('모두 밝혔는데, 숫자가 안 맞는 벽이 있어요'); return; }
+    finished = true;
+    stopTimer();
+    lastLamp = -1;
+    refreshAll();
+    [...$('grid').querySelectorAll('.cell.lamp')].forEach((d, i) => { d.style.setProperty('--d', `${(i % 12) * 0.05}s`); });
+    markGameCompleted('lamp-lighter');
+    let isNewRecord = false;
+    if (hintsUsed === 0) isNewRecord = saveBestRecord(bestKey(), elapsed);
+    if (current.kind === 'stage') {
+        const done = stagesDone(); done.add(current.stage);
+        store.set(STAGE_KEY, [...done].sort((a, b) => a - b));
+    }
+    if (current.kind === 'daily') {
+        const log = store.get(DAILY_LOG_KEY, {});
+        if (log[todayKey()] === undefined) { log[todayKey()] = elapsed; store.set(DAILY_LOG_KEY, log); }
+    }
+    saveProgress();
+    renderUndo();
+    playClear();
+    if ('vibrate' in navigator) { try { navigator.vibrate([30, 40, 60]); } catch { /* 무시 */ } }
+    setTimeout(() => showClearModal(isNewRecord), 700);
+}
+function showClearModal(isNewRecord) {
+    $('clear-title').textContent = current.kind === 'stage' ? `${current.stage}단계 완성!` : current.kind === 'daily' ? '오늘의 퍼즐 완성!' : '완성!';
+    const lamps = current.P.white.filter(c => current.sol[c] === 1).length;
+    $('clear-sub').textContent = current.kind === 'stage'
+        ? `푼 단계 ${stagesDone().size} / ${STAGE_COUNT}`
+        : `전등 ${lamps}개로 방 ${current.P.white.length}칸을 모두 밝혔어요`;
+    $('clear-time').textContent = formatElapsed(elapsed);
+    $('clear-record').hidden = !isNewRecord;
+    $('clear-hints').hidden = hintsUsed === 0;
+    $('clear-hints').textContent = `🔍 힌트 ${hintsUsed}번 사용 (최고 기록에는 안 들어가요)`;
+    const next = $('btn-next');
+    if (current.kind === 'stage' && current.stage < STAGE_COUNT) { next.hidden = false; next.textContent = '다음 단계'; next.onclick = () => { closeClearModal(); goNext(); }; }
+    else if (current.kind === 'random') { next.hidden = false; next.textContent = '새 퍼즐'; next.onclick = () => { closeClearModal(); openRandom(true); }; }
+    else next.hidden = true;
+    $('clear-overlay').classList.add('active');
+}
+function goNext() { openStage(current.stage + 1); renderPanel(); }
+function closeClearModal() {
+    $('clear-overlay').classList.remove('active');
+    renderPanel();
+    renderInfo();
+    renderFinishedBanner();
+}
+function resetGame(skipConfirm = false) {
+    if (!current) return;
+    if (!skipConfirm && !finished && board.some(v => v) && !confirm('단 전등과 표시를 모두 지우고 처음부터 풀까요?')) return;
+    startPuzzle(current, true);   // 같은 판(무작위도 같은 씨앗)을 처음부터
+}
+
+// ── 소리 (첫 터치 뒤에만) ──
+let audioCtx = null;
+function unlockAudio() {
+    try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch { audioCtx = null; }
+}
+function beep(freq, dur, when = 0, vol = 0.05, type = 'triangle') {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime + when;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur);
+}
+function playTick() { beep(880, 0.06, 0, 0.03); beep(1320, 0.05, 0.03, 0.015); }
+function playOff() { beep(392, 0.06, 0, 0.025); }
+function playBuzz() { beep(140, 0.12, 0, 0.03, 'square'); }
+function playClear() { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.2, i * 0.09)); }
+
+let toastTimer = null;
+function showToast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1700);
+}
+
+// ── 시작 ──
+$('grid').addEventListener('pointerdown', onPointerDown);
+$('grid').addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
+window.addEventListener('pointercancel', onPointerUp);
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (current) { buildGrid(); refreshAll(); } }, 150);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+});
+
+(function init() {
+    const pref = store.get(PREF_KEY, {});
+    if (RANDOM_SPECS[pref.randomSize]) randomSize = pref.randomSize;
+    if (Number.isInteger(pref.stageNo) && pref.stageNo >= 1 && pref.stageNo <= STAGE_COUNT) stageNo = pref.stageNo;
+    stageNo = Math.min(stageNo, maxOpenStage());
+    setTool(pref.tool === 'mark' ? 'mark' : 'lamp');
+    setMode(['stage', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'stage');
+})();
+
+    </script>
+
+<script type="application/json" id="game-rules">
+{
+ "title": "전등 달기",
+ "goal": "방 칸마다 전등을 달아 모든 칸을 밝히세요. 전등끼리는 서로 비추면 안 돼요.",
+ "steps": [
+  "위에서 🪜 단계, 🎲 무작위, 📅 오늘의 퍼즐 중 하나를 고릅니다.",
+  "밝은 칸을 누르면 전등이 달리고, 한 번 더 누르면 떼어져요.",
+  "전등은 가로·세로 네 방향으로 검은 벽에 막힐 때까지 빛을 비춰요. 비춘 칸은 노랗게 밝아져요.",
+  "두 전등이 같은 줄에서 벽 없이 마주 보면 안 돼요. 그러면 두 전등이 빨갛게 바뀌어요.",
+  "벽에 적힌 숫자는 그 벽 위·아래·왼쪽·오른쪽에 붙은 전등 개수예요. 숫자 없는 벽 옆에는 몇 개든 괜찮아요.",
+  "모든 칸이 밝아지고 숫자가 다 맞으면 완성!"
+ ],
+ "tips": [
+  "0이 적힌 벽 옆 칸에는 전등이 없어요. 4가 적힌 벽은 네 옆이 모두 전등이에요.",
+  "숫자를 다 채운 벽은 초록색, 전등이 너무 많이 붙은 벽은 빨간색이 돼요.",
+  "아직 어두운 칸을 밝힐 수 있는 자리가 하나뿐이면, 거기에 전등이 들어가요.",
+  "전등이 없다고 확신한 칸에는 '빈칸 표시'로 점을 찍어 두면 따지기 편해요. 끌면 여러 칸에 한 번에 찍혀요.",
+  "모든 퍼즐은 답이 하나뿐이고, 찍지 않고 따져서 풀 수 있게 만들었어요.",
+  "힌트는 잘못 단 전등을 먼저 떼 주고, 없으면 지금 따져서 알 수 있는 전등을 하나 달아 줘요. 힌트를 쓰면 최고 기록에는 들어가지 않아요.",
+  "푸는 중인 퍼즐은 자동으로 저장돼서, 나갔다 와도 이어서 풀 수 있어요."
+ ],
+ "players": "1인",
+ "time": "7×7은 1~2분, 12×12는 10분 안팎"
+}
+</script>
+</body>
+</html>
