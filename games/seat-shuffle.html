@@ -247,6 +247,9 @@
             padding: 0 4px;
         }
         .rule-tag .del-btn:hover { color: var(--bad, #dc2626); }
+        /* 명단이나 테이블이 바뀌어 지금은 적용되지 않는 조건 */
+        .rule-tag.stale { opacity: 0.55; }
+        .rule-tag.stale .stale-note { display: block; font-size: 0.76rem; font-weight: 600; color: var(--muted); margin-top: 2px; }
 
         .btn-main {
             width: 100%;
@@ -324,19 +327,22 @@
         }
 
         /* 원탁 레이아웃 */
+        /* 좌석 수에 맞춰 높이와 둘레를 스크립트가 정한다 (좌석이 많으면 세로로 긴 타원) */
         .round-layout {
             position: relative;
             width: 100%;
-            max-width: 320px;
-            height: 320px;
+            max-width: 340px;
+            height: 300px;
             margin: 10px auto;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
+        .round-layout .seat-chip { position: absolute; max-width: 96px; transform: translate(-50%, -50%); }
+        .round-layout .seat-chip.selected { transform: translate(-50%, -50%) scale(1.05); }
 
         .round-center-table {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
             width: 130px;
             height: 130px;
             background: var(--surface-3);
@@ -440,8 +446,7 @@
             .wrap { width: 100%; }
             .card { padding: 16px; }
             .seat-chip { padding: 6px 10px; font-size: 0.85rem; }
-            .round-layout { width: 280px; height: 280px; }
-            .round-center-table { width: 100px; height: 100px; font-size: 0.75rem; }
+            .round-center-table { font-size: 0.75rem; }
         }
     </style>
 </head>
@@ -512,7 +517,7 @@
                 <div class="card-title">🎉 자리 배치 결과 도면</div>
                 <div class="card-badge ok" id="resultStatusBadge">조건 모두 만족</div>
             </div>
-            <p class="hint">자리를 클릭하거나 드래그하여 두 사람의 위치를 맞바꿀 수 있습니다.</p>
+            <p class="hint">두 자리를 차례로 누르면 두 사람의 위치가 맞바뀌어요. (PC에서는 끌어다 놓아도 돼요)</p>
 
             <div id="unmetConditionsAlert" class="alert-box" style="display: none;"></div>
 
@@ -554,10 +559,13 @@
         let rules = []; // { id, type: 'near'|'far'|'fixed', pA, pB, tableId }
         let currentPlacement = []; // tableIdx -> array of (memberName | null)
         let selectedSeatForSwap = null; // { tableIdx, seatIdx }
+        // 프리셋 그대로면 명단 인원에 맞춰 테이블 수를 자동으로 맞춘다. 테이블을 직접 고치면 null.
+        let currentPreset = '4p';
 
         // 초기화
         window.addEventListener('DOMContentLoaded', () => {
             loadSavedState();
+            markPresetButtons();
             updateMemberSelects();
             renderTablesList();
             renderRulesList();
@@ -589,6 +597,9 @@
             members = parseNamesFromInput();
             document.getElementById('memberCountBadge').textContent = `${members.length}명`;
             updateMemberSelects();
+            // 프리셋을 쓰는 중이면 인원에 맞춰 테이블 수를 다시 맞춘다 (처음 쓰는 사람이 좌석 부족에 막히지 않게)
+            if (currentPreset) applyPreset(currentPreset);
+            renderRulesList();
             validateState();
             saveState();
         }
@@ -645,11 +656,30 @@
             });
         }
 
-        function applyPreset(presetType) {
+        function markPresetButtons() {
             // 처음 열 때는 클릭 없이 불려서 event가 없다(전역 event에 기대면 좌석 0석으로 멈췄다). 버튼은 종류로 찾는다
             document.querySelectorAll('.btn-preset').forEach(b => {
-                b.classList.toggle('active', (b.getAttribute('onclick') || '').includes(`'${presetType}'`));
+                b.classList.toggle('active', !!currentPreset && (b.getAttribute('onclick') || '').includes(`'${currentPreset}'`));
             });
+        }
+        // 테이블을 직접 고치면 더는 프리셋이 아니다
+        function leavePreset() {
+            currentPreset = null;
+            markPresetButtons();
+        }
+        // 예전 저장본에는 프리셋 정보가 없어서, 테이블 모양으로 짐작한다
+        function inferPreset(list) {
+            if (list.length === 1 && list[0].id === 'T1' && list[0].name === '메인 긴 테이블') return 'single';
+            const same = (shape, cap, prefix) => list.every((t, i) => t.id === `T${i + 1}` && t.name === `${prefix} ${i + 1}` && t.shape === shape && t.capacity === cap);
+            if (same('rect', 4, '테이블')) return '4p';
+            if (same('rect', 6, '테이블')) return '6p';
+            if (same('round', 6, '원탁')) return 'round';
+            return null;
+        }
+
+        function applyPreset(presetType) {
+            currentPreset = presetType;
+            markPresetButtons();
 
             const count = Math.max(members.length, 4);
             tables = [];
@@ -680,6 +710,7 @@
         }
 
         function addCustomTable() {
+            leavePreset();
             const nextIdx = tables.length + 1;
             tables.push({ id: `T${Date.now()}`, name: `테이블 ${nextIdx}`, shape: 'rect', capacity: 4 });
             renderTablesList();
@@ -689,6 +720,7 @@
         }
 
         function removeTable(idx) {
+            leavePreset();
             if (tables.length <= 1) {
                 gameAlert('최소 하나의 테이블은 있어야 합니다.');
                 return;
@@ -701,6 +733,7 @@
         }
 
         function updateTableCapacity(idx, delta) {
+            leavePreset();
             tables[idx].capacity = Math.max(2, Math.min(20, tables[idx].capacity + delta));
             renderTablesList();
             validateState();
@@ -708,6 +741,7 @@
         }
 
         function toggleTableShape(idx) {
+            leavePreset();
             tables[idx].shape = tables[idx].shape === 'rect' ? 'round' : 'rect';
             renderTablesList();
             validateState();
@@ -740,6 +774,8 @@
                 `;
                 listEl.appendChild(row);
             });
+
+            renderRulesList();   // 조건 목록의 테이블 이름도 함께 갱신
 
             const badge = document.getElementById('seatCapacityBadge');
             badge.textContent = `좌석 ${totalCap}석`;
@@ -793,14 +829,25 @@
             saveState();
         }
 
+        // 지금 명단·테이블로 적용할 수 없는 조건이면 그 까닭, 적용되면 ''
+        function staleReason(r) {
+            if (!members.includes(r.pA) || (r.type !== 'fixed' && !members.includes(r.pB))) return '명단에 없는 사람이 있어 지금은 적용되지 않아요';
+            if (r.type === 'fixed' && !tables.some(t => t.id === r.tableId)) return '없어진 테이블이라 지금은 적용되지 않아요';
+            return '';
+        }
+        // 이름을 고치는 중에 조건이 지워지지 않도록, 맞지 않는 조건은 지우지 않고 잠시 빼고 계산한다
+        function activeRules() { return rules.filter(r => !staleReason(r)); }
+
         function renderRulesList() {
             const listEl = document.getElementById('rulesList');
             listEl.innerHTML = '';
-            document.getElementById('rulesCountBadge').textContent = `${rules.length}개 조건`;
+            const activeCount = activeRules().length;
+            document.getElementById('rulesCountBadge').textContent = activeCount === rules.length ? `${rules.length}개 조건` : `${activeCount}/${rules.length}개 조건 적용`;
 
             rules.forEach(r => {
                 const item = document.createElement('div');
-                item.className = `rule-tag ${r.type}`;
+                const stale = staleReason(r);
+                item.className = `rule-tag ${r.type}${stale ? ' stale' : ''}`;
                 let desc = '';
                 if (r.type === 'near') desc = `👫 <strong>${escapeHtml(r.pA)}</strong> & <strong>${escapeHtml(r.pB)}</strong> : 같은 테이블`;
                 else if (r.type === 'far') desc = `↔️ <strong>${escapeHtml(r.pA)}</strong> & <strong>${escapeHtml(r.pB)}</strong> : 다른 테이블`;
@@ -811,8 +858,8 @@
                 }
 
                 item.innerHTML = `
-                    <span>${desc}</span>
-                    <button type="button" class="del-btn" onclick="removeRule('${r.id}')">×</button>
+                    <span>${desc}${stale ? `<span class="stale-note">⚠️ ${stale}</span>` : ''}</span>
+                    <button type="button" class="del-btn" onclick="removeRule('${r.id}')" aria-label="조건 지우기">×</button>
                 `;
                 listEl.appendChild(item);
             });
@@ -851,6 +898,7 @@
 
         function findRuleConflict() {
             // A-B 붙이기와 A-B 떨어뜨리기가 동시에 있는 경우
+            const rules = activeRules();
             for (const r1 of rules) {
                 if (r1.type === 'near') {
                     for (const r2 of rules) {
@@ -877,7 +925,8 @@
             const state = {
                 namesText: document.getElementById('namesInput').value,
                 tables,
-                rules
+                rules,
+                preset: currentPreset
             };
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -896,6 +945,7 @@
                     }
                     if (Array.isArray(parsed.tables) && parsed.tables.length) {
                         tables = parsed.tables;
+                        currentPreset = parsed.preset !== undefined ? parsed.preset : inferPreset(tables);
                     } else {
                         applyPreset('4p');
                     }
@@ -948,89 +998,76 @@
             renderPlanDiagram(minViolations, bestViolatedReasons);
         }
 
+        function shuffled(arr) {
+            const a = arr.slice();
+            for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+            return a;
+        }
+
+        // 테이블마다 좌석 수에 비례해 고르게 채운다 (예전엔 빈자리를 아무 데나 채워서, 9명·4인석 3개면 4명 중 1번은 한 사람이 혼자 앉았다)
         function generateCandidatePlacement() {
-            // 테이블별 슬롯 구조 생성
             const tableSeats = tables.map(t => new Array(t.capacity).fill(null));
-
-            // 1. 고정 자리 먼저 배치
-            const fixedRules = rules.filter(r => r.type === 'fixed');
-            const unplaced = [...members];
-
-            fixedRules.forEach(r => {
-                const tIdx = tables.findIndex(t => t.id === r.tableId);
-                if (tIdx !== -1) {
-                    const freeSeats = [];
-                    tableSeats[tIdx].forEach((v, si) => { if (v === null) freeSeats.push(si); });
-                    if (freeSeats.length > 0) {
-                        const chosenSeat = freeSeats[Math.floor(Math.random() * freeSeats.length)];
-                        tableSeats[tIdx][chosenSeat] = r.pA;
-                        const pIdx = unplaced.indexOf(r.pA);
-                        if (pIdx !== -1) unplaced.splice(pIdx, 1);
-                    }
-                }
-            });
-
-            // 2. 붙여 앉히기 그룹을 가급적 같은 테이블에 몰아넣기
-            const nearRules = rules.filter(r => r.type === 'near');
-            // Union-Find / 클러스터링
-            const groups = [];
-            const visited = new Set();
-
-            unplaced.forEach(p => {
-                if (!visited.has(p)) {
-                    const group = [p];
-                    visited.add(p);
-                    let queue = [p];
-                    while (queue.length) {
-                        const cur = queue.shift();
-                        nearRules.forEach(nr => {
-                            let partner = null;
-                            if (nr.pA === cur) partner = nr.pB;
-                            else if (nr.pB === cur) partner = nr.pA;
-                            if (partner && !visited.has(partner) && unplaced.includes(partner)) {
-                                visited.add(partner);
-                                group.push(partner);
-                                queue.push(partner);
-                            }
-                        });
-                    }
-                    groups.push(group);
-                }
-            });
-
-            // 크기가 큰 그룹부터 비어있는 테이블에 배치
-            groups.sort((a, b) => b.length - a.length);
-
-            groups.forEach(grp => {
-                // 수용 가능한 테이블 후보 탐색
-                const candidateTables = [];
-                tableSeats.forEach((seats, tIdx) => {
-                    const freeCount = seats.filter(s => s === null).length;
-                    if (freeCount >= grp.length) candidateTables.push(tIdx);
+            const count = tables.map(() => 0);
+            const where = {};
+            const put = (tIdx, person) => {
+                const free = [];
+                tableSeats[tIdx].forEach((v, si) => { if (v === null) free.push(si); });
+                if (!free.length) return false;
+                tableSeats[tIdx][free[Math.floor(Math.random() * free.length)]] = person;
+                count[tIdx]++;
+                where[person] = tIdx;
+                return true;
+            };
+            // size명이 함께 앉을 수 있는 테이블 중 가장 덜 찬 곳 (비율이 같으면 무작위)
+            const leastFilled = (size) => {
+                let best = [], bestRatio = Infinity;
+                tables.forEach((t, i) => {
+                    if (t.capacity - count[i] < size) return;
+                    const r = (count[i] + size) / t.capacity;
+                    if (r < bestRatio - 1e-9) { bestRatio = r; best = [i]; } else if (Math.abs(r - bestRatio) < 1e-9) best.push(i);
                 });
+                return best.length ? best[Math.floor(Math.random() * best.length)] : -1;
+            };
+            const placeAlone = (person) => { const t = leastFilled(1); if (t >= 0) put(t, person); };
+            const rs = activeRules();
 
-                if (candidateTables.length > 0) {
-                    const chosenT = candidateTables[Math.floor(Math.random() * candidateTables.length)];
-                    grp.forEach(person => {
-                        const freeSeats = [];
-                        tableSeats[chosenT].forEach((v, si) => { if (v === null) freeSeats.push(si); });
-                        const sIdx = freeSeats[Math.floor(Math.random() * freeSeats.length)];
-                        tableSeats[chosenT][sIdx] = person;
-                    });
-                } else {
-                    // 한 테이블에 다 안 들어가면 남은 좌석에 쪼개어 배치
-                    grp.forEach(person => {
-                        const allFree = [];
-                        tableSeats.forEach((seats, tIdx) => {
-                            seats.forEach((v, si) => { if (v === null) allFree.push({ tIdx, si }); });
-                        });
-                        if (allFree.length > 0) {
-                            const pick = allFree[Math.floor(Math.random() * allFree.length)];
-                            tableSeats[pick.tIdx][pick.si] = person;
-                        }
+            // 1. 고정 자리 먼저
+            shuffled(rs.filter(r => r.type === 'fixed')).forEach(r => {
+                if (where[r.pA] !== undefined) return;
+                const tIdx = tables.findIndex(t => t.id === r.tableId);
+                if (tIdx !== -1) put(tIdx, r.pA);
+            });
+
+            // 2. 붙여 앉히기 묶음 (묶음 안에 고정된 사람이 있으면 그 테이블로)
+            const nearRules = rs.filter(r => r.type === 'near');
+            const seen = new Set();
+            const groups = [];
+            shuffled(members).forEach(p => {
+                if (seen.has(p)) return;
+                const group = [p];
+                seen.add(p);
+                for (let q = 0; q < group.length; q++) {
+                    nearRules.forEach(nr => {
+                        const partner = nr.pA === group[q] ? nr.pB : nr.pB === group[q] ? nr.pA : null;
+                        if (partner && !seen.has(partner)) { seen.add(partner); group.push(partner); }
                     });
                 }
+                if (group.length > 1) groups.push(group);
             });
+            groups.sort((a, b) => b.length - a.length);
+            groups.forEach(grp => {
+                const rest = grp.filter(p => where[p] === undefined);
+                if (!rest.length) return;
+                const anchor = grp.map(p => where[p]).find(t => t !== undefined);
+                let tIdx = -1;
+                if (anchor !== undefined && tables[anchor].capacity - count[anchor] >= rest.length) tIdx = anchor;
+                else if (anchor === undefined) tIdx = leastFilled(rest.length);
+                if (tIdx >= 0) rest.forEach(p => put(tIdx, p));
+                else rest.forEach(placeAlone);   // 한 테이블에 다 안 들어가면 나눠 앉힌다
+            });
+
+            // 3. 나머지 사람은 무작위 순서로 가장 덜 찬 테이블에
+            shuffled(members).forEach(p => { if (where[p] === undefined) placeAlone(p); });
 
             return tableSeats;
         }
@@ -1047,7 +1084,7 @@
                 });
             });
 
-            rules.forEach(r => {
+            activeRules().forEach(r => {
                 if (r.type === 'near') {
                     const locA = personMap[r.pA];
                     const locB = personMap[r.pB];
@@ -1091,9 +1128,9 @@
                 alertBox.style.display = 'none';
             } else {
                 statusBadge.className = 'card-badge warn';
-                statusBadge.textContent = `${violations / 10}건 조건 미충족`;
+                statusBadge.textContent = `${reasons.length}건 조건 미충족`;
                 alertBox.style.display = 'block';
-                alertBox.innerHTML = `⚠️ 최적 배치를 찾았으나 다음 조건을 만족하지 못했습니다:<br>• ${reasons.join('<br>• ')}`;
+                alertBox.innerHTML = `⚠️ 최적 배치를 찾았으나 다음 조건을 만족하지 못했습니다:<br>• ${reasons.map(escapeHtml).join('<br>• ')}`;
             }
 
             currentPlacement.forEach((seats, tIdx) => {
@@ -1148,27 +1185,70 @@
                     centerTable.textContent = tInfo.name;
                     roundWrap.appendChild(centerTable);
 
-                    const cap = tInfo.capacity;
-                    const radius = 115; // 픽셀 기준 반지름
-
-                    seats.forEach((p, sIdx) => {
+                    const chips = seats.map((p, sIdx) => {
                         const chip = createSeatChip(p, tIdx, sIdx);
-                        chip.style.position = 'absolute';
-                        const angle = (2 * Math.PI / cap) * sIdx - Math.PI / 2;
-                        const x = Math.round(160 + radius * Math.cos(angle) - 45);
-                        const y = Math.round(160 + radius * Math.sin(angle) - 18);
-                        chip.style.left = `${x}px`;
-                        chip.style.top = `${y}px`;
                         roundWrap.appendChild(chip);
+                        return chip;
                     });
+                    roundWrap._chips = chips;
+                    roundWrap._center = centerTable;
 
                     box.appendChild(roundWrap);
                 }
 
                 planEl.appendChild(box);
+                const rw = box.querySelector('.round-layout');
+                if (rw) layoutRoundTable(rw);
             });
 
             document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // 원탁: 칸 너비에 맞춘 타원 둘레에 좌석을 놓는다. 이웃 좌석이 겹치면 세로로 늘린다
+        function layoutRoundTable(rw) {
+            const chips = rw._chips;
+            const cap = chips.length;
+            const W = rw.clientWidth || 300;
+            const cw = Math.max(...chips.map(c => c.offsetWidth)) || 80;
+            const ch = Math.max(...chips.map(c => c.offsetHeight)) || 32;
+            const rx = Math.max(60, (W - cw) / 2 - 2);
+            // 각도가 아니라 둘레 길이로 고르게 나눠야 위·아래에 좌석이 몰리지 않는다
+            const points = (ry) => {
+                const N = 720, pts = [], acc = [0];
+                for (let k = 0; k <= N; k++) {
+                    const a = (2 * Math.PI * k) / N - Math.PI / 2;
+                    pts.push([rx * Math.cos(a), ry * Math.sin(a)]);
+                    if (k) acc.push(acc[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+                }
+                const P = acc[N], out = [];
+                let k = 0;
+                for (let i = 0; i < cap; i++) {
+                    const target = (P * i) / cap;
+                    while (k < N && acc[k + 1] < target) k++;
+                    out.push(pts[k]);
+                }
+                return out;
+            };
+            const clash = (pts) => {
+                for (let i = 0; i < cap && cap > 1; i++) {
+                    const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % cap];
+                    if (Math.abs(x1 - x2) < cw + 4 && Math.abs(y1 - y2) < ch + 4) return true;
+                }
+                return false;
+            };
+            let ry = Math.min(rx, 110), pts = points(ry);
+            while (clash(pts) && ry < 600) { ry += 6; pts = points(ry); }
+            const H = Math.round(2 * ry + ch + 16);
+            rw.style.height = `${H}px`;
+            chips.forEach((chip, i) => {
+                const [x, y] = pts[i];
+                chip.style.left = `${Math.round(W / 2 + x)}px`;
+                chip.style.top = `${Math.round(H / 2 + y)}px`;
+            });
+            const c = rw._center;
+            c.style.width = `${Math.max(70, Math.round(2 * rx - cw - 12))}px`;
+            c.style.height = `${Math.max(70, Math.round(2 * ry - ch - 12))}px`;
+            c.style.borderRadius = '50%';
         }
 
         function createSeatChip(personName, tIdx, sIdx) {
@@ -1178,6 +1258,7 @@
 
             let badgesHtml = '';
             if (personName) {
+                const rules = activeRules();
                 const hasNear = rules.some(r => r.type === 'near' && (r.pA === personName || r.pB === personName));
                 const hasFar = rules.some(r => r.type === 'far' && (r.pA === personName || r.pB === personName));
                 const hasFixed = rules.some(r => r.type === 'fixed' && r.pA === personName);
@@ -1271,26 +1352,22 @@
         }
 
         function exportPlanImage() {
-            const diagram = document.getElementById('planDiagram');
-            if (!diagram) return;
-
-            // HTML5 Canvas로 도면 렌더링
-            const width = 800;
-            let height = 100;
-            currentPlacement.forEach((seats) => {
-                height += 170;
-            });
+            if (!currentPlacement.length) return;
+            // 좌석이 많은 테이블은 줄이 늘어나므로 테이블마다 높이를 따로 잰다 (예전엔 7석부터 다음 테이블과 겹쳤다)
+            const width = 800, perRow = 6, chipW = 108, chipH = 36, gapX = 10, gapY = 8;
+            const boxH = (cap) => 60 + Math.ceil(cap / perRow) * (chipH + gapY) + 12;
+            const height = 100 + currentPlacement.reduce((acc, seats) => acc + boxH(seats.length) + 18, 0) + 20;
+            const scale = 2;
 
             const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = Math.max(height, 400);
+            canvas.width = width * scale;
+            canvas.height = height * scale;
             const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
 
-            // 배경
             ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(0, 0, width, canvas.height);
+            ctx.fillRect(0, 0, width, height);
 
-            // 타이틀
             ctx.fillStyle = '#0f172a';
             ctx.font = 'bold 26px Pretendard, sans-serif';
             ctx.fillText('🪑 자리 배치 도면', 30, 45);
@@ -1299,47 +1376,49 @@
             ctx.font = '15px Pretendard, sans-serif';
             ctx.fillText(`총 참가자: ${members.length}명 · 일시: ${new Date().toLocaleDateString('ko-KR')}`, 30, 75);
 
-            let currentY = 110;
+            const fit = (text, maxW) => {
+                if (ctx.measureText(text).width <= maxW) return text;
+                let t = text;
+                while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+                return t + '…';
+            };
 
+            let currentY = 100;
             currentPlacement.forEach((seats, tIdx) => {
                 const tInfo = tables[tIdx];
+                const h = boxH(seats.length);
                 ctx.fillStyle = '#ffffff';
                 ctx.strokeStyle = '#e2e8f0';
                 ctx.lineWidth = 1.5;
                 ctx.beginPath();
-                ctx.roundRect(30, currentY, width - 60, 140, 16);
+                ctx.roundRect(30, currentY, width - 60, h, 16);
                 ctx.fill();
                 ctx.stroke();
 
                 ctx.fillStyle = '#334155';
                 ctx.font = 'bold 16px Pretendard, sans-serif';
-                ctx.fillText(`[${tInfo.name}] (${tInfo.shape === 'round' ? '원탁' : '사각'} ${tInfo.capacity}인석)`, 50, currentY + 32);
-
-                // 좌석 그리기
-                const chipW = 105;
-                const chipH = 36;
-                const startX = 50;
-                const chipY = currentY + 60;
+                ctx.textAlign = 'left';
+                ctx.fillText(`[${tInfo.name}] (${tInfo.shape === 'round' ? '원탁' : '사각'} ${tInfo.capacity}인석 · ${seats.filter(Boolean).length}명)`, 50, currentY + 32);
 
                 seats.forEach((p, sIdx) => {
-                    const x = startX + (sIdx % 6) * (chipW + 12);
-                    const y = chipY + Math.floor(sIdx / 6) * (chipH + 8);
-
-                    ctx.fillStyle = p ? '#f1f5f9' : 'transparent';
-                    ctx.strokeStyle = p ? '#cbd5e1' : '#cbd5e1';
+                    const x = 50 + (sIdx % perRow) * (chipW + gapX);
+                    const y = currentY + 50 + Math.floor(sIdx / perRow) * (chipH + gapY);
+                    ctx.fillStyle = p ? '#f1f5f9' : '#ffffff';
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.setLineDash(p ? [] : [4, 4]);
                     ctx.beginPath();
                     ctx.roundRect(x, y, chipW, chipH, 8);
                     ctx.fill();
                     ctx.stroke();
+                    ctx.setLineDash([]);
 
                     ctx.fillStyle = p ? '#0f172a' : '#94a3b8';
                     ctx.font = p ? 'bold 14px Pretendard, sans-serif' : '13px Pretendard, sans-serif';
                     ctx.textAlign = 'center';
-                    ctx.fillText(p || '(빈자리)', x + chipW / 2, y + 23);
-                    ctx.textAlign = 'left';
+                    ctx.fillText(fit(p || '(빈자리)', chipW - 12), x + chipW / 2, y + 23);
                 });
-
-                currentY += 160;
+                ctx.textAlign = 'left';
+                currentY += h + 18;
             });
 
             canvas.toBlob(blob => {
