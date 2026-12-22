@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <script src="../scripts/game-common.js?v=d8237453"></script>
+    <script src="../scripts/roster.js?v=411c1fba"></script>
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
     <style>
         :root {
@@ -249,7 +250,8 @@
  "tips": [
   "N빵이 아니라 항목마다 나눌 사람을 따로 정할 수 있습니다. 술 안 마신 사람을 빼는 식입니다.",
   "송금 횟수를 최소로 묶어 주므로 5명이 얽혀도 보통 2~3번이면 끝납니다.",
-  "입력한 내용은 이 기기에만 남고 새로고침하면 사라집니다."
+  "명단 불러오기를 누르면 다른 도구에서 쓴 이름을 그대로 가져옵니다. 오늘 빠진 사람만 눌러서 빼면 됩니다.",
+  "참가자 이름은 이 기기에 남지만, 적은 지출은 새로고침하면 사라집니다."
  ]
 }
 </script>
@@ -267,10 +269,7 @@
 
         // 줄바꿈과 쉼표만 구분자로 쓴다. 공백까지 나누면 "김 주희"가 두 명이 된다.
         function parseMembers() {
-            return document.getElementById('members').value
-                .split(/[,\n\r]+/)
-                .map(n => n.trim())
-                .filter(Boolean);
+            return Roster.parse(document.getElementById('members').value);
         }
 
         function onMembersChange() {
@@ -343,6 +342,7 @@
             if (!selectedSharers.size) return gameAlert('나눠 낼 사람을 한 명 이상 골라 주세요.');
 
             expenses.push({ name, amount, payer: selectedPayer, sharers: [...selectedSharers] });
+            roster.remember();
 
             document.getElementById('item-name').value = '';
             document.getElementById('item-amount').value = '';
@@ -522,6 +522,20 @@
         }
 
         onMembersChange();
+
+        const membersInput = document.getElementById('members');
+        const roster = Roster.attach({
+            input: membersInput,
+            get: parseMembers,
+            set: (names) => {
+                // 이미 적은 지출에 들어 있는 사람을 빼면 그 지출까지 지워지므로, 그 사람은 남겨 둔다
+                const used = new Set(expenses.flatMap(e => [e.payer, ...e.sharers]));
+                const kept = members.filter(m => used.has(m) && !names.includes(m));
+                membersInput.value = [...kept, ...names].join('\n');
+                onMembersChange();
+                if (kept.length) gameAlert(`${kept.join(', ')} 님은 이미 적은 지출에 들어 있어 그대로 두었어요.`);
+            }
+        });
     </script>
 </body>
 

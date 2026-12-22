@@ -25,8 +25,12 @@
             font-weight: 600;
         }
 
-        .input-group input {
-            width: 100%;
+        .input-group textarea {
+            flex: 1;
+            min-width: 0;
+            height: 3.5rem;
+            resize: vertical;
+            line-height: 1.4;
             padding: 0.875rem;
             background: var(--bg-secondary);
             border: 1px solid var(--border-color);
@@ -36,7 +40,7 @@
             font-family: inherit;
         }
 
-        .input-group input:focus {
+        .input-group textarea:focus {
             outline: none;
             border-color: var(--accent-primary);
         }
@@ -71,12 +75,34 @@
             margin-top: 0.5rem;
         }
 
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            max-width: 100%;
+            padding: 0 0 0 12px;
+            background: var(--accent-soft);
+            border-radius: 999px;
+            color: var(--accent-ink);
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .tag button {
+            min-width: 36px;
+            min-height: 36px;
+            border: none;
+            background: none;
+            color: inherit;
+            font-size: 1.1rem;
+            cursor: pointer;
+        }
+
         .ladder-container {
             display: none;
             flex-direction: column;
             gap: 1rem;
             width: 100%;
-            height: 600px;
         }
 
         .ladder-container.active {
@@ -85,7 +111,7 @@
 
         #ladder-canvas {
             width: 100%;
-            flex: 1;
+            height: 400px;   /* 고정. 결과 칸이 나타날 때 판이 줄어들면 이미 그린 길이 어긋난다 */
             background: var(--stage-bg);
             border-radius: 12px;
         }
@@ -163,8 +189,8 @@
         }
 
         @media (max-width: 768px) {
-            .ladder-container {
-                height: 500px;
+            #ladder-canvas {
+                height: 300px;
             }
 
             .position-btn {
@@ -176,6 +202,7 @@
     canvas{touch-action:manipulation}
 </style>
     <script src="../scripts/game-common.js?v=d8237453"></script>
+    <script src="../scripts/roster.js?v=411c1fba"></script>
 </head>
 
 <body>
@@ -189,18 +216,19 @@
         <div class="game-board">
             <div class="input-section" id="input-section">
                 <div class="input-group">
-                    <label>참가자 (쉼표로 구분)</label>
+                    <label for="participants-input">참가자 (쉼표나 줄바꿈으로 구분)</label>
                     <div class="input-wrapper">
-                        <input type="text" id="participants-input" placeholder="예: 철수, 영희, 민수, 지영">
+                        <textarea id="participants-input" rows="1" enterkeyhint="done" placeholder="예: 철수, 영희, 민수"></textarea>
                         <button class="add-btn" onclick="processInput('participants')">추가</button>
                     </div>
                     <div class="tags-container" id="participants-tags"></div>
+                    <div id="roster-slot"></div>
                 </div>
 
                 <div class="input-group">
-                    <label>결과 (쉼표로 구분)</label>
+                    <label for="results-input">결과 (쉼표나 줄바꿈으로 구분)</label>
                     <div class="input-wrapper">
-                        <input type="text" id="results-input" placeholder="예: 당첨,꽝, 꽝, 당첨">
+                        <textarea id="results-input" rows="1" enterkeyhint="done" placeholder="예: 당첨, 꽝, 꽝"></textarea>
                         <button class="add-btn" onclick="processInput('results')">추가</button>
                     </div>
                     <div class="tags-container" id="results-tags"></div>
@@ -223,6 +251,7 @@
 
                 <div class="controls">
                     <button class="button" onclick="showAllResults()">전체 결과 보기</button>
+                    <button class="button button-secondary" id="copy-results" onclick="copyResults()" hidden>결과 복사 📋</button>
                     <button class="button button-secondary" onclick="resetLadder()">다시 설정</button>
                 </div>
             </div>
@@ -251,40 +280,61 @@
             const value = input.value.trim();
 
             if (value) {
-                const newItems = value.split(',').map(s => s.trim()).filter(s => s);
+                const newItems = Roster.parse(value);
                 if (type === 'participants') {
                     participants = [...participants, ...newItems];
                 } else {
                     results = [...results, ...newItems];
                 }
+                input.value = '';   // 먼저 비운다. 명단을 저장할 때 입력칸에 남은 이름도 세기 때문이다
                 updateTags(type);
-                input.value = '';
             }
         }
 
         document.getElementById('participants-input').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.isComposing) {
+            // 붙여 넣은 여러 줄은 그대로 받고, 직접 누른 엔터는 '추가'로 쓴다
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
                 processInput('participants');
             }
         });
 
         document.getElementById('results-input').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.isComposing) {
+            // 붙여 넣은 여러 줄은 그대로 받고, 직접 누른 엔터는 '추가'로 쓴다
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
                 processInput('results');
             }
         });
 
         function updateTags(type) {
+            renderTags(type);
+            if (type === 'participants') roster.changed();
+        }
+
+        function renderTags(type) {
             const container = document.getElementById(`${type}-tags`);
             const items = type === 'participants' ? participants : results;
 
             container.innerHTML = items.map((item, i) => `
                 <div class="tag">
-                    ${item}
-                    <button onclick="removeTag('${type}', ${i})">×</button>
+                    ${escapeHtml(item)}
+                    <button type="button" aria-label="${escapeHtml(item)} 빼기" onclick="removeTag('${type}', ${i})">×</button>
                 </div>
             `).join('');
         }
+
+        const roster = Roster.attach({
+            mount: document.getElementById('roster-slot'),
+            // 아직 '추가'를 누르지 않은 이름도 함께 센다
+            get: () => [...participants, ...Roster.parse(document.getElementById('participants-input').value)],
+            set: (names) => {
+                participants = names;
+                document.getElementById('participants-input').value = '';
+                renderTags('participants');
+            }
+        });
+        document.getElementById('participants-input').addEventListener('input', () => roster.changed());
 
         function removeTag(type, index) {
             if (type === 'participants') {
@@ -302,17 +352,17 @@
             const rInput = document.getElementById('results-input');
 
             if (pInput.value.trim()) {
-                const newItems = pInput.value.trim().split(',').map(s => s.trim()).filter(s => s);
+                const newItems = Roster.parse(pInput.value);
                 participants = [...participants, ...newItems];
-                updateTags('participants');
                 pInput.value = '';
+                updateTags('participants');
             }
 
             if (rInput.value.trim()) {
-                const newItems = rInput.value.trim().split(',').map(s => s.trim()).filter(s => s);
+                const newItems = Roster.parse(rInput.value);
                 results = [...results, ...newItems];
-                updateTags('results');
                 rInput.value = '';
+                updateTags('results');
             }
 
             if (participants.length < 2 || results.length < 2) {
@@ -325,6 +375,7 @@
                 return;
             }
 
+            roster.remember();
             document.getElementById('input-section').style.display = 'none';
             document.getElementById('ladder-container').classList.add('active');
 
@@ -338,6 +389,7 @@
 
             ladderData = Array(numLevels).fill(null).map(() => Array(numLines - 1).fill(false));
             completedPaths = []; // Reset paths
+            document.getElementById('copy-results').hidden = true;
 
             // Randomly add horizontal bars
             for (let level = 0; level < numLevels; level++) {
@@ -353,13 +405,13 @@
             // Create start positions
             const startContainer = document.getElementById('start-positions');
             startContainer.innerHTML = participants.map((p, i) => `
-                <button class="position-btn" onclick="startAnimation(${i})">${p}</button>
+                <button class="position-btn" onclick="startAnimation(${i})">${escapeHtml(p)}</button>
             `).join('');
 
             // Create end positions
             const endContainer = document.getElementById('end-positions');
             endContainer.innerHTML = results.map(r => `
-                <div class="position-btn">${r}</div>
+                <div class="position-btn">${escapeHtml(r)}</div>
             `).join('');
         }
 
@@ -566,6 +618,7 @@
                         ctx.fill();
 
                         showResult(finalIndex);
+                        showCopyIfDone();
                         animating = false;
                         return;
                     }
@@ -632,9 +685,9 @@
             completedPaths.sort((a, b) => a.startIndex - b.startIndex).forEach(p => {
                 summaryHtml += `
                     <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 0.25rem;">
-                        <span style="color: ${p.color}">${participants[p.startIndex]}</span>
+                        <span style="color: ${p.color}">${escapeHtml(participants[p.startIndex])}</span>
                         <span>→</span>
-                        <span style="font-weight: bold;">${results[p.finalIndex]}</span>
+                        <span style="font-weight: bold;">${escapeHtml(results[p.finalIndex])}</span>
                     </div>
                 `;
             });
@@ -642,6 +695,18 @@
 
             resultValue.innerHTML = "전체 결과 확인" + summaryHtml;
             resultDisplay.classList.add('show');
+            showCopyIfDone();
+        }
+
+        // 모두 내려온 뒤에만 복사할 수 있다. 아직 안 본 결과를 미리 알려 주지 않는다.
+        function showCopyIfDone() {
+            document.getElementById('copy-results').hidden = completedPaths.length < participants.length;
+        }
+
+        function copyResults() {
+            const lines = [...completedPaths].sort((a, b) => a.startIndex - b.startIndex)
+                .map(p => `· ${participants[p.startIndex]} → ${results[p.finalIndex]}`);
+            Roster.copyText(`🪜 사다리 타기 결과\n\n${lines.join('\n')}`);
         }
 
         function resetLadder() {
@@ -657,12 +722,13 @@
  "goal": "사다리를 타고 무작위로 결과를 배정하세요.",
  "steps": [
   "참가자 이름을 줄바꿈이나 쉼표로 구분해 입력합니다.",
-  "각 줄에 해당하는 결과(당첨, 벌칙 등)를 적습니다.",
-  "사다리 만들기를 누르면 무작위 가로줄이 생깁니다.",
+  "사람 수만큼 결과(당첨, 벌칙 등)를 적습니다.",
+  "사다리 생성을 누르면 무작위 가로줄이 생깁니다.",
   "이름을 누르면 경로를 따라가며 결과가 공개됩니다."
  ],
  "tips": [
-  "결과를 먼저 가려 두면 긴장감이 살아납니다."
+  "명단 불러오기를 누르면 다른 도구에서 쓴 이름을 그대로 가져옵니다. 오늘 빠진 사람만 눌러서 빼면 됩니다.",
+  "모두 내려오면 결과를 복사해 단톡방에 올릴 수 있습니다."
  ],
  "players": "2~30인",
  "time": "약 1분"
