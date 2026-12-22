@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <script src="../scripts/game-common.js?v=d8237453"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
     <style>
         :root {
@@ -209,6 +210,7 @@
             </form>
             <div class="chips" id="member-chips"></div>
             <div id="member-panel"></div>
+            <div id="roster-slot"></div>
             <button class="btn text small" id="sample" type="button" style="margin-top:6px">예시로 먼저 보기</button>
         </section>
 
@@ -288,6 +290,7 @@
   "글로 복사하거나, 영수증 그림이나 정산표 링크를 단톡방에 올려요."
  ],
  "tips": [
+  "명단 불러오기를 누르면 다른 도구에서 쓴 이름을 그대로 가져옵니다. 오늘 빠진 사람만 눌러서 빼면 됩니다.",
   "한 자리를 두 명이 나눠 냈으면 낸 사람을 두 명 고르고 각자 낸 금액을 적어요.",
   "🎰 한 명이 쏘기를 누르면 그 자리 값을 룰렛으로 뽑힌 한 명이 다 내요.",
   "자투리를 1,000원이나 10,000원 단위로 떼면 뽑힌 한 명 빼고는 딱 떨어지는 금액만 보내요.",
@@ -493,6 +496,31 @@
             render();
         }
 
+        // 모임 명단(scripts/roster.js)으로 사람 바꾸기.
+        // 이미 적은 지출에 든 사람은 빼면 정산이 틀어지므로 남기고, 남는 사람의 계좌도 그대로 둔다.
+        const roster = Roster.attach({
+            mount: $('roster-slot'),
+            get: () => S.members.map((m) => m.name),
+            set: (list) => {
+                const old = structuredClone(S);
+                const names = list.map((n) => n.replace(/\s+/g, ' ').trim().slice(0, 12));
+                const used = new Set(S.items.flatMap((e) => [...e.pays.map((p) => p[0]), ...e.who]));
+                const kept = S.members.filter((m) => used.has(m.id) && !names.includes(m.name));
+                const gone = S.members.filter((m) => !used.has(m.id) && !names.includes(m.name)).map((m) => m.id);
+                S.members = S.members.filter((m) => !gone.includes(m.id));
+                if (gone.includes(S.loser)) S.loser = null;
+                form.who = form.who.filter((id) => !gone.includes(id));
+                form.payers = form.payers.filter((id) => !gone.includes(id));
+                openId = null;
+                addMembers(names.filter((n) => !S.members.some((m) => m.name === n)).join('\n'));
+                if (names.some((n) => !S.members.some((m) => m.name === n))) return;   // 자리가 모자란다는 안내가 떠 있다
+                if (kept.length) toast(`${kept.map((m) => m.name).join(', ')}님은 이미 적은 지출에 있어서 그대로 뒀어요`, '되돌리기', () => open(old));
+                else if (gone.length) toast('명단을 바꿨어요', '되돌리기', () => open(old));
+            },
+            draft: false,       // 정산표가 스스로 저장한다
+            canClear: false     // 비우기는 정산표 전체를 비우는 버튼이 따로 있다
+        });
+
         const BANKS = ['국민', '신한', '우리', '하나', '농협', '기업', '카카오뱅크', '토스뱅크', '케이뱅크', 'SC제일', '새마을', '신협', '우체국', '수협', '부산', '대구', '경남', '광주', '전북', '제주'];
 
         function renderMembers() {
@@ -611,6 +639,7 @@
             const at = S.items.findIndex((e) => e.id === form.id);
             if (at >= 0) S.items[at] = item; else S.items.push(item);
             const edited = at >= 0;
+            if (!edited) roster.remember();
             freshForm();
             render();
             toast(edited ? '고쳤어요' : `${item.name} ${won(itemTotal(item))} 넣었어요`);

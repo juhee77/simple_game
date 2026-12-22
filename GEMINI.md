@@ -49,6 +49,8 @@
 - 상단에는 메인 포털로 돌아갈 수 있는 `← 메인` 뒤로가기 버튼과 게임 제목을 배치합니다.
   - 뒤로가기는 `location.href`를 부르는 버튼이 아니라 진짜 링크 `<a href="../index.html">`로 만듭니다. 새 게임은 `class="back-button"`(공용 모양)을 씁니다.
 - 게임 방법 설명(`?` 도움말)을 필수로 제공합니다. `</body>` 앞에 `<script type="application/json" id="game-rules">`로 규칙(title·goal·steps·tips·players·time)을 적으면 `game-common.js`가 `?` 버튼과 창을 만들어 줍니다.
+- 사람 이름을 여럿 받는 도구는 입력칸을 따로 만들지 말고 `scripts/roster.js`의 `Roster.attach()`를 붙입니다. 저장한 명단을 다른 도구와 같이 쓰고, 쉼표·줄바꿈을 똑같이 나눕니다.
+- 사용자가 적은 글자를 `innerHTML`에 넣을 때는 반드시 `escapeHtml()`을 거칩니다. `onclick="...('${이름}')"`처럼 속성 안의 코드에 넣지 말고 번호(index)를 넘깁니다.
 
 ### 2.4 오디오 & 하드웨어 센서 정책
 - 브라우저의 오디오 자동재생 제한 정책에 따라, `AudioContext`는 첫 사용자 터치/클릭 인터랙션 시 활성화(`audioCtx.resume()`)합니다.

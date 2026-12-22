@@ -109,7 +109,7 @@
             border-radius: 16px;
             border: 2px solid var(--neon-primary);
             display: none;
-            align-items: center;
+            align-items: flex-start;   /* 가운데로 맞추면 긴 이름 줄이 위로 밀려나 추첨하는 동안 칸이 비어 보인다 */
             justify-content: center;
             position: relative;
         }
@@ -151,7 +151,22 @@
             letter-spacing: 2px;
         }
 
+        .copy-btn {
+            min-height: 44px;
+            padding: 0 20px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
         .winner-name {
+            padding: 0 16px;
+            text-align: center;
+            overflow-wrap: anywhere;
             font-size: 5rem;
             font-weight: 900;
             margin-bottom: 2rem;
@@ -184,6 +199,7 @@
     canvas{touch-action:manipulation}
 </style>
     <script src="../scripts/game-common.js?v=d8237453"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
 </head>
 
 <body>
@@ -194,7 +210,7 @@
         <h1 class="title">네온 럭키 드로우</h1>
         
         <div class="input-area" id="input-area">
-            <p style="margin-bottom: 10px; color: var(--muted);">추첨할 명단을 입력하세요 (줄바꿈 구분)</p>
+            <p style="margin-bottom: 10px; color: var(--muted);">추첨할 명단을 입력하세요 (줄바꿈이나 쉼표로 구분)</p>
             <textarea id="name-input" placeholder="김철수&#10;이영희&#10;홍길동..."></textarea>
         </div>
 
@@ -209,6 +225,7 @@
         <div class="result-title">CONGRATULATIONS!</div>
         <div class="winner-name" id="winner-name">WINNER</div>
         <button class="draw-btn" style="width: auto;" onclick="closeResult()">다시 하기</button>
+        <button class="copy-btn" onclick="copyWinner()">결과 복사 📋</button>
     </div>
 
     <canvas id="confetti"></canvas>
@@ -226,13 +243,16 @@
 
         let names = [];
         let isDrawing = false;
+        const roster = Roster.attach({ input: nameInput });
 
         startBtn.addEventListener('click', () => {
-            names = nameInput.value.split('\n').map(n => n.trim()).filter(n => n !== '');
+            names = Roster.parse(nameInput.value);
             if (names.length < 2) {
                 gameAlert('최소 2명 이상의 이름을 입력해주세요!');
                 return;
             }
+
+            roster.remember();
 
             // Shuffle names for better randomness
             for (let i = names.length - 1; i > 0; i--) {
@@ -298,6 +318,10 @@
             startConfetti();
         }
 
+        function copyWinner() {
+            Roster.copyText(`🎉 추첨 결과: ${winnerNameEl.textContent} 당첨! (${names.length}명 중)`);
+        }
+
         function closeResult() {
             resultOverlay.style.display = 'none';
             slotMachine.style.display = 'none';
@@ -360,12 +384,12 @@
  "title": "네온 럭키 드로우",
  "goal": "참가자 중에서 당첨자를 무작위로 뽑으세요.",
  "steps": [
-  "참가자 이름을 입력합니다.",
-  "뽑을 인원수를 정합니다.",
-  "추첨 버튼을 누르면 연출과 함께 당첨자가 공개됩니다.",
-  "다시 뽑기로 새로 추첨할 수 있습니다."
+  "참가자 이름을 줄바꿈이나 쉼표로 구분해 입력합니다.",
+  "추첨 버튼을 누르면 연출과 함께 당첨자 한 명이 공개됩니다.",
+  "여러 명을 뽑으려면 당첨된 사람을 명단에서 지우고 다시 추첨합니다."
  ],
  "tips": [
+  "명단 불러오기를 누르면 다른 도구에서 쓴 이름을 그대로 가져옵니다. 오늘 빠진 사람만 눌러서 빼면 됩니다.",
   "경품 추첨이나 발표자 정하기에 쓰기 좋습니다."
  ],
  "players": "2~30인",

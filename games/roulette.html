@@ -66,6 +66,9 @@
             background: none; border: none; color: white; cursor: pointer; font-size: 1.2rem; line-height: 1; padding: 0; flex-shrink: 0;
         }
         .list-actions { display: flex; justify-content: flex-start; gap: 8px; margin-top: 0.7rem; }
+        .list-actions { align-items: center; flex-wrap: wrap; }
+        .list-actions .roster-row { margin: 0; order: -1; }
+        .result-copy { margin-top: 10px; min-height: 40px; }
         .link-btn { background: none; border: none; color: var(--text-2); font-size: 0.85rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
 
         .result-modal {
@@ -93,6 +96,7 @@
         }
     </style>
     <script src="../scripts/game-common.js?v=d8237453"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
 </head>
 
 <body>
@@ -121,7 +125,7 @@
                     <button class="button" id="add-button" onclick="addFromInput()">추가</button>
                 </div>
                 <div class="items-list" id="items-list"></div>
-                <div class="list-actions">
+                <div class="list-actions" id="list-actions">
                     <button class="link-btn" onclick="resetItems()">기본 목록으로</button>
                 </div>
             </div>
@@ -136,6 +140,7 @@
                 <button class="button button-secondary" id="remove-winner" onclick="removeWinnerAndClose()">이 항목 빼기</button>
                 <button class="button" onclick="closeResult()">확인</button>
             </div>
+            <button class="link-btn result-copy" onclick="copyResult()">📋 결과 복사</button>
         </div>
     </div>
 
@@ -397,6 +402,9 @@
             document.getElementById('remove-winner').hidden = title !== '🎉 결과 🎉';
             document.getElementById('result-modal').classList.add('show');
         }
+        function copyResult() {
+            Roster.copyText(`🎲 룰렛 결과: ${lastWinner}`);
+        }
         function closeResult() {
             document.getElementById('result-modal').classList.remove('show');
         }
@@ -413,6 +421,19 @@
         document.getElementById('roulette-canvas').addEventListener('click', spinRoulette);
 
         load();
+        Roster.attach({
+            mount: document.getElementById('list-actions'),
+            get: () => items,
+            set: (names) => {
+                if (spinning) return;
+                items = names.map(v => v.slice(0, MAX_LEN)).slice(0, MAX_ITEMS);
+                if (names.length > MAX_ITEMS) gameAlert(`항목은 ${MAX_ITEMS}개까지라 ${names.length - MAX_ITEMS}명은 넣지 않았어요.`);
+                refresh();
+            },
+            draft: false,
+            canSave: false,
+            note: '지금 룰렛에 있는 항목은 지워지고 이 명단으로 바뀌어요.'
+        });
         refresh();
         let resizeTimer = null;
         window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawRoulette, 100); });
