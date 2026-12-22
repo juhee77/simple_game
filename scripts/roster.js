@@ -19,7 +19,7 @@ const Roster = (() => {
 
     // 공백으로는 나누지 않는다. "김 주희"가 두 명이 되기 때문이다.
     function parse(text) {
-        return String(text ?? '').split(/[,，\n\r]+/).map((s) => s.trim()).filter(Boolean);
+        return String(text ?? '').split(/[,，\n\r\t]+/).map((s) => s.trim()).filter(Boolean);
     }
 
     function clean(list) {
@@ -271,8 +271,9 @@ const Roster = (() => {
     // mount    버튼 줄을 넣을 자리 (없으면 입력칸 바로 아래)
     // draft    적던 이름을 새로고침해도 남길지. 도구가 스스로 저장하면 false
     // canSave  이름이 아닌 것(메뉴 등)도 받는 도구는 false: 적힌 것을 명단으로 저장하지 않는다
+    // canClear '비우기' 버튼을 보일지. 도구에 비우기가 따로 있으면 false
     // note     불러오기 전에 알려 줄 말
-    function attach({ input, mount, get, set, draft = true, canSave = true, note = '' }) {
+    function attach({ input, mount, get, set, draft = true, canSave = true, canClear = canSave, note = '' }) {
         injectStyles();
         const readNames = get || (() => parse(input.value));
         const setNames = set || ((names) => {
@@ -291,7 +292,7 @@ const Roster = (() => {
 
         const changed = () => {
             const names = readNames();
-            clear.hidden = !canSave || !names.length;
+            clear.hidden = !canClear || !names.length;
             if (!draft) return;
             try {
                 if (names.length) localStorage.setItem(draftKey, JSON.stringify(clean(names)));

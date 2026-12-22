@@ -5,232 +5,274 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>더치페이 정산기 - 미니게임 천국</title>
-    <meta name="description" content="누가 누구에게 얼마 보내면 되는지 계산">
+    <meta name="description" content="1차·2차마다 낸 사람과 먹은 사람이 달라도, 가장 적은 송금으로 정리해 주는 정산기. 자투리 룰렛, 영수증 이미지, 정산표 링크까지.">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <script src="../scripts/game-common.js?v=d8237453"></script>
-    <script src="../scripts/roster.js?v=411c1fba"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
     <style>
         :root {
-            /* 밝은 바탕에서 읽히도록 어둡게 한 글자색 */
-            --minus-ink: #c41616;
-            --plus-ink: #147036;
-            --accent: #38bdf8;
-            --plus: #4ade80;
-            --minus: #f87171;
-            --accent-ink: #106991;
+            --accent: #0b6e99;
+            --accent-ink: #0a5a7e;
             --accent-soft: #e4f4fb;
-            --on-accent: #141a2a;
+            --plus-ink: #147036;
+            --minus-ink: #c41616;
         }
 
+        [hidden] { display: none !important; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
             background: var(--bg);
-            font-family: 'Pretendard', system-ui, sans-serif;
+            font-family: var(--font);
             color: var(--text);
-            min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 20px 16px 40px;
+            padding: 20px 16px calc(90px + env(safe-area-inset-bottom));
         }
+
+        button, input, select { font: inherit; color: inherit; }
+        button { cursor: pointer; }
+        button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
         .back { position: absolute; top: 20px; left: 20px; z-index: 10; }
-
-        h1 {
-            font-size: 1.8rem;
-            margin: 44px 0 4px;
-            background: linear-gradient(135deg, #1691c8, #1c9b4b);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .sub { color: var(--muted); font-size: .88rem; margin-bottom: 18px; text-align: center; }
-
+        h1 { font-size: 1.7rem; margin: 44px 0 4px; }
+        .sub { color: var(--muted); font-size: .9rem; margin-bottom: 18px; text-align: center; line-height: 1.5; }
         .wrap { width: 100%; max-width: 480px; }
 
         .card {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 20px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg);
+            padding: 18px;
             margin-bottom: 14px;
         }
 
-        .card h2 { font-size: 1.05rem; margin-bottom: 4px; }
-        .card .hint { color: var(--muted); font-size: .8rem; line-height: 1.6; margin-bottom: 12px; }
+        .card h2 { font-size: 1.08rem; margin-bottom: 4px; }
+        .card h3 { font-size: .92rem; margin: 18px 0 6px; }
+        .hint { color: var(--muted); font-size: .82rem; line-height: 1.6; }
+        .label { display: block; font-size: .82rem; font-weight: 700; color: var(--text-2); margin: 14px 0 6px; }
 
-        label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 6px; }
-
-        input[type=text], input[type=number], textarea {
+        .field {
             width: 100%;
-            padding: 13px 15px;
-            border-radius: 13px;
-            border: 1px solid var(--border);
-            background: var(--tint-1);
-            color: var(--text);
-            font-family: inherit;
+            min-width: 0;
+            min-height: 48px;
+            padding: 0 14px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line-strong);
+            background: var(--surface);
             font-size: 1rem;
-            outline: none;
         }
 
-        textarea { min-height: 96px; line-height: 1.8; resize: vertical; }
-        input:focus, textarea:focus { border-color: var(--accent); }
+        .field.big { font-size: 1.35rem; font-weight: 800; text-align: right; }
+        .field[readonly] { background: var(--surface-2); color: var(--text-2); }
+        .row { display: flex; gap: 8px; align-items: center; }
+        .row .field { flex: 1; }
 
         .btn {
-            width: 100%;
-            border: none;
-            border-radius: 999px;
-            padding: 14px;
-            background: linear-gradient(135deg, #38bdf8, #4ade80);
-            color: #05121e;
-            font-family: inherit;
-            font-size: 1rem;
-            font-weight: 800;
-            cursor: pointer;
-            margin-top: 10px;
-        }
-
-        .btn.ghost { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
-        .btn.small { width: auto; padding: 10px 18px; font-size: .88rem; margin-top: 0; }
-
-        .row { display: flex; gap: 8px; align-items: flex-end; }
-        .row .grow { flex: 1; }
-
-        .entry {
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            gap: 10px;
-            padding: 12px 14px;
-            margin-top: 8px;
-            border-radius: 13px;
-            background: var(--tint-1);
-            border: 1px solid var(--border);
+            justify-content: center;
+            gap: 6px;
+            min-height: 48px;
+            padding: 0 18px;
+            border: 1px solid transparent;
+            border-radius: var(--r-md);
+            background: var(--accent);
+            color: #fff;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
         }
 
-        .entry .info { flex: 1; min-width: 0; }
-        .entry .title { font-weight: 700; font-size: .95rem; }
-        .entry .meta { font-size: .76rem; color: var(--muted); margin-top: 2px; line-height: 1.5; }
-        .entry .amount { font-weight: 800; font-size: .98rem; white-space: nowrap; }
+        .btn.wide { width: 100%; margin-top: 12px; }
+        .btn.ghost { background: var(--surface); color: var(--text); border-color: var(--line-strong); }
+        .btn.small { min-height: 40px; padding: 0 12px; font-size: .86rem; }
+        .btn.text { background: none; color: var(--accent-ink); padding: 0 8px; }
+        .btn.bad { color: var(--bad); }
+        .btn:disabled { opacity: .45; cursor: default; }
 
-        .entry .del {
-            border: none;
-            background: none;
-            color: var(--muted);
-            font-size: 1.1rem;
-            cursor: pointer;
-            padding: 4px 6px;
-        }
-
-        .entry .del:hover { color: var(--minus-ink); }
-
-        .empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 18px 0; }
-
-        .who-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
         .chip {
-            padding: 8px 14px;
-            border-radius: 999px;
-            border: 1px solid var(--border);
-            background: var(--tint-1);
-            color: var(--muted);
-            font-family: inherit;
-            font-size: .86rem;
+            min-height: 42px;
+            max-width: 100%;
+            padding: 0 14px;
+            border-radius: var(--r-pill);
+            border: 1px solid var(--line-strong);
+            background: var(--surface);
+            color: var(--text-2);
+            font-size: .92rem;
             font-weight: 700;
-            cursor: pointer;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
-        .chip.on { background: rgba(56, 189, 248, .18); border-color: var(--accent); color: var(--text); }
-        .chip.payer.on { background: rgba(74, 222, 128, .18); border-color: var(--plus); }
+        .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .chip.plain { border-style: dashed; padding: 0 10px; font-size: .86rem; }
 
-        .summary { display: flex; flex-direction: column; gap: 6px; }
+        .pay-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+        .pay-rows label { display: flex; align-items: center; gap: 10px; font-size: .92rem; font-weight: 700; }
+        .pay-rows span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pay-rows .field { flex: 0 0 150px; text-align: right; }
 
-        .bal {
-            display: flex;
-            justify-content: space-between;
-            padding: 11px 14px;
-            border-radius: 12px;
-            background: var(--tint-1);
-            font-size: .95rem;
-        }
+        .panel { margin-top: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
+        .panel .label:first-child { margin-top: 0; }
+        .panel .row { flex-wrap: wrap; margin-top: 12px; }
 
-        .bal .amt.plus { color: var(--plus-ink); font-weight: 800; }
-        .bal .amt.minus { color: var(--minus-ink); font-weight: 800; }
-        .bal .amt.zero { color: var(--muted); }
+        .entry { padding: 12px 14px; margin-top: 8px; border-radius: var(--r-md); border: 1px solid var(--line); }
+        .entry.editing { border-color: var(--accent); background: var(--accent-soft); }
+        .entry .top { display: flex; justify-content: space-between; gap: 10px; font-weight: 800; }
+        .entry .top span:first-child { min-width: 0; overflow-wrap: anywhere; }
+        .entry .top span:last-child { white-space: nowrap; }
+        .entry .meta { margin-top: 3px; font-size: .82rem; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+        .entry .tools { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px -8px -6px; }
 
-        .transfer {
+        .total { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-strong); font-size: .92rem; color: var(--muted); }
+        .total strong { color: var(--text); font-size: 1.08rem; }
+        .empty { color: var(--muted); font-size: .88rem; text-align: center; padding: 16px 0 6px; line-height: 1.6; }
+
+        .bal { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .94rem; }
+        .bal:last-child { border-bottom: none; }
+        .bal div { min-width: 0; }
+        .bal small { display: block; color: var(--muted); font-size: .78rem; margin-top: 1px; }
+        .bal b { white-space: nowrap; }
+        .bal .plus { color: var(--plus-ink); }
+        .bal .minus { color: var(--minus-ink); }
+        .bal .zero { color: var(--muted); }
+
+        .send { padding: 14px; margin-top: 8px; border-radius: var(--r-md); background: var(--accent-soft); }
+        .send .line { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+        .send .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .send .money { white-space: nowrap; font-size: 1.1rem; }
+        .send .acct { margin-top: 4px; font-size: .84rem; color: var(--text-2); overflow-wrap: anywhere; }
+        .send .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .send.done { background: var(--ok-soft); }
+        .send.done .line { text-decoration: line-through; color: var(--muted); }
+
+        .extra { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); font-size: .88rem; line-height: 1.55; }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+
+        .came { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-md); background: var(--ok-soft); font-size: .88rem; line-height: 1.5; }
+        .came span { flex: 1; }
+
+        /* 룰렛 */
+        .wheel-bg { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--scrim); }
+        .wheel-box { width: min(360px, 100%); max-height: 94dvh; overflow-y: auto; padding: 20px; border-radius: var(--r-lg); background: var(--surface); text-align: center; }
+        .wheel-box h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+        .wheel { position: relative; width: min(280px, 100%); margin: 18px auto 12px; }
+        .wheel canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; }
+        .wheel i { position: absolute; left: 50%; top: -10px; margin-left: -12px; border: 12px solid transparent; border-top: 22px solid var(--bad); border-bottom: none; z-index: 1; }
+        .wheel-say { min-height: 1.6em; font-size: 1.1rem; font-weight: 800; overflow-wrap: anywhere; }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: calc(24px + env(safe-area-inset-bottom));
+            z-index: 10000;
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 14px 16px;
-            margin-top: 8px;
-            border-radius: 14px;
-            background: rgba(56, 189, 248, .1);
-            border: 1px solid rgba(56, 189, 248, .32);
-            font-size: .98rem;
+            max-width: calc(100% - 32px);
+            padding: 12px 18px;
+            border-radius: var(--r-md);
+            background: #141a2a;
+            color: #fff;
+            font-size: .9rem;
+            transform: translateX(-50%);
         }
 
-        .transfer .arrow { color: var(--accent-ink); font-weight: 800; }
-        .transfer .money { margin-left: auto; font-weight: 800; white-space: nowrap; }
-
-        .total-line {
-            display: flex;
-            justify-content: space-between;
-            padding: 12px 0 4px;
-            font-size: .92rem;
-            color: var(--muted);
-        }
-
-        .total-line strong { color: var(--text); font-size: 1.05rem; }
+        .toast button { border: none; background: none; color: #7dd3fc; font-weight: 800; white-space: nowrap; padding: 6px; }
     </style>
 </head>
 
 <body>
     <a href="../index.html" class="back back-button">← 메인</a>
     <h1>🧾 더치페이 정산기</h1>
-    <p class="sub">누가 누구에게 얼마 보내면 끝나는지 계산해 드립니다</p>
+    <p class="sub">1차, 2차마다 낸 사람과 먹은 사람이 달라도<br>가장 적은 송금으로 정리해 드려요</p>
 
-    <div class="wrap">
-        <!-- 1. 참가자 -->
-        <div class="card">
-            <h2>1. 참가자</h2>
-            <p class="hint">한 줄에 한 명, 또는 쉼표로 구분해 넣으세요.</p>
-            <textarea id="members" placeholder="김주희&#10;박지훈&#10;이서연" oninput="onMembersChange()"></textarea>
-            <div class="total-line"><span id="member-count">0명</span></div>
+    <main class="wrap">
+        <div class="came" id="came" hidden>
+            <span>📩 받은 정산표를 열었어요. 여기서 고쳐도 보낸 사람 화면은 그대로예요.</span>
+            <button class="btn ghost small" id="came-back" type="button" hidden>내 것 보기</button>
         </div>
 
-        <!-- 2. 지출 -->
-        <div class="card">
-            <h2>2. 쓴 돈 넣기</h2>
-            <p class="hint">누가 냈는지 고르고, 그 돈을 나눠 낼 사람을 고릅니다. 기본은 전원입니다.</p>
+        <section class="card">
+            <h2>1. 누구랑?</h2>
+            <p class="hint">이름을 쉼표나 줄바꿈으로 한 번에 붙여 넣어도 돼요. 이름을 누르면 고치거나 계좌를 적을 수 있어요.</p>
+            <form class="row" id="member-form" style="margin:10px 0">
+                <input class="field" id="member-in" type="text" placeholder="지훈, 서연, 민수" aria-label="이름 넣기" autocomplete="off" enterkeyhint="done">
+                <button class="btn" type="submit">넣기</button>
+            </form>
+            <div class="chips" id="member-chips"></div>
+            <div id="member-panel"></div>
+            <div id="roster-slot"></div>
+            <button class="btn text small" id="sample" type="button" style="margin-top:6px">예시로 먼저 보기</button>
+        </section>
 
-            <label for="item-name">항목</label>
-            <input type="text" id="item-name" placeholder="예: 고깃집, 2차, 택시" maxlength="20">
+        <section class="card" id="spend" hidden>
+            <h2 id="form-title">2. 쓴 돈</h2>
+            <label class="label" for="item-name">어디에 썼나요?</label>
+            <input class="field" id="item-name" type="text" placeholder="예: 1차 고깃집" maxlength="24" autocomplete="off">
+            <div class="chips" id="quick" style="margin-top:8px"></div>
 
-            <label for="item-amount" style="margin-top:12px">금액 (원)</label>
-            <input type="number" id="item-amount" placeholder="0" min="0" step="100" inputmode="numeric">
+            <span class="label">누가 냈나요? <span class="hint">(나눠 냈으면 여러 명)</span></span>
+            <div class="chips" id="payers"></div>
 
-            <label style="margin-top:12px">낸 사람</label>
-            <div class="who-picker" id="payer-picker"></div>
+            <label class="label" for="item-amount" id="amount-label">얼마였나요?</label>
+            <input class="field big" id="item-amount" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+            <div class="chips" id="plus" style="margin-top:8px"></div>
+            <div class="pay-rows" id="pay-rows"></div>
 
-            <label style="margin-top:12px">나눠 낼 사람</label>
-            <div class="who-picker" id="sharer-picker"></div>
+            <span class="label">누가 같이 했나요? <span class="hint" id="each"></span></span>
+            <div class="chips" id="sharers"></div>
 
-            <button class="btn" onclick="addExpense()">항목 추가</button>
+            <button class="btn wide" id="save-item" type="button">지출 넣기</button>
+            <button class="btn ghost wide" id="cancel-edit" type="button" hidden>고치기 그만두기</button>
 
-            <div id="expense-list"></div>
-            <div class="total-line" id="expense-total"></div>
-        </div>
+            <div id="items" style="margin-top:16px"></div>
+        </section>
 
-        <!-- 3. 결과 -->
-        <div class="card">
-            <h2>3. 정산 결과</h2>
-            <p class="hint">금액은 10원 단위로 반올림해 표시합니다. 나누어떨어지지 않는 몇 원은 앞사람이 부담합니다.</p>
-            <div class="summary" id="balances"></div>
-            <div id="transfers"></div>
-            <button class="btn ghost" onclick="copyResult()">📋 결과 복사</button>
+        <section class="card" id="result" hidden>
+            <h2>3. 이렇게 보내면 끝!</h2>
+            <p class="hint" id="result-hint"></p>
+            <div id="sends"></div>
+
+            <h3>🎰 자투리는 한 명이 낼까요?</h3>
+            <p class="hint">뗄 단위를 고르면 나머지 사람은 딱 떨어지는 금액만 주고받고, 남는 돈은 뽑힌 한 명이 내요.</p>
+            <div class="chips" id="units" style="margin-top:8px"></div>
+            <div id="unit-box"></div>
+
+            <h3>사람별로 보기</h3>
+            <div id="balances"></div>
+        </section>
+
+        <section class="card" id="share" hidden>
+            <h2>4. 단톡방에 알리기</h2>
+            <label class="label" for="title">모임 이름 <span class="hint">(안 적어도 돼요)</span></label>
+            <input class="field" id="title" type="text" placeholder="예: 제주 여행" maxlength="24" autocomplete="off">
+            <div class="grid2">
+                <button class="btn" id="copy-text" type="button">💬 글로 복사</button>
+                <button class="btn" id="save-img" type="button">🖼️ 영수증 저장</button>
+            </div>
+            <button class="btn ghost wide" id="copy-link" type="button">🔗 정산표 링크 복사</button>
+            <p class="hint" style="margin-top:8px">링크를 받은 사람은 같은 정산표를 열어 볼 수 있어요. 이름·금액·적어 둔 계좌가 링크에 담기니 아는 사람에게만 보내세요.</p>
+        </section>
+
+        <button class="btn text bad small" id="reset" type="button" hidden>🗑️ 비우고 새로 쓰기</button>
+    </main>
+
+    <div class="wheel-bg" id="wheel-bg" hidden>
+        <div class="wheel-box" role="dialog" aria-modal="true" aria-labelledby="wheel-title">
+            <h2 id="wheel-title"></h2>
+            <div class="wheel"><i></i><canvas id="wheel" width="560" height="560" aria-hidden="true"></canvas></div>
+            <p class="wheel-say" id="wheel-say" aria-live="polite"></p>
+            <button class="btn wide" id="wheel-go" type="button">돌리기</button>
+            <button class="btn ghost wide" id="wheel-close" type="button">그만두기</button>
         </div>
     </div>
 
@@ -239,303 +281,805 @@
  "title": "더치페이 정산기",
  "players": "2~20인",
  "time": "약 3분",
- "goal": "여러 명이 섞어 낸 돈을 최소 송금 횟수로 정리합니다.",
+ "goal": "여러 명이 섞어 낸 돈을 가장 적은 송금으로 정리해요.",
  "steps": [
-  "참가자 이름을 한 줄에 한 명씩 넣습니다.",
-  "항목·금액을 적고, 낸 사람과 나눠 낼 사람을 고른 뒤 추가합니다.",
-  "특정 항목을 일부만 나눠 낼 때는 '나눠 낼 사람'에서 해당 인원만 켜면 됩니다.",
-  "결과에 누가 누구에게 얼마 보내면 되는지 나옵니다.",
-  "복사 버튼으로 단톡방에 그대로 올릴 수 있습니다."
+  "같이 쓴 사람 이름을 넣어요. 쉼표나 줄바꿈으로 한 번에 붙여 넣어도 돼요.",
+  "1차, 2차, 택시처럼 쓴 돈을 하나씩 넣어요. 낸 사람과 같이 한 사람을 눌러서 골라요.",
+  "먼저 집에 간 사람이나 술을 안 마신 사람은 '누가 같이 했나요?'에서 꺼 주세요.",
+  "누가 누구에게 얼마를 보내면 되는지 바로 나와요. 보낸 줄은 ✓를 눌러 표시해요.",
+  "글로 복사하거나, 영수증 그림이나 정산표 링크를 단톡방에 올려요."
  ],
  "tips": [
-  "N빵이 아니라 항목마다 나눌 사람을 따로 정할 수 있습니다. 술 안 마신 사람을 빼는 식입니다.",
-  "송금 횟수를 최소로 묶어 주므로 5명이 얽혀도 보통 2~3번이면 끝납니다.",
   "명단 불러오기를 누르면 다른 도구에서 쓴 이름을 그대로 가져옵니다. 오늘 빠진 사람만 눌러서 빼면 됩니다.",
-  "참가자 이름은 이 기기에 남지만, 적은 지출은 새로고침하면 사라집니다."
+  "한 자리를 두 명이 나눠 냈으면 낸 사람을 두 명 고르고 각자 낸 금액을 적어요.",
+  "🎰 한 명이 쏘기를 누르면 그 자리 값을 룰렛으로 뽑힌 한 명이 다 내요.",
+  "자투리를 1,000원이나 10,000원 단위로 떼면 뽑힌 한 명 빼고는 딱 떨어지는 금액만 보내요.",
+  "이름을 눌러 계좌를 적어 두면 보내는 줄에 계좌 복사 버튼이 생겨요.",
+  "쓰던 내용은 이 기기에 저장돼서 새로고침해도 그대로예요."
  ]
 }
 </script>
 
     <script>
-        let members = [];
-        let expenses = [];        // { name, amount, payer, sharers[] }
-        let selectedPayer = null;
-        let selectedSharers = new Set();
+        // <calc> 계산만 하는 부분 (화면을 건드리지 않는다)
+        // 사람: { id, name, bank, acct, kakao }  지출: { id, name, pays: [[사람id, 금액]…], who: [사람id…], sole: 사람id|null }
+        const itemTotal = (e) => e.pays.reduce((s, p) => s + p[1], 0);
 
-        const won = (n) => `${Math.round(n).toLocaleString()}원`;
-        // 실제 송금은 10원 단위로 하므로, 화면에 보이는 금액은 모두 10원으로 맞춘다.
-        // 잔액만 1원 단위로 두면 '667원 낼 돈'인데 '670원 보내기'로 보여 어긋난다.
-        const won10 = (n) => `${(Math.round(n / 10) * 10).toLocaleString()}원`;
-
-        // 줄바꿈과 쉼표만 구분자로 쓴다. 공백까지 나누면 "김 주희"가 두 명이 된다.
-        function parseMembers() {
-            return Roster.parse(document.getElementById('members').value);
+        // 한 지출에서 각자 낼 몫. 나누어떨어지지 않는 몇 원은 지출마다 다른 사람부터 1원씩 더 낸다.
+        function sharesOf(e) {
+            const total = itemTotal(e);
+            if (e.sole != null) return [[e.sole, total]];
+            const n = e.who.length;
+            const base = Math.floor(total / n);
+            const rest = total - base * n;
+            return e.who.map((id, i) => [id, base + ((i + e.id) % n < rest ? 1 : 0)]);
         }
 
-        function onMembersChange() {
-            const next = parseMembers();
-            const removed = members.filter(m => !next.includes(m));
-            members = next;
-
-            // 명단에서 빠진 사람이 낀 항목은 계산이 어긋나므로 함께 지운다.
-            if (removed.length) {
-                expenses = expenses.filter(e =>
-                    !removed.includes(e.payer) && !e.sharers.some(s => removed.includes(s)));
-            }
-            if (selectedPayer && !members.includes(selectedPayer)) selectedPayer = null;
-            selectedSharers = new Set([...selectedSharers].filter(s => members.includes(s)));
-
-            document.getElementById('member-count').textContent = `${members.length}명`;
-            renderPickers();
-            renderExpenses();
-            calculate();
-        }
-
-        function renderPickers() {
-            const payerBox = document.getElementById('payer-picker');
-            const sharerBox = document.getElementById('sharer-picker');
-            payerBox.innerHTML = '';
-            sharerBox.innerHTML = '';
-
-            if (!members.length) {
-                const msg = document.createElement('div');
-                msg.className = 'empty';
-                msg.textContent = '먼저 참가자를 넣어 주세요.';
-                payerBox.appendChild(msg);
-                return;
-            }
-
-            members.forEach(name => {
-                const pay = document.createElement('button');
-                pay.className = 'chip payer' + (selectedPayer === name ? ' on' : '');
-                pay.textContent = name;
-                pay.onclick = () => { selectedPayer = name; renderPickers(); };
-                payerBox.appendChild(pay);
-
-                const share = document.createElement('button');
-                share.className = 'chip' + (selectedSharers.has(name) ? ' on' : '');
-                share.textContent = name;
-                share.onclick = () => {
-                    selectedSharers.has(name) ? selectedSharers.delete(name) : selectedSharers.add(name);
-                    renderPickers();
-                };
-                sharerBox.appendChild(share);
+        // 사람별 { paid 낸 돈, used 쓴 돈, bal 잔액 }. 잔액이 +면 받을 돈, -면 보낼 돈. 잔액을 다 더하면 늘 0이다.
+        function balancesOf(members, items) {
+            const out = new Map(members.map((m) => [m.id, { paid: 0, used: 0, bal: 0 }]));
+            items.forEach((e) => {
+                e.pays.forEach(([id, v]) => { out.get(id).paid += v; });
+                sharesOf(e).forEach(([id, v]) => { out.get(id).used += v; });
             });
+            out.forEach((b) => { b.bal = b.paid - b.used; });
+            return out;
+        }
 
-            const all = document.createElement('button');
-            all.className = 'chip';
-            all.textContent = selectedSharers.size === members.length ? '전체 해제' : '전체 선택';
-            all.onclick = () => {
-                selectedSharers = selectedSharers.size === members.length ? new Set() : new Set(members);
-                renderPickers();
+        // 자투리 떼기: 뽑힌 사람(loser) 빼고는 모두 unit으로 딱 떨어지게(본인에게 이로운 쪽으로) 맞추고, 차이는 loser가 낸다.
+        function applyUnit(bals, unit, loser) {
+            const out = new Map();
+            let sum = 0;
+            bals.forEach((v, id) => {
+                if (id === loser) return;
+                const r = Math.ceil(v / unit) * unit + 0;   // +0: -0 없애기
+                out.set(id, r);
+                sum += r;
+            });
+            out.set(loser, 0 - sum);
+            return { bals: out, extra: bals.get(loser) + sum };
+        }
+
+        // 큰 금액끼리 짝지어 보내기 (많아야 사람 수 - 1번)
+        function matchUp(list) {
+            const get = list.filter((x) => x[1] > 0).map((x) => [...x]).sort((a, b) => b[1] - a[1]);
+            const give = list.filter((x) => x[1] < 0).map(([id, v]) => [id, -v]).sort((a, b) => b[1] - a[1]);
+            const out = [];
+            let i = 0;
+            let j = 0;
+            while (i < give.length && j < get.length) {
+                const v = Math.min(give[i][1], get[j][1]);
+                out.push({ from: give[i][0], to: get[j][0], amount: v });
+                give[i][1] -= v;
+                get[j][1] -= v;
+                if (!give[i][1]) i++;
+                if (!get[j][1]) j++;
+            }
+            return out;
+        }
+
+        // 가장 적은 송금: 저희끼리 합이 0이 되는 무리로 최대한 잘게 나누면, 송금 수 = 사람 수 - 무리 수로 가장 적다.
+        function transfersOf(bals) {
+            const list = [...bals].filter((x) => x[1] !== 0);
+            const n = list.length;
+            if (n > 16) return matchUp(list);   // 경우의 수가 너무 많으면 짝짓기만 (그래도 n-1번 이하)
+            const size = 1 << n;
+            const sum = new Float64Array(size);
+            const best = new Int8Array(size);
+            const from = new Int8Array(size);
+            for (let m = 1; m < size; m++) {
+                const low = 31 - Math.clz32(m & -m);
+                sum[m] = sum[m & (m - 1)] + list[low][1];
+                let b = -1;
+                for (let i = 0; i < n; i++) if (m & (1 << i) && best[m ^ (1 << i)] > b) { b = best[m ^ (1 << i)]; from[m] = i; }
+                best[m] = b + (sum[m] === 0 ? 1 : 0);
+            }
+            const out = [];
+            let group = [];
+            for (let m = size - 1; m; m ^= 1 << from[m]) {
+                if (sum[m] === 0 && group.length) { out.push(...matchUp(group)); group = []; }
+                group.push(list[from[m]]);
+            }
+            out.push(...matchUp(group));
+            return out.sort((a, b) => b.amount - a.amount);
+        }
+
+        // 밖에서 온 정산표(링크·저장)를 믿지 않고 하나씩 확인해서 담는다. 못 쓸 내용이면 null
+        const MAX_MEMBERS = 20;
+        const MAX_MONEY = 100000000;
+        const UNITS = [1, 100, 1000, 10000];
+        const KAKAO = /^https:\/\/qr\.kakaopay\.com\/[A-Za-z0-9_-]{4,60}$/;
+        function cleanState(d) {
+            if (!d || typeof d !== 'object' || !Array.isArray(d.members) || !Array.isArray(d.items)) return null;
+            const text = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+            const members = [];
+            const ids = new Set();
+            const names = new Set();
+            for (const m of d.members.slice(0, MAX_MEMBERS)) {
+                const name = text(m?.name, 12);
+                if (!Number.isInteger(m?.id) || m.id < 1 || ids.has(m.id) || !name || names.has(name)) continue;
+                ids.add(m.id);
+                names.add(name);
+                members.push({ id: m.id, name, bank: text(m.bank, 10), acct: text(m.acct, 24).replace(/[^\d-]/g, ''), kakao: KAKAO.test(m.kakao) ? m.kakao : '' });
+            }
+            const items = [];
+            const used = new Set();
+            for (const e of d.items.slice(0, 100)) {
+                if (!Number.isInteger(e?.id) || e.id < 1 || used.has(e.id) || !Array.isArray(e.pays) || !Array.isArray(e.who)) continue;
+                const seen = new Set();
+                const pays = e.pays.filter((p) => Array.isArray(p) && ids.has(p[0]) && !seen.has(p[0]) && seen.add(p[0]) && Number.isInteger(p[1]) && p[1] > 0 && p[1] <= MAX_MONEY).map((p) => [p[0], p[1]]);
+                const who = [...new Set(e.who)].filter((id) => ids.has(id));
+                if (!pays.length || !who.length) continue;
+                used.add(e.id);
+                items.push({ id: e.id, name: text(e.name, 24) || '지출', pays, who, sole: who.includes(e.sole) ? e.sole : null });
+            }
+            return {
+                title: text(d.title, 24),
+                members,
+                items,
+                unit: UNITS.includes(d.unit) ? d.unit : 1,
+                loser: ids.has(d.loser) ? d.loser : null,
+                done: Array.isArray(d.done) ? d.done.filter((x) => typeof x === 'string' && x.length < 60).slice(0, 40) : []
             };
-            sharerBox.appendChild(all);
+        }
+        // </calc>
+
+        const $ = (id) => document.getElementById(id);
+        const won = (n) => `${n.toLocaleString('ko-KR')}원`;
+        const digits = (s) => Math.min(MAX_MONEY, Number(String(s).replace(/\D/g, '')) || 0);
+        const comma = (n) => (n ? n.toLocaleString('ko-KR') : '');
+        const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+        const btn = (cls, text, fn, label) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; if (label) b.setAttribute('aria-label', label); return b; };
+        const chip = (text, on, fn) => { const b = btn(`chip${on ? ' on' : ''}`, text, fn); b.setAttribute('aria-pressed', String(Boolean(on))); return b; };
+
+        // ── 저장 (이 기기) ──
+        const KEY = 'split-bill:state';
+        const PREV = 'split-bill:prev';   // 비우거나 받은 링크를 열기 직전의 내 정산표
+        const CAME = 'split-bill:came';   // 지금 보는 게 받은 정산표이고, 내 것이 PREV에 남아 있음
+        const load = (k) => { try { return cleanState(JSON.parse(localStorage.getItem(k))); } catch { return null; } };
+        const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저 */ } };
+        const blank = () => ({ title: '', members: [], items: [], unit: 1, loser: null, done: [] });
+        const isEmpty = (d) => !d || (!d.members.length && !d.items.length);
+
+        let S = load(KEY) || blank();
+        let openId = null;                 // 고치는 중인 사람
+        let form = null;                   // 쓰는 중인 지출
+        const nextId = (list) => list.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+        const nameOf = (id) => S.members.find((m) => m.id === id)?.name || '?';
+        const save = () => store(KEY, S);
+
+        function toast(text, label, fn) {
+            document.querySelector('.toast')?.remove();
+            const t = el('div', 'toast');
+            t.setAttribute('role', 'status');
+            t.append(el('span', '', text));
+            if (label) t.append(btn('', label, () => { t.remove(); fn(); }));
+            document.body.append(t);
+            setTimeout(() => t.remove(), label ? 7000 : 2600);
         }
 
-        function addExpense() {
-            const name = document.getElementById('item-name').value.trim() || '항목';
-            const amount = Number(document.getElementById('item-amount').value);
-
-            if (members.length < 2) return gameAlert('참가자를 2명 이상 넣어 주세요.');
-            if (!Number.isFinite(amount) || amount <= 0) return gameAlert('금액을 넣어 주세요.');
-            if (!selectedPayer) return gameAlert('낸 사람을 골라 주세요.');
-            if (!selectedSharers.size) return gameAlert('나눠 낼 사람을 한 명 이상 골라 주세요.');
-
-            expenses.push({ name, amount, payer: selectedPayer, sharers: [...selectedSharers] });
-            roster.remember();
-
-            document.getElementById('item-name').value = '';
-            document.getElementById('item-amount').value = '';
-            renderExpenses();
-            calculate();
+        function freshForm() {
+            const last = S.items[S.items.length - 1];
+            form = { id: null, name: '', payers: last ? [last.pays[0][0]] : [], amount: 0, amounts: {}, who: S.members.map((m) => m.id), sole: null };
         }
 
-        function removeExpense(index) {
-            expenses.splice(index, 1);
-            renderExpenses();
-            calculate();
+        // ── 1. 사람 ──
+        function addMembers(raw) {
+            const names = raw.split(/[,，\n\r\t]+/).map((n) => n.replace(/\s+/g, ' ').trim().slice(0, 12)).filter(Boolean);
+            const added = [];
+            let same = 0;
+            let full = false;
+            names.forEach((name) => {
+                if (S.members.some((m) => m.name === name)) { same++; return; }
+                if (S.members.length >= MAX_MEMBERS) { full = true; return; }
+                const m = { id: nextId(S.members), name, bank: '', acct: '', kakao: '' };
+                S.members.push(m);
+                if (!form.id) form.who.push(m.id);   // 옛 지출을 고치는 중이면 자동으로 끼우지 않는다
+                added.push(m);
+            });
+            if (full) toast(`${MAX_MEMBERS}명까지 넣을 수 있어요`);
+            else if (same) toast('같은 이름은 한 번만 넣어요. 이름 뒤에 표시를 붙여 구분해 주세요');
+            render();
         }
 
-        function renderExpenses() {
-            const box = document.getElementById('expense-list');
-            box.innerHTML = '';
+        function removeMember(id) {
+            const paid = S.items.find((e) => e.pays.some((p) => p[0] === id));
+            if (paid) return gameAlert(`${nameOf(id)}님이 '${paid.name}' 값을 냈어요. 그 지출의 낸 사람을 먼저 바꿔 주세요.`);
+            const only = S.items.find((e) => e.who.length === 1 && e.who[0] === id);
+            if (only) return gameAlert(`'${only.name}'은(는) ${nameOf(id)}님 혼자 한 지출이에요. 그 지출을 먼저 고쳐 주세요.`);
+            S.members = S.members.filter((m) => m.id !== id);
+            S.items.forEach((e) => { e.who = e.who.filter((w) => w !== id); if (e.sole === id) e.sole = null; });
+            if (S.loser === id) S.loser = null;
+            form.who = form.who.filter((w) => w !== id);
+            form.payers = form.payers.filter((w) => w !== id);
+            openId = null;
+            render();
+        }
 
-            if (!expenses.length) {
-                const msg = document.createElement('div');
-                msg.className = 'empty';
-                msg.textContent = '아직 넣은 항목이 없습니다.';
-                box.appendChild(msg);
-                document.getElementById('expense-total').textContent = '';
-                return;
-            }
+        // 모임 명단(scripts/roster.js)으로 사람 바꾸기.
+        // 이미 적은 지출에 든 사람은 빼면 정산이 틀어지므로 남기고, 남는 사람의 계좌도 그대로 둔다.
+        const roster = Roster.attach({
+            mount: $('roster-slot'),
+            get: () => S.members.map((m) => m.name),
+            set: (list) => {
+                const old = structuredClone(S);
+                const names = list.map((n) => n.replace(/\s+/g, ' ').trim().slice(0, 12));
+                const used = new Set(S.items.flatMap((e) => [...e.pays.map((p) => p[0]), ...e.who]));
+                const kept = S.members.filter((m) => used.has(m.id) && !names.includes(m.name));
+                const gone = S.members.filter((m) => !used.has(m.id) && !names.includes(m.name)).map((m) => m.id);
+                S.members = S.members.filter((m) => !gone.includes(m.id));
+                if (gone.includes(S.loser)) S.loser = null;
+                form.who = form.who.filter((id) => !gone.includes(id));
+                form.payers = form.payers.filter((id) => !gone.includes(id));
+                openId = null;
+                addMembers(names.filter((n) => !S.members.some((m) => m.name === n)).join('\n'));
+                if (names.some((n) => !S.members.some((m) => m.name === n))) return;   // 자리가 모자란다는 안내가 떠 있다
+                if (kept.length) toast(`${kept.map((m) => m.name).join(', ')}님은 이미 적은 지출에 있어서 그대로 뒀어요`, '되돌리기', () => open(old));
+                else if (gone.length) toast('명단을 바꿨어요', '되돌리기', () => open(old));
+            },
+            draft: false,       // 정산표가 스스로 저장한다
+            canClear: false     // 비우기는 정산표 전체를 비우는 버튼이 따로 있다
+        });
 
-            expenses.forEach((e, i) => {
-                const row = document.createElement('div');
-                row.className = 'entry';
+        const BANKS = ['국민', '신한', '우리', '하나', '농협', '기업', '카카오뱅크', '토스뱅크', '케이뱅크', 'SC제일', '새마을', '신협', '우체국', '수협', '부산', '대구', '경남', '광주', '전북', '제주'];
 
-                const info = document.createElement('div');
-                info.className = 'info';
-                const title = document.createElement('div');
-                title.className = 'title';
-                title.textContent = e.name;
-                const meta = document.createElement('div');
-                meta.className = 'meta';
-                const who = e.sharers.length === members.length ? '전원' : e.sharers.join(', ');
-                meta.textContent = `${e.payer} 결제 · ${who} ${e.sharers.length}명이 나눔`;
-                info.append(title, meta);
+        function renderMembers() {
+            $('member-chips').replaceChildren(...S.members.map((m) => {
+                const b = chip(m.name + (m.acct || m.kakao ? ' 💳' : ''), openId === m.id, () => { openId = openId === m.id ? null : m.id; renderMembers(); });
+                b.setAttribute('aria-expanded', String(openId === m.id));
+                return b;
+            }));
+            $('sample').hidden = S.members.length > 0;
+            const box = $('member-panel');
+            box.replaceChildren();
+            const m = S.members.find((x) => x.id === openId);
+            if (!m) return;
+            const p = el('div', 'panel');
+            const input = (label, value, attrs) => {
+                const l = el('label', 'label', label);
+                const i = el('input', 'field');
+                Object.assign(i, { type: 'text', value, autocomplete: 'off', id: `m-${attrs.k}` }, attrs.set);
+                l.htmlFor = i.id;
+                p.append(l, i);
+                return i;
+            };
+            const name = input('이름', m.name, { k: 'name', set: { maxLength: 12 } });
+            const bl = el('label', 'label', '받을 계좌 (안 적어도 돼요)');
+            bl.htmlFor = 'm-bank';
+            const line = el('div', 'row');
+            line.style.marginTop = '0';
+            const bank = el('select', 'field');
+            bank.id = 'm-bank';
+            bank.append(new Option('은행', ''), ...[...new Set([...BANKS, m.bank].filter(Boolean))].map((b) => new Option(b, b, false, b === m.bank)));
+            const acct = el('input', 'field');
+            Object.assign(acct, { type: 'text', inputMode: 'numeric', value: m.acct, placeholder: '계좌번호', autocomplete: 'off', maxLength: 24 });
+            acct.setAttribute('aria-label', '계좌번호');
+            acct.style.flex = '1.6';
+            line.append(bank, acct);
+            p.append(bl, line);
+            const kakao = input('카카오페이 송금 링크 (안 적어도 돼요)', m.kakao, { k: 'kakao', set: { placeholder: 'https://qr.kakaopay.com/…', inputMode: 'url' } });
+            const tools = el('div', 'row');
+            tools.append(
+                btn('btn small', '저장', () => {
+                    const nm = name.value.replace(/\s+/g, ' ').trim();
+                    const link = kakao.value.trim();
+                    if (!nm) return toast('이름을 적어 주세요');
+                    if (S.members.some((x) => x.id !== m.id && x.name === nm)) return toast('이미 있는 이름이에요');
+                    if (link && !KAKAO.test(link)) return toast('https://qr.kakaopay.com/ 으로 시작하는 링크만 넣을 수 있어요');
+                    Object.assign(m, { name: nm, bank: bank.value, acct: acct.value.replace(/[^\d-]/g, ''), kakao: link });
+                    openId = null;
+                    render();
+                }),
+                btn('btn ghost small', '닫기', () => { openId = null; renderMembers(); }),
+                btn('btn text small bad', '이 사람 빼기', () => removeMember(m.id))
+            );
+            p.append(tools);
+            box.append(p);
+        }
 
-                const amount = document.createElement('div');
-                amount.className = 'amount';
-                amount.textContent = won(e.amount);
+        // ── 2. 쓴 돈 ──
+        const formTotal = () => (form.payers.length > 1 ? form.payers.reduce((s, id) => s + (form.amounts[id] || 0), 0) : form.amount);
 
-                const del = document.createElement('button');
-                del.className = 'del';
-                del.textContent = '✕';
-                del.setAttribute('aria-label', `${e.name} 삭제`);
-                del.onclick = () => removeExpense(i);
+        function renderEach() {
+            const t = formTotal();
+            $('each').textContent = t && form.who.length ? `(${form.who.length}명, 한 명에 약 ${won(Math.round(t / form.who.length))})` : `(${form.who.length}명)`;
+        }
 
-                row.append(info, amount, del);
-                box.appendChild(row);
+        function renderForm() {
+            const many = form.payers.length > 1;
+            $('form-title').textContent = form.id ? '2. 쓴 돈 고치기' : '2. 쓴 돈';
+            $('save-item').textContent = form.id ? '고친 내용 저장' : '지출 넣기';
+            $('cancel-edit').hidden = !form.id;
+            if ($('item-name').value !== form.name) $('item-name').value = form.name;
+            $('quick').replaceChildren(...['1차', '2차', '3차', '장보기', '택시', '숙소'].map((q) => {
+                const b = btn('chip plain', q, () => { form.name = q; renderForm(); });
+                return b;
+            }));
+            $('payers').replaceChildren(...S.members.map((m) => chip(m.name, form.payers.includes(m.id), () => {
+                if (form.payers.includes(m.id)) form.payers = form.payers.filter((x) => x !== m.id);
+                else {
+                    if (form.payers.length === 1 && !form.amounts[form.payers[0]]) form.amounts[form.payers[0]] = form.amount;
+                    form.payers.push(m.id);
+                }
+                if (form.payers.length === 1 && form.amounts[form.payers[0]]) { form.amount = form.amounts[form.payers[0]]; form.amounts = {}; }
+                renderForm();
+            })));
+            const amount = $('item-amount');
+            amount.readOnly = many;
+            $('amount-label').textContent = many ? '모두 더하면 (아래에 각자 낸 돈을 적어요)' : '얼마였나요?';
+            amount.value = comma(formTotal());
+            $('plus').hidden = many;
+            $('plus').replaceChildren(...[[1000, '+1천'], [10000, '+1만'], [50000, '+5만'], [100000, '+10만']].map(([v, t]) => btn('chip plain', t, () => { form.amount = Math.min(MAX_MONEY, form.amount + v); renderForm(); })), btn('chip plain', '지우기', () => { form.amount = 0; renderForm(); }));
+            $('pay-rows').replaceChildren(...(!many ? [] : form.payers.map((id) => {
+                const l = el('label');
+                const i = el('input', 'field');
+                Object.assign(i, { type: 'text', inputMode: 'numeric', placeholder: '0', autocomplete: 'off', value: comma(form.amounts[id]) });
+                i.oninput = () => { form.amounts[id] = digits(i.value); i.value = comma(form.amounts[id]); amount.value = comma(formTotal()); renderEach(); };
+                l.append(el('span', '', `${nameOf(id)}님이 낸 돈`), i);
+                return l;
+            })));
+            const all = form.who.length === S.members.length;
+            $('sharers').replaceChildren(
+                ...S.members.map((m) => chip(m.name, form.who.includes(m.id), () => {
+                    form.who = form.who.includes(m.id) ? form.who.filter((x) => x !== m.id) : S.members.map((x) => x.id).filter((x) => x === m.id || form.who.includes(x));
+                    renderForm();
+                })),
+                btn('chip plain', all ? '모두 끄기' : '모두 켜기', () => { form.who = all ? [] : S.members.map((m) => m.id); renderForm(); })
+            );
+            renderEach();
+        }
+
+        function saveItem() {
+            if (!form.payers.length) return toast('누가 냈는지 골라 주세요');
+            const pays = form.payers.length > 1 ? form.payers.map((id) => [id, form.amounts[id] || 0]) : [[form.payers[0], form.amount]];
+            const zero = pays.find((p) => !p[1]);
+            if (zero) return toast(pays.length > 1 ? `${nameOf(zero[0])}님이 낸 금액을 적어 주세요` : '금액을 적어 주세요');
+            if (!form.who.length) return toast('같이 한 사람을 한 명은 골라 주세요');
+            const item = { id: form.id || nextId(S.items), name: form.name.trim() || `지출 ${S.items.length + 1}`, pays, who: [...form.who], sole: form.who.includes(form.sole) ? form.sole : null };
+            const at = S.items.findIndex((e) => e.id === form.id);
+            if (at >= 0) S.items[at] = item; else S.items.push(item);
+            const edited = at >= 0;
+            if (!edited) roster.remember();
+            freshForm();
+            render();
+            toast(edited ? '고쳤어요' : `${item.name} ${won(itemTotal(item))} 넣었어요`);
+        }
+
+        function editItem(e) {
+            form = { id: e.id, name: e.name, payers: e.pays.map((p) => p[0]), amount: e.pays[0][1], amounts: e.pays.length > 1 ? Object.fromEntries(e.pays) : {}, who: [...e.who], sole: e.sole };
+            render();
+            $('spend').scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
+        }
+
+        function removeItem(e) {
+            const at = S.items.indexOf(e);
+            const keep = S;
+            S.items.splice(at, 1);
+            if (form.id === e.id) freshForm();
+            render();
+            toast(`${e.name} 지웠어요`, '되돌리기', () => {
+                // 그사이 다른 정산표를 열었거나 낸 사람이 빠졌으면 되돌리지 않는다
+                if (S !== keep || e.pays.some((p) => !S.members.some((m) => m.id === p[0]))) return toast('되돌릴 수 없어요');
+                e.who = e.who.filter((id) => S.members.some((m) => m.id === id));
+                if (!e.who.length) return toast('되돌릴 수 없어요');
+                if (S.items.some((x) => x.id === e.id)) e.id = nextId(S.items);
+                S.items.splice(at, 0, e);
+                render();
+            });
+        }
+
+        function renderItems() {
+            const box = $('items');
+            box.replaceChildren();
+            if (!S.items.length) { box.append(el('p', 'empty', '아직 넣은 지출이 없어요')); return; }
+            S.items.forEach((e) => {
+                const c = el('div', `entry${form.id === e.id ? ' editing' : ''}`);
+                const top = el('div', 'top');
+                top.append(el('span', '', e.name), el('span', '', won(itemTotal(e))));
+                const pay = e.pays.length > 1 ? e.pays.map(([id, v]) => `${nameOf(id)} ${won(v)}`).join(' + ') : nameOf(e.pays[0][0]);
+                const who = e.sole != null ? `🎰 ${nameOf(e.sole)}님이 쏴요` : e.who.length === S.members.length ? `모두 (${e.who.length}명)` : `${e.who.map(nameOf).join(', ')} (${e.who.length}명)`;
+                const tools = el('div', 'tools');
+                tools.append(btn('btn text small', '고치기', () => editItem(e), `${e.name} 고치기`));
+                if (e.sole != null) tools.append(btn('btn text small', '쏘기 취소', () => { e.sole = null; render(); }));
+                else if (e.who.length > 1) tools.append(btn('btn text small', '🎰 한 명이 쏘기', () => spin(`${e.name} ${won(itemTotal(e))}, 누가 쏠까요?`, e.who, (id) => { e.sole = id; render(); }, (id) => `${nameOf(id)}님이 쏩니다!`)));
+                tools.append(btn('btn text small bad', '지우기', () => removeItem(e), `${e.name} 지우기`));
+                c.append(top, el('div', 'meta', `낸 사람: ${pay}`), el('div', 'meta', `같이 한 사람: ${who}`), tools);
+                box.append(c);
+            });
+            const t = el('div', 'total');
+            t.append(el('span', '', `모두 ${S.items.length}건`), el('strong', '', won(S.items.reduce((s, e) => s + itemTotal(e), 0))));
+            box.append(t);
+        }
+
+        // ── 3. 결과 ──
+        function settle() {
+            const info = balancesOf(S.members, S.items);
+            const raw = new Map([...info].map(([id, b]) => [id, b.bal]));
+            // 자투리는 지출에 낀 사람끼리만
+            const inIt = [...info].filter(([, b]) => b.paid || b.used).map(([id]) => id);
+            const loser = S.unit > 1 && inIt.includes(S.loser) ? S.loser : null;
+            const cut = loser != null ? applyUnit(raw, S.unit, loser) : { bals: raw, extra: 0 };
+            return { info, raw, inIt, loser, bals: cut.bals, extra: cut.extra, sends: transfersOf(cut.bals) };
+        }
+
+        const sendKey = (t) => `${t.from}>${t.to}:${t.amount}`;
+        const acctText = (m) => [m.bank, m.acct].filter(Boolean).join(' ');
+        const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        async function copy(text, ok) {
+            try { await navigator.clipboard.writeText(text); toast(ok); return; } catch { /* 아래 방법으로 */ }
+            const a = el('textarea');
+            a.value = text;
+            a.style.cssText = 'position:fixed;top:0;opacity:0';
+            document.body.append(a);
+            a.select();
+            let done = false;
+            try { done = document.execCommand('copy'); } catch { /* 무시 */ }
+            a.remove();
+            if (done) toast(ok); else gameAlert(`복사가 막혀 있어요. 아래를 길게 눌러 복사해 주세요.\n\n${text}`);
+        }
+
+        function renderResult() {
+            const R = settle();
+            const n = R.sends.length;
+            $('result-hint').textContent = n ? `${S.items.length}건을 ${n}번만 보내면 정리돼요. 보냈으면 ✓를 눌러 두세요.` : '';
+            const live = new Set(R.sends.map(sendKey));
+            S.done = S.done.filter((k) => live.has(k));
+            const box = $('sends');
+            box.replaceChildren();
+            if (!n) box.append(el('p', 'empty', '주고받을 돈이 없어요 🎉'));
+            const phone = matchMedia('(pointer: coarse)').matches;
+            R.sends.forEach((t) => {
+                const k = sendKey(t);
+                const done = S.done.includes(k);
+                const to = S.members.find((m) => m.id === t.to);
+                const c = el('div', `send${done ? ' done' : ''}`);
+                const line = el('div', 'line');
+                line.append(el('span', 'who', `${nameOf(t.from)} → ${to.name}`), el('span', 'money', won(t.amount)));
+                const check = btn('btn ghost small', done ? '✓ 보냄' : '✓', () => { S.done = done ? S.done.filter((x) => x !== k) : [...S.done, k]; save(); renderResult(); }, `${nameOf(t.from)}님이 ${to.name}님에게 ${done ? '보냄 표시 지우기' : '보냈어요'}`);
+                check.setAttribute('aria-pressed', String(done));
+                line.append(check);
+                c.append(line);
+                if (to.acct) c.append(el('div', 'acct', acctText(to)));
+                if (!done && (to.acct || to.kakao)) {
+                    const tools = el('div', 'tools');
+                    if (to.acct) tools.append(btn('btn ghost small', '계좌 복사', () => copy(acctText(to), `${to.name}님 계좌를 복사했어요`)));
+                    const link = (text, href) => { const a = el('a', 'btn ghost small', text); a.href = href; a.rel = 'noopener noreferrer'; return a; };
+                    if (to.acct && to.bank && phone) tools.append(link('토스로 보내기', `supertoss://send?amount=${t.amount}&bank=${encodeURIComponent(to.bank)}&accountNo=${to.acct.replace(/-/g, '')}`));
+                    if (to.kakao) { const a = link('카카오페이로 보내기', to.kakao); a.target = '_blank'; tools.append(a); }
+                    c.append(tools);
+                }
+                box.append(c);
             });
 
-            const total = expenses.reduce((s, e) => s + e.amount, 0);
-            document.getElementById('expense-total').innerHTML = '';
-            const left = document.createElement('span');
-            left.textContent = `총 ${expenses.length}건`;
-            const right = document.createElement('strong');
-            right.textContent = won(total);
-            document.getElementById('expense-total').append(left, right);
-        }
-
-        // ── 정산 ─────────────────────────────────────────
-        // 각자의 잔액 = 낸 돈 − 내야 할 돈.
-        // 양수면 받을 사람, 음수면 보낼 사람이다.
-        function computeBalances() {
-            const balance = Object.fromEntries(members.map(m => [m, 0]));
-
-            for (const e of expenses) {
-                balance[e.payer] += e.amount;
-                // 나누어떨어지지 않는 금액은 앞사람부터 1원씩 더 부담시켜
-                // 합계가 정확히 맞도록 한다.
-                const base = Math.floor(e.amount / e.sharers.length);
-                let remainder = e.amount - base * e.sharers.length;
-                for (const s of e.sharers) {
-                    balance[s] -= base + (remainder-- > 0 ? 1 : 0);
+            // 자투리
+            $('units').replaceChildren(...UNITS.map((u) => chip(u === 1 ? '안 떼기' : { 100: '100원', 1000: '1천 원', 10000: '1만 원' }[u], S.unit === u, () => { S.unit = u; if (u === 1) S.loser = null; render(); })));
+            const ub = $('unit-box');
+            ub.replaceChildren();
+            if (S.unit > 1 && R.inIt.length > 1) {
+                const costs = R.inIt.map((id) => applyUnit(R.raw, S.unit, id).extra);
+                const lo = Math.min(...costs);
+                const hi = Math.max(...costs);
+                if (R.loser == null && hi === 0) ub.append(el('p', 'extra', '이미 모두 딱 떨어져서 뗄 자투리가 없어요.'));
+                else {
+                    ub.append(el('p', 'extra', R.loser != null
+                        ? `🎰 ${nameOf(R.loser)}님이 자투리 ${won(R.extra)}을 더 내요. 나머지는 ${S.unit.toLocaleString('ko-KR')}원 단위로 딱 떨어져요.`
+                        : `뽑힌 사람은 ${lo === hi ? won(lo) : `${won(lo)}~${won(hi)}`}을 더 내요. 사람마다 조금 달라요.`));
+                    const row = el('div', 'grid2');
+                    row.append(btn('btn', R.loser != null ? '🎰 다시 돌리기' : '🎰 룰렛 돌리기', () => spin('자투리는 누가 낼까요?', R.inIt, (id) => { S.loser = id; render(); }, (id) => `${nameOf(id)}님이 ${won(applyUnit(R.raw, S.unit, id).extra)} 더 내요!`)));
+                    if (R.loser != null) row.append(btn('btn ghost', '룰렛 취소', () => { S.loser = null; render(); }));
+                    ub.append(row);
                 }
             }
-            return balance;
+
+            const bb = $('balances');
+            bb.replaceChildren(...S.members.map((m) => {
+                const i = R.info.get(m.id);
+                const v = R.bals.get(m.id);
+                const r = el('div', 'bal');
+                const l = el('div', '', m.name);
+                l.append(el('small', '', `낸 돈 ${won(i.paid)} · 쓴 돈 ${won(i.used)}${R.loser === m.id && R.extra ? ` · 자투리 ${won(R.extra)}` : ''}`));
+                r.append(l, el('b', v > 0 ? 'plus' : v < 0 ? 'minus' : 'zero', v > 0 ? `${won(v)} 받기` : v < 0 ? `${won(-v)} 보내기` : '끝!'));
+                return r;
+            }));
         }
 
-        // 받을 사람과 보낼 사람을 큰 금액끼리 짝지어 송금 횟수를 줄인다.
-        function computeTransfers(balance) {
-            const creditors = members.filter(m => balance[m] > 0).map(m => ({ name: m, amt: balance[m] }));
-            const debtors = members.filter(m => balance[m] < 0).map(m => ({ name: m, amt: -balance[m] }));
-            creditors.sort((a, b) => b.amt - a.amt);
-            debtors.sort((a, b) => b.amt - a.amt);
-
-            const result = [];
-            let i = 0, j = 0;
-            while (i < debtors.length && j < creditors.length) {
-                const pay = Math.min(debtors[i].amt, creditors[j].amt);
-                if (pay > 0.5) result.push({ from: debtors[i].name, to: creditors[j].name, amount: pay });
-                debtors[i].amt -= pay;
-                creditors[j].amt -= pay;
-                if (debtors[i].amt <= 0.5) i++;
-                if (creditors[j].amt <= 0.5) j++;
-            }
-            return result;
-        }
-
-        let lastResult = null;
-
-        function calculate() {
-            const balBox = document.getElementById('balances');
-            const trBox = document.getElementById('transfers');
-            balBox.innerHTML = '';
-            trBox.innerHTML = '';
-            lastResult = null;
-
-            if (members.length < 2 || !expenses.length) {
-                const msg = document.createElement('div');
-                msg.className = 'empty';
-                msg.textContent = '참가자와 항목을 넣으면 여기에 결과가 나옵니다.';
-                balBox.appendChild(msg);
-                return;
-            }
-
-            const balance = computeBalances();
-            members.forEach(name => {
-                const row = document.createElement('div');
-                row.className = 'bal';
-                const who = document.createElement('span');
-                who.textContent = name;
-                const amt = document.createElement('span');
-                const v = balance[name];
-                amt.className = 'amt ' + (Math.abs(v) < 1 ? 'zero' : v > 0 ? 'plus' : 'minus');
-                amt.textContent = Math.abs(v) < 1 ? '정산 완료' : v > 0 ? `+${won10(v)} 받을 돈` : `−${won10(-v)} 낼 돈`;
-                row.append(who, amt);
-                balBox.appendChild(row);
+        // ── 룰렛 ──
+        const PAINT = ['#0b6e99', '#c2410c', '#15803d', '#7c3aed', '#be185d', '#a16207', '#0f766e', '#4338ca'];
+        let wheel = null;
+        function drawWheel(ids, turn) {
+            const g = $('wheel').getContext('2d');
+            const R = 280;
+            const a = (Math.PI * 2) / ids.length;
+            g.clearRect(0, 0, 560, 560);
+            g.save();
+            g.translate(R, R);
+            g.rotate(turn - Math.PI / 2);
+            ids.forEach((id, i) => {
+                // 마지막 칸이 첫 칸과 같은 색이 되지 않게
+                const c = i === ids.length - 1 && i % PAINT.length === 0 ? PAINT[3] : PAINT[i % PAINT.length];
+                g.beginPath();
+                g.moveTo(0, 0);
+                g.arc(0, 0, R - 4, i * a, (i + 1) * a);
+                g.closePath();
+                g.fillStyle = c;
+                g.fill();
+                g.strokeStyle = '#fff';
+                g.lineWidth = 4;
+                g.stroke();
+                g.save();
+                g.rotate((i + 0.5) * a);
+                g.fillStyle = '#fff';
+                g.textAlign = 'right';
+                g.textBaseline = 'middle';
+                g.font = `800 ${ids.length > 12 ? 24 : 34}px Pretendard, sans-serif`;
+                g.fillText(nameOf(id), R - 24, 0, 190);
+                g.restore();
             });
+            g.restore();
+        }
 
-            const transfers = computeTransfers(balance);
-            if (!transfers.length) {
-                const msg = document.createElement('div');
-                msg.className = 'empty';
-                msg.textContent = '주고받을 돈이 없습니다.';
-                trBox.appendChild(msg);
-            }
-            transfers.forEach(t => {
-                const row = document.createElement('div');
-                row.className = 'transfer';
-                const from = document.createElement('span');
-                from.textContent = t.from;
-                const arrow = document.createElement('span');
-                arrow.className = 'arrow';
-                arrow.textContent = '→';
-                const to = document.createElement('span');
-                to.textContent = t.to;
-                const money = document.createElement('span');
-                money.className = 'money';
-                money.textContent = won10(t.amount);
-                row.append(from, arrow, to, money);
-                trBox.appendChild(row);
+        function spin(title, ids, done, say) {
+            const back = document.activeElement;
+            wheel = { ids: [...ids], done, say, turn: 0, raf: 0, back };
+            $('wheel-title').textContent = title;
+            $('wheel-say').textContent = '';
+            $('wheel-go').textContent = '돌리기';
+            $('wheel-go').disabled = false;
+            $('wheel-go').onclick = goWheel;
+            $('wheel-bg').hidden = false;
+            drawWheel(wheel.ids, 0);
+            $('wheel-go').focus();
+        }
+
+        function closeWheel() {
+            if (!wheel) return;
+            cancelAnimationFrame(wheel.raf);
+            clearTimeout(wheel.timer);
+            const w = wheel;
+            wheel = null;
+            $('wheel-bg').hidden = true;
+            if (w.back?.isConnected) w.back.focus();
+        }
+
+        function pickRandom(n) {
+            const lim = Math.floor(2 ** 32 / n) * n;
+            const b = new Uint32Array(1);
+            do crypto.getRandomValues(b); while (b[0] >= lim);
+            return b[0] % n;
+        }
+
+        function goWheel() {
+            const w = wheel;
+            const n = w.ids.length;
+            const a = (Math.PI * 2) / n;
+            const win = pickRandom(n);
+            // 위쪽 화살표가 뽑힌 칸의 안쪽을 가리키게 (칸 가장자리는 피한다)
+            const end = Math.PI * 2 * 6 - (win + 0.2 + Math.random() * 0.6) * a;
+            const ms = reduced() ? 0 : 3600;
+            $('wheel-go').disabled = true;
+            let shown = false;
+            const finish = () => {
+                if (shown || wheel !== w) return;
+                shown = true;
+                drawWheel(w.ids, end);
+                $('wheel-say').textContent = `🎉 ${w.say(w.ids[win])}`;
+                $('wheel-go').disabled = false;
+                $('wheel-go').textContent = '이대로 정하기';
+                $('wheel-go').onclick = () => { closeWheel(); w.done(w.ids[win]); };
+                if ('vibrate' in navigator && ms) try { navigator.vibrate(120); } catch { /* 무시 */ }
+            };
+            const t0 = performance.now();
+            const step = (t) => {
+                const k = Math.min(1, Math.max(0, (t - t0) / (ms || 1)));
+                if (wheel !== w || shown) return;
+                if (k >= 1) return finish();
+                drawWheel(w.ids, end * (1 - (1 - k) ** 4));
+                w.raf = requestAnimationFrame(step);
+            };
+            if (ms) w.raf = requestAnimationFrame(step);
+            w.timer = setTimeout(finish, ms + 200);   // 화면이 가려져 그림이 멈춰도 결과는 나온다
+        }
+
+        // ── 4. 알리기 ──
+        // 링크에는 짧게 담는다: [이름, 단위, 자투리 낼 사람, 사람들, 지출들]
+        function toHash() {
+            const pack = [S.title, S.unit, S.loser, S.members.map((m) => [m.id, m.name, m.bank, m.acct, m.kakao]), S.items.map((e) => [e.id, e.name, e.pays, e.who, e.sole])];
+            const bytes = new TextEncoder().encode(JSON.stringify(pack));
+            let bin = '';
+            bytes.forEach((b) => { bin += String.fromCharCode(b); });
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+        function fromHash(h) {
+            try {
+                const bin = atob(h.replace(/-/g, '+').replace(/_/g, '/'));
+                const [title, unit, loser, ms, es] = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+                const d = cleanState({ title, unit, loser, members: ms.map(([id, name, bank, acct, kakao]) => ({ id, name, bank, acct, kakao })), items: es.map(([id, name, pays, who, sole]) => ({ id, name, pays, who, sole })) });
+                return isEmpty(d) ? null : d;
+            } catch { return null; }
+        }
+
+        function resultText() {
+            const R = settle();
+            const lines = [`🧾 ${S.title || '정산'} 결과 (${S.members.length}명, 모두 ${won(S.items.reduce((s, e) => s + itemTotal(e), 0))})`, ''];
+            S.items.forEach((e) => lines.push(`· ${e.name} ${won(itemTotal(e))} (${e.pays.map((p) => nameOf(p[0])).join(', ')} 냄${e.sole != null ? `, 🎰 ${nameOf(e.sole)} 쏨` : `, ${e.who.length}명`})`));
+            lines.push('', '💸 이렇게 보내 주세요');
+            if (!R.sends.length) lines.push('주고받을 돈이 없어요!');
+            R.sends.forEach((t) => lines.push(`${nameOf(t.from)} → ${nameOf(t.to)} ${won(t.amount)}`));
+            const acc = [...new Set(R.sends.map((t) => t.to))].map((id) => S.members.find((m) => m.id === id)).filter((m) => m.acct || m.kakao);
+            if (acc.length) { lines.push('', '💳 계좌'); acc.forEach((m) => lines.push(`${m.name}: ${[acctText(m), m.kakao].filter(Boolean).join(' / ')}`)); }
+            if (R.loser != null && R.extra) lines.push('', `🎰 자투리 ${won(R.extra)}은 ${nameOf(R.loser)}님이 내요`);
+            return lines.join('\n');
+        }
+
+        function receiptCanvas() {
+            const R = settle();
+            const W = 1080;
+            const L = 90;
+            const rows = [];
+            const put = (h, fn) => rows.push([h, fn]);
+            const font = (g, w, px) => { g.font = `${w} ${px}px Pretendard, sans-serif`; };
+            const fit = (g, text, max) => {
+                if (g.measureText(text).width <= max) return text;
+                const ch = [...text];
+                while (ch.length && g.measureText(ch.join('') + '…').width > max) ch.pop();
+                return ch.join('') + '…';
+            };
+            const pair = (l, r, w = 700, px = 40, color = '#141a2a') => put(px * 1.65, (g, y) => {
+                g.fillStyle = color;
+                font(g, 800, px);
+                const rw = g.measureText(r).width;
+                g.textAlign = 'right';
+                g.fillText(r, W - L, y + px);
+                g.textAlign = 'left';
+                font(g, w, px);
+                g.fillText(fit(g, l, W - L * 2 - rw - 30), L, y + px);
             });
+            const note = (t) => put(48, (g, y) => { g.textAlign = 'left'; g.fillStyle = '#566173'; font(g, 500, 30); g.fillText(fit(g, t, W - L * 2), L, y + 30); });
+            const dash = () => put(64, (g, y) => { g.strokeStyle = '#aab3c2'; g.lineWidth = 3; g.setLineDash([14, 12]); g.beginPath(); g.moveTo(L, y + 28); g.lineTo(W - L, y + 28); g.stroke(); g.setLineDash([]); });
+            const mid = (t, w, px, c) => put(px * 1.5, (g, y) => { g.textAlign = 'center'; g.fillStyle = c; font(g, w, px); g.fillText(fit(g, t, W - L * 2), W / 2, y + px); });
+            const d = new Date();
+            mid(S.title || '우리 모임 정산', 800, 64, '#141a2a');
+            mid(`${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. · ${S.members.length}명`, 500, 32, '#566173');
+            dash();
+            S.items.forEach((e) => {
+                pair(e.name, won(itemTotal(e)));
+                note(`${e.pays.map((p) => nameOf(p[0])).join(', ')} 냄 · ${e.sole != null ? `🎰 ${nameOf(e.sole)} 쏨` : e.who.length === S.members.length ? '모두' : e.who.map(nameOf).join(', ')}`);
+            });
+            dash();
+            pair('합계', won(S.items.reduce((s, e) => s + itemTotal(e), 0)), 800, 48);
+            dash();
+            mid('이렇게 보내면 끝!', 800, 44, '#0a5a7e');
+            if (!R.sends.length) mid('주고받을 돈이 없어요', 700, 38, '#141a2a');
+            R.sends.forEach((t) => { pair(`${nameOf(t.from)} → ${nameOf(t.to)}`, won(t.amount), 800, 44); const m = S.members.find((x) => x.id === t.to); if (m.acct) note(acctText(m)); });
+            if (R.loser != null && R.extra) { dash(); mid(`🎰 자투리 ${won(R.extra)}은 ${nameOf(R.loser)}님이!`, 800, 38, '#b45309'); }
+            put(20, () => {});
+            mid('미니게임 천국 · 더치페이 정산기', 500, 26, '#566173');
 
-            lastResult = { balance, transfers };
+            const top = 110;
+            const H = Math.ceil(rows.reduce((s, r) => s + r[0], 0) + top + 100);
+            const cv = el('canvas');
+            cv.width = W;
+            cv.height = H;
+            const g = cv.getContext('2d');
+            g.fillStyle = '#dfe5ee';
+            g.fillRect(0, 0, W, H);
+            // 위아래가 톱니 모양인 종이
+            g.fillStyle = '#fff';
+            g.beginPath();
+            g.moveTo(40, 60);
+            for (let i = 0; i < 25; i++) { g.lineTo(40 + (i + 0.5) * 40, 40); g.lineTo(40 + (i + 1) * 40, 60); }
+            for (let i = 25; i > 0; i--) { g.lineTo(40 + i * 40, H - 60); g.lineTo(40 + (i - 0.5) * 40, H - 40); }
+            g.lineTo(40, H - 60);
+            g.closePath();
+            g.fill();
+            let y = top;
+            rows.forEach(([h, fn]) => { fn(g, y); y += h; });
+            return cv;
         }
 
-        function copyResult() {
-            if (!lastResult || !lastResult.transfers.length) {
-                return gameAlert('먼저 참가자와 항목을 넣어 주세요.');
-            }
-            const total = expenses.reduce((s, e) => s + e.amount, 0);
-            const lines = lastResult.transfers
-                .map(t => `· ${t.from} → ${t.to}  ${won10(t.amount)}`);
-            const text =
-                `🧾 정산 결과 (총 ${won(total)}, ${members.length}명)\n\n` +
-                lines.join('\n') +
-                `\n\n위 대로 보내면 정산이 끝납니다.`;
-
-            navigator.clipboard.writeText(text)
-                .then(() => gameAlert('결과를 복사했습니다. 단톡방에 붙여넣어 보세요!'))
-                .catch(() => gameAlert('복사에 실패했습니다. 화면을 직접 캡처해 주세요.'));
+        // ── 그리기 ──
+        function render() {
+            save();
+            renderMembers();
+            const two = S.members.length > 1;
+            $('spend').hidden = !two;
+            if (two) { renderForm(); renderItems(); }
+            const ready = two && S.items.length > 0;
+            $('result').hidden = !ready;
+            $('share').hidden = !ready;
+            if (ready) renderResult();
+            $('reset').hidden = isEmpty(S);
+            if ($('title').value !== S.title) $('title').value = S.title;
         }
 
-        onMembersChange();
+        function open(d) { document.querySelector('.toast')?.remove(); S = d; openId = null; freshForm(); render(); }
 
-        const membersInput = document.getElementById('members');
-        const roster = Roster.attach({
-            input: membersInput,
-            get: parseMembers,
-            set: (names) => {
-                // 이미 적은 지출에 들어 있는 사람을 빼면 그 지출까지 지워지므로, 그 사람은 남겨 둔다
-                const used = new Set(expenses.flatMap(e => [e.payer, ...e.sharers]));
-                const kept = members.filter(m => used.has(m) && !names.includes(m));
-                membersInput.value = [...kept, ...names].join('\n');
-                onMembersChange();
-                if (kept.length) gameAlert(`${kept.join(', ')} 님은 이미 적은 지출에 들어 있어 그대로 두었어요.`);
+        $('member-form').onsubmit = (e) => { e.preventDefault(); const v = $('member-in').value; $('member-in').value = ''; if (v.trim()) addMembers(v); $('member-in').focus(); };
+        // 한 줄 입력칸은 붙여 넣은 줄바꿈을 지워 버리므로 직접 받아서 나눈다
+        $('member-in').addEventListener('paste', (e) => {
+            const t = e.clipboardData?.getData('text') || '';
+            if (!/[,，\n\r\t]/.test(t.trim())) return;
+            e.preventDefault();
+            addMembers(`${$('member-in').value}${t}`);
+            $('member-in').value = '';
+        });
+        $('sample').onclick = () => open({
+            title: '겨울 여행', unit: 1, loser: null, done: [],
+            members: ['지훈', '서연', '민수', '하늘', '도윤'].map((name, i) => ({ id: i + 1, name, bank: '', acct: '', kakao: '' })),
+            items: [
+                { id: 1, name: '1차 고깃집', pays: [[1, 142000]], who: [1, 2, 3, 4, 5], sole: null },
+                { id: 2, name: '2차 이자카야', pays: [[2, 87000]], who: [1, 2, 3, 5], sole: null },
+                { id: 3, name: '장보기', pays: [[3, 30000], [4, 23500]], who: [1, 2, 3, 4, 5], sole: null }
+            ]
+        });
+        $('item-name').oninput = (e) => { form.name = e.target.value; };
+        $('item-name').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('item-amount').focus(); } };
+        $('item-amount').oninput = (e) => { form.amount = digits(e.target.value); e.target.value = comma(form.amount); renderEach(); };
+        $('item-amount').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveItem(); } };
+        $('save-item').onclick = saveItem;
+        $('cancel-edit').onclick = () => { freshForm(); render(); };
+        $('title').oninput = (e) => { S.title = e.target.value.replace(/\s+/g, ' ').trimStart(); save(); };
+        $('copy-text').onclick = () => copy(resultText(), '복사했어요. 단톡방에 붙여 넣으세요');
+        $('copy-link').onclick = () => copy(`${location.origin}${location.pathname}#s=${toHash()}`, '정산표 링크를 복사했어요');
+        $('save-img').onclick = async () => {
+            const b = $('save-img');
+            b.disabled = true;
+            try {
+                await document.fonts?.ready;
+                const blob = await new Promise((r) => receiptCanvas().toBlob(r, 'image/png'));
+                if (!blob) throw new Error('blob');
+                const how = await saveToGallery(blob, `정산-${todayKey()}.png`);
+                if (how === 'downloaded') toast('영수증 그림을 저장했어요');
+            } catch { gameAlert('그림을 만들지 못했어요. 글로 복사를 써 주세요.'); }
+            b.disabled = false;
+        };
+        $('reset').onclick = () => {
+            const old = S;
+            store(PREV, old);
+            showCame(false);
+            open(blank());
+            scrollTo({ top: 0 });
+            toast('비웠어요', '되돌리기', () => open(old));
+        };
+        $('wheel-close').onclick = closeWheel;
+        $('wheel-bg').onclick = (e) => { if (e.target === $('wheel-bg')) closeWheel(); };
+        document.addEventListener('keydown', (e) => {
+            if (!wheel) return;
+            if (e.key === 'Escape') closeWheel();
+            if (e.key === 'Tab') {   // 룰렛 창 안에서만 옮겨 다니게
+                const list = [$('wheel-go'), $('wheel-close')].filter((b) => !b.disabled);
+                e.preventDefault();
+                list[(list.indexOf(document.activeElement) + 1) % list.length].focus();
             }
         });
+
+        const hasCame = () => { try { return localStorage.getItem(CAME) === '1'; } catch { return false; } };
+        function showCame(on, mine = false) {
+            $('came').hidden = !on;
+            $('came-back').hidden = !mine;
+            try { if (on && mine) localStorage.setItem(CAME, '1'); else localStorage.removeItem(CAME); } catch { /* 무시 */ }
+        }
+        $('came-back').onclick = () => { const mine = load(PREV); showCame(false); if (mine) open(mine); };
+
+        // 받은 링크(#s=…)로 열기. 쓰던 내 정산표가 있으면 따로 남겨 두고 돌아갈 수 있게 한다.
+        function openLink() {
+            const h = location.hash.match(/^#s=([\w-]+)/);
+            if (!h) return false;
+            const got = fromHash(h[1]);
+            history.replaceState(null, '', location.pathname + location.search);   // 고친 뒤 새로고침해도 처음으로 돌아가지 않게
+            if (!got) { gameAlert('링크가 잘렸거나 읽을 수 없어요. 링크를 다시 받아 주세요.'); return false; }
+            if (isEmpty(S)) showCame(true, false);
+            else if (JSON.stringify(cleanState({ ...S, done: [] })) === JSON.stringify(got)) got.done = S.done;   // 내가 보던 것과 같은 정산표
+            else {
+                if (!hasCame()) store(PREV, S);   // 받은 것을 보다가 또 다른 링크를 열어도 내 것은 그대로
+                showCame(true, true);
+            }
+            open(got);
+            return true;
+        }
+        addEventListener('hashchange', openLink);
+        if (!openLink()) { open(S); if (hasCame() && !isEmpty(load(PREV))) showCame(true, true); }
     </script>
 </body>
 
