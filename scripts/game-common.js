@@ -344,6 +344,38 @@ function saveBestRecord(key, value, lowerIsBetter = true) {
     return better;
 }
 
+// ── 판 위에 겹치는 시작 버튼 ────────────────────────────────
+// 폰에서는 판 아래의 시작 버튼이 화면 밖에 있을 때가 많다. 판 위를 바로 눌러 시작하게 한다.
+//   const cover = createStartCover(판을 감싼 요소, startGame);
+//   시작할 때 cover.hide(), 끝나면 cover.show('다시 하기', '이번 점수 12점')
+function createStartCover(host, onStart, label = '게임 시작') {
+    host.classList.add('start-host');
+    const cover = document.createElement('button');
+    cover.type = 'button';
+    cover.className = 'start-cover';
+    const note = document.createElement('span');
+    const text = document.createElement('span');
+    text.className = 'start-cover-label';
+    cover.append(note, text);
+    host.append(cover);
+    let readyAt = 0;
+    const show = (nextLabel = label, message = '') => {
+        text.textContent = nextLabel;
+        note.textContent = message;
+        note.hidden = !message;
+        cover.hidden = false;
+        // 판을 연달아 누르던 손가락이 끝나자마자 다시 시작하지 않게 잠깐 막는다
+        readyAt = message ? performance.now() + 800 : 0;
+    };
+    const hide = () => { cover.hidden = true; };
+    cover.addEventListener('click', () => {
+        if (performance.now() < readyAt) return;
+        onStart();
+    });
+    show();
+    return { show, hide };
+}
+
 // ── 오늘의 도전 ────────────────────────────────────────────
 // 허브(daily-challenge)가 "이 게임을 오늘 실제로 끝냈는지" 알아야 하는데,
 // 게임마다 페이지가 따로라 상태를 공유할 방법이 없다. 그래서 각 게임이
@@ -449,6 +481,7 @@ function injectRulesStyles() {
 .game-alert-box{max-width:360px;text-align:center}
 .game-alert-text{margin:4px 0 8px;font-size:1.05rem;line-height:1.65;color:var(--text,#141a2a);white-space:pre-line}
 @media (max-width:480px){.rules-box{padding:20px}.rules-fab{right:12px;bottom:12px}}
+@media (max-width:768px){.rules-fab.rules-fab-up{bottom:calc(84px + env(safe-area-inset-bottom))}}
 `;
     document.head.appendChild(style);
 }
@@ -472,6 +505,12 @@ function initRulesPanel() {
     openBtn.className = 'rules-fab';
     openBtn.setAttribute('aria-label', '게임 규칙 보기');
     openBtn.textContent = '?';
+
+    // 아래에 붙은 시작 버튼(.start-sticky)이 보이는 동안에는 겹치지 않게 그 위로 비켜난다
+    const sticky = document.querySelector('.start-sticky');
+    if (sticky && 'ResizeObserver' in window) {
+        new ResizeObserver(() => openBtn.classList.toggle('rules-fab-up', sticky.offsetHeight > 0)).observe(sticky);
+    }
 
     const overlay = document.createElement('div');
     overlay.className = 'rules-overlay';
