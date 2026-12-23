@@ -5,10 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>골목 카페 운영기 - 미니게임 천국</title>
-    <meta name="description" content="상권을 고르고 메뉴·가격·투자를 정하는 30일 경영 시뮬레이션">
+    <meta name="description" content="할 때마다 달라지는 시작 조건과 제안, 단골 이야기로 꾸려 가는 30일 카페 경영 시뮬레이션">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <script src="../scripts/game-common.js?v=d8237453"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
     <link rel="stylesheet" href="../styles/game-common.css?v=2187f848">
     <style>
         :root {
@@ -86,6 +87,7 @@
         .card h2 { font-size: 1.02rem; margin-bottom: 4px; }
         .card .hint { color: var(--muted); font-size: .79rem; line-height: 1.6; margin-bottom: 12px; }
 
+        [hidden] { display: none !important; }
         .screen { display: none; }
         .screen.active { display: block; }
 
@@ -93,10 +95,10 @@
            한 줄에 다 넣으면 좁은 화면에서 "아메리카/노"처럼 이름이 접힌다. */
         .menu-row {
             display: grid;
-            grid-template-columns: auto auto 1fr;
+            grid-template-columns: auto auto 1fr auto;
             grid-template-areas:
-                "toggle icon name"
-                "cost   cost price";
+                "toggle icon name name"
+                "cost   cost cost price";
             align-items: center;
             column-gap: 10px;
             row-gap: 6px;
@@ -235,6 +237,7 @@
 
         .place-bar {
             display: flex;
+            align-items: center;
             justify-content: space-between;
             gap: 10px;
             padding: 9px 14px;
@@ -267,6 +270,54 @@
         .district-row .ddesc { font-size: .79rem; color: var(--muted); line-height: 1.6; }
         .district-row .dstat { font-size: .72rem; color: var(--accent-ink); margin-top: 7px; }
 
+        #today-event p + p, #today-event strong + p { margin-top: 4px; }
+
+        .goal-bar { color: var(--muted); background: var(--panel); border-color: var(--border); }
+        .goal-bar span:last-child { text-align: right; }
+
+        .plus-line, .minus-line { font-size: .8rem; line-height: 1.6; }
+        .plus-line { color: var(--ok); }
+        .minus-line { color: var(--bad); }
+
+        .week-card { border-color: rgba(217, 164, 65, .5); }
+        .week-best { font-size: .79rem; font-weight: 700; color: var(--accent-ink); }
+
+        .offer-emoji { font-size: 2.6rem; text-align: center; margin-bottom: 6px; }
+        #offer-text { font-size: .92rem; color: var(--text); }
+
+        .found {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            margin-bottom: 6px;
+            border-radius: 12px;
+            background: var(--accent-soft);
+            color: var(--accent-ink);
+            font-size: .86rem;
+            font-weight: 700;
+        }
+
+        .found .tag { font-size: .7rem; font-weight: 600; flex-shrink: 0; }
+
+        .book-group { font-size: .82rem; color: var(--muted); margin: 14px 0 8px; }
+        .book-icon { font-size: 1.5rem; width: 32px; text-align: center; }
+        .up-row.locked .name { color: var(--muted); }
+
+        .quit {
+            display: block;
+            margin: 14px auto 0;
+            padding: 10px 14px;
+            border: none;
+            background: none;
+            color: var(--muted);
+            font-family: inherit;
+            font-size: .8rem;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
         .ending { text-align: center; padding: 26px 20px; }
         .ending .grade { font-size: 2.4rem; font-weight: 900; color: var(--accent-ink); margin: 8px 0; }
     </style>
@@ -278,27 +329,55 @@
     <p class="sub">30일 동안 메뉴와 가격을 정하며 가게를 키워보세요</p>
 
     <div class="wrap">
-        <div class="place-bar" id="place-bar" style="display:none"></div>
-        <div class="hud">
+        <div class="place-bar" id="place-bar" hidden></div>
+        <div class="hud" id="hud" hidden>
             <div><span class="label">일차</span><span class="value" id="hud-day">1</span></div>
             <div><span class="label">현금(원)</span><span class="value" id="hud-cash">0</span></div>
             <div><span class="label">평판</span><span class="value" id="hud-rep">0</span></div>
             <div><span class="label">단골</span><span class="value" id="hud-reg">0</span></div>
         </div>
+        <div class="place-bar goal-bar" id="goal-bar" hidden></div>
 
-        <!-- 아침: 준비 -->
-        <!-- 시작: 상권 고르기 -->
+        <!-- 시작: 조건 카드 고르기 -->
         <div class="screen active" id="screen-start">
             <div class="card">
-                <h2>어디에 가게를 열까요?</h2>
-                <p class="hint">상권마다 오는 손님이 다릅니다. 잘 팔리는 메뉴도, 받을 수 있는 값도 달라집니다. 한 번 정하면 30일 동안 바꿀 수 없습니다.</p>
-                <div id="district-list"></div>
+                <h2>어떤 가게로 시작할까요?</h2>
+                <p class="hint">판마다 다른 카드 3장이 나옵니다. 하나를 고르면 30일 동안 이어집니다.</p>
+                <div id="card-list"></div>
             </div>
+            <div class="card week-card">
+                <h2 id="week-title"></h2>
+                <p class="hint" id="week-text" style="margin-bottom:6px"></p>
+                <p class="week-best" id="week-best"></p>
+                <button class="btn" onclick="startWeek()">이번 주 도전하기</button>
+            </div>
+            <button class="btn ghost" id="book-count" onclick="showBook()">엔딩 도감</button>
         </div>
 
-        <!-- 제안 이벤트 -->
+        <!-- 시작: 상권 고르기 -->
+        <div class="screen" id="screen-district">
+            <div class="card">
+                <h2 id="district-title"></h2>
+                <p class="hint">상권마다 오는 손님이 다릅니다. 잘 팔리는 메뉴도, 받을 수 있는 값도 달라집니다.</p>
+                <div id="district-list"></div>
+            </div>
+            <button class="btn ghost" onclick="renderStart()">카드 다시 고르기</button>
+        </div>
+
+        <!-- 엔딩 도감 -->
+        <div class="screen" id="screen-book">
+            <div class="card">
+                <h2 id="book-title">엔딩 도감</h2>
+                <p class="hint">한 판에서 여러 엔딩을 함께 볼 수 있습니다.</p>
+                <div id="book-list"></div>
+            </div>
+            <button class="btn ghost" onclick="renderStart()">돌아가기</button>
+        </div>
+
+        <!-- 제안과 단골 이야기 -->
         <div class="screen" id="screen-offer">
             <div class="card">
+                <div class="offer-emoji" id="offer-emoji"></div>
                 <h2 id="offer-title">제안</h2>
                 <p class="hint" id="offer-text"></p>
                 <button class="btn" id="offer-yes"></button>
@@ -306,17 +385,19 @@
             </div>
         </div>
 
+        <!-- 아침: 준비 -->
         <div class="screen" id="screen-plan">
-            <div class="event" id="today-event" style="display:none"></div>
+            <div class="event" id="today-event"></div>
 
             <div class="card">
                 <h2>오늘 팔 메뉴</h2>
-                <p class="hint">파는 메뉴를 켜고 가격을 정하세요. 비싸면 손님이 줄고, 싸면 남는 게 없습니다.</p>
+                <p class="hint">파는 메뉴를 켜고 가격을 정하세요. 비싸면 손님이 줄고, 싸면 남는 게 없습니다. 하루에 만드는 양이 정해져 있어 다 팔리면 품절입니다.</p>
                 <div id="menu-list"></div>
             </div>
 
             <button class="btn" onclick="openShop()">가게 열기</button>
-            <button class="btn ghost" onclick="showUpgrades()">설비 보기</button>
+            <button class="btn ghost" onclick="showUpgrades()">설비·효과 보기</button>
+            <button class="quit" onclick="quitRun(this)">이 판 그만두고 새로 시작</button>
         </div>
 
         <!-- 낮: 영업 결과 -->
@@ -331,11 +412,12 @@
                 <div class="stat-line"><span>매출</span><span class="v plus" id="r-sales">0</span></div>
                 <div class="stat-line"><span>재료비</span><span class="v minus" id="r-cost">0</span></div>
                 <div class="stat-line"><span>고정비 (임대·인건·준비비)</span><span class="v minus" id="r-fixed">0</span></div>
+                <div class="stat-line" id="row-debt" hidden><span>빚 갚기</span><span class="v minus" id="r-debt">0</span></div>
                 <div class="stat-line"><span>오늘 순이익</span><span class="v" id="r-profit">0</span></div>
                 <div class="stat-line"><span>평판 변화</span><span class="v" id="r-rep">0</span></div>
             </div>
 
-            <button class="btn" onclick="nextDay()">다음 날</button>
+            <button class="btn" id="next-btn" onclick="nextDay()">다음 날</button>
         </div>
 
         <!-- 설비 -->
@@ -344,6 +426,10 @@
                 <h2>설비 투자</h2>
                 <p class="hint">한 번 사면 계속 효과가 남습니다. 현금이 부족하면 살 수 없습니다.</p>
                 <div id="upgrade-list"></div>
+            </div>
+            <div class="card" id="effect-card">
+                <h2>지금 이어지는 효과</h2>
+                <div id="effect-list" style="margin-top:10px"></div>
             </div>
             <button class="btn ghost" onclick="showScreen('screen-plan')">돌아가기</button>
         </div>
@@ -354,12 +440,21 @@
                 <div style="font-size:2.6rem" id="end-emoji">🏆</div>
                 <div class="grade" id="end-grade"></div>
                 <p class="hint" id="end-desc" style="margin-bottom:14px"></p>
+                <p class="week-best" id="end-new" hidden>🏅 최고 기록 경신!</p>
+                <div class="stat-line"><span>점수</span><span class="v" id="end-score">0</span></div>
                 <div class="stat-line"><span>최종 자산</span><span class="v" id="end-cash">0</span></div>
                 <div class="stat-line"><span>최고 평판</span><span class="v" id="end-rep">0</span></div>
                 <div class="stat-line"><span>단골 수</span><span class="v" id="end-reg">0</span></div>
                 <div class="stat-line"><span>최고 기록</span><span class="v" id="end-best">-</span></div>
             </div>
-            <button class="btn" onclick="resetGame()">새로 시작</button>
+            <div class="card">
+                <h2>이번 판의 엔딩</h2>
+                <p class="hint" id="end-goal" style="margin:4px 0 0"></p>
+                <div id="end-found" style="margin-top:10px"></div>
+            </div>
+            <button class="btn" onclick="newGame()">새로 시작</button>
+            <button class="btn ghost" id="end-share" hidden>도전 결과 한 줄 복사</button>
+            <button class="btn ghost" onclick="showBook()">엔딩 도감</button>
         </div>
     </div>
 
@@ -368,16 +463,19 @@
  "title": "골목 카페 운영기",
  "players": "1인",
  "time": "약 30분",
- "goal": "상권을 고르고 30일 동안 카페를 운영해 자산과 평판을 최대한 키우세요.",
+ "goal": "시작 조건과 상권을 고르고 30일 동안 카페를 운영해 자산·평판·단골을 최대한 키우세요.",
  "steps": [
-  "먼저 상권(대학가·오피스가·주택가)을 고릅니다. 오는 손님이 달라서 정답도 달라집니다.",
+  "판마다 다르게 나오는 카드 3장 중 하나로 시작 조건을 정하고, 상권(대학가·오피스가·주택가)을 고릅니다.",
   "매일 아침 팔 메뉴를 켜고 가격을 정합니다. 켜 둔 메뉴는 안 팔려도 준비비가 나갑니다.",
   "가게를 열면 손님이 찾아옵니다. 손님마다 원하는 메뉴와 낼 수 있는 값이 다릅니다.",
   "영업이 끝나면 매출에서 재료비와 고정비를 뺀 순이익이 정산됩니다.",
-  "번 돈으로 설비를 사고, 중간에 오는 제안을 받거나 거절하며 30일을 버팁니다."
+  "번 돈으로 설비를 사고, 다섯 번 오는 제안을 받거나 거절하며 30일을 버팁니다. 앞에서 고른 것이 뒤에 다시 돌아오기도 합니다.",
+  "이름 있는 단골 세 명이 부탁을 해 옵니다. 두 번 모두 들어주면 이야기가 끝까지 이어집니다."
  ],
  "tips": [
   "상권마다 정답이 다릅니다. 대학가는 값에 민감하고, 오피스가는 값을 덜 따지며, 주택가는 오래 앉아 즐깁니다.",
+  "메뉴마다 하루에 만드는 양이 정해져 있습니다. 한 가지만 팔면 금방 품절되니 두세 가지를 섞으세요.",
+  "이번 주 도전은 월요일마다 바뀌고, 그 주에는 누구나 같은 조건으로 겨룹니다.",
   "회전율이 중요합니다. 커피는 빨리 빠져 자리를 더 쓸 수 있지만, 케이크·샌드위치는 손님이 오래 앉습니다.",
   "메뉴를 늘리면 손님이 더 오지만 준비비도 늘어납니다. 안 팔릴 메뉴는 꺼 두세요.",
   "값을 올리면 마진은 커지지만 \"비싸다\"는 평판이 돌아 단골이 떠납니다.",
@@ -388,15 +486,18 @@
 </script>
 
     <script>
+        // <sim> 화면 없이도 돌아가는 규칙만 모았다. 균형을 볼 때 이 부분만 떼어 자동으로 여러 판을 돌린다.
+
         // ── 데이터 ───────────────────────────────────────
         // prep = 그 메뉴를 열어 둔 날 나가는 준비비(재료 손질·폐기).
         // 팔리든 안 팔리든 나가므로, 상권에 안 맞는 메뉴를 켜 두면 손해다.
+        // make = 하루에 만들 수 있는 양. 한 메뉴만으로는 손님을 다 받지 못해 섞어 팔아야 한다.
         const MENUS = [
-            { id: 'americano', icon: '☕', name: '아메리카노', cost: 800,  base: 3000, prep: 1200, turn: 2.7, appeal: { student: 1.0, office: 1.2, cafe: 0.8 } },
-            { id: 'latte',     icon: '🥛', name: '카페라떼',   cost: 1300, base: 4500, prep: 1600, turn: 2.0, appeal: { student: 0.9, office: 1.1, cafe: 1.2 } },
-            { id: 'dessert',   icon: '🍰', name: '수제 케이크', cost: 2200, base: 6000, prep: 3500, turn: 1.3, appeal: { student: 0.6, office: 0.7, cafe: 1.6 } },
-            { id: 'sandwich',  icon: '🥪', name: '샌드위치',   cost: 2600, base: 6500, prep: 3800, turn: 1.45, appeal: { student: 1.3, office: 1.4, cafe: 0.5 } },
-            { id: 'ade',       icon: '🍋', name: '수제 에이드', cost: 1100, base: 4800, prep: 1600, turn: 2.2, appeal: { student: 1.4, office: 0.6, cafe: 1.0 } }
+            { id: 'americano', icon: '☕', name: '아메리카노', cost: 800,  base: 3000, prep: 1200, turn: 2.7, make: 30, appeal: { student: 1.0, office: 1.2, cafe: 0.8 } },
+            { id: 'latte',     icon: '🥛', name: '카페라떼',   cost: 1300, base: 4500, prep: 1600, turn: 2.0, make: 18, appeal: { student: 0.9, office: 1.1, cafe: 1.2 } },
+            { id: 'dessert',   icon: '🍰', name: '수제 케이크', cost: 2200, base: 6000, prep: 3500, turn: 1.3, make: 12, appeal: { student: 0.6, office: 0.7, cafe: 1.6 } },
+            { id: 'sandwich',  icon: '🥪', name: '샌드위치',   cost: 2600, base: 6500, prep: 3800, turn: 1.45, make: 13, appeal: { student: 1.3, office: 1.4, cafe: 0.5 } },
+            { id: 'ade',       icon: '🍋', name: '수제 에이드', cost: 1500, base: 4500, prep: 2600, turn: 1.9, make: 16, appeal: { student: 1.3, office: 0.55, cafe: 0.95 } }
         ];
 
         // 손님 유형. 값에 민감한 정도와 원하는 메뉴가 다르다.
@@ -406,8 +507,7 @@
             cafe:    { label: '카페러', priceSense: 0.9, budget: 11000 }
         };
 
-        // 상권. 판마다 정답이 달라지도록 만드는 가장 큰 장치다.
-        // 손님 구성이 다르면 잘 팔리는 메뉴도, 받을 수 있는 값도 달라진다.
+        // 상권. 손님 구성이 다르면 잘 팔리는 메뉴도, 받을 수 있는 값도 달라진다.
         const DISTRICTS = [
             {
                 id: 'univ', emoji: '🎓', name: '대학가',
@@ -429,6 +529,66 @@
             }
         ];
 
+        // 시작 조건(#212). 판을 시작할 때 3장이 나오고 1장을 고른다.
+        // 좋은 점과 나쁜 점을 함께 두어, 조건마다 잘 맞는 메뉴와 설비가 달라지게 한다.
+        // mod는 modsOf()에서 합친다. goal은 그 조건으로만 볼 수 있는 엔딩의 목표다.
+        const CARDS = [
+            {
+                id: 'inherit', emoji: '🏚️', name: '물려받은 낡은 가게',
+                good: '임대료 40% 쌈', bad: '평판 10에서 시작 · 자리 1석 적음',
+                mod: { rent: 0.6, seats: -1 }, start: { rep: 10 },
+                goal: { ending: '되살린 가게', text: '평판 80 넘기기', need: 80, now: (st) => st.bestRep, desc: '먼지 쌓였던 간판에 다시 불이 들어왔습니다.' }
+            },
+            {
+                id: 'loan', emoji: '🏦', name: '빚 내서 시작',
+                good: '현금 25만원 더 가지고 시작', bad: '7일마다 9만원씩 네 번 갚기',
+                mod: {}, start: { cash: 400000 }, debt: 90000,
+                goal: { ending: '빚 없는 아침', text: '빚을 다 갚고 현금 100만원 넘기기', need: 1000000, now: (st) => (st.day > 28 ? st.cash : Math.min(st.cash, 999999)), desc: '마지막 상환 문자가 왔습니다. 오늘 커피는 유난히 답니다.' }
+            },
+            {
+                id: 'patissier', emoji: '🍰', name: '디저트 장인',
+                good: '케이크를 두 배 넘게 만들고 인기 40% 높음 · 원가 20% 낮음', bad: '커피 인기 20% 낮음',
+                mod: { appeal: { dessert: 1.4, americano: 0.8, latte: 0.8 }, cost: { dessert: 0.8 }, menuTurn: { dessert: 1.3 }, make: { dessert: 2.2 } }, start: { open: ['latte', 'dessert', 'ade'] },
+                goal: { ending: '케이크 명인', text: '케이크 350개 팔기', need: 350, now: (st) => st.sold.dessert, desc: '생일마다 이 골목을 찾는 사람들이 생겼습니다.' }
+            },
+            {
+                id: 'roaster', emoji: '🫘', name: '원두 볶는 집',
+                good: '커피를 60% 더 만들고 인기 25% 높음 · 원가 25% 낮음', bad: '다른 메뉴 인기 25% 낮음',
+                mod: { appeal: { americano: 1.25, latte: 1.25, dessert: 0.75, sandwich: 0.75, ade: 0.75 }, cost: { americano: 0.75, latte: 0.75 }, make: { americano: 1.6, latte: 1.6 } }, start: { open: ['americano', 'latte'] },
+                goal: { ending: '커피 향 골목', text: '커피 900잔 팔기', need: 900, now: (st) => st.sold.americano + st.sold.latte, desc: '골목 어귀부터 볶은 원두 향이 납니다.' }
+            },
+            {
+                id: 'tiny', emoji: '🥡', name: '포장 전문 작은 가게',
+                good: '회전 60% 빠름 · 임대료 20% 쌈', bad: '자리 5석 적음 · 단골이 절반만 붙음',
+                mod: { seats: -5, turn: 1.6, rent: 0.8, regular: 0.5 }, start: {},
+                goal: { ending: '번개 카페', text: '하루에 55명 받기', need: 55, now: (st) => st.maxServed, desc: '줄은 길어도 금방 줄어듭니다.' }
+            },
+            {
+                id: 'study', emoji: '📚', name: '조용한 공부 카페',
+                good: '자리 7석 많음 · 손님이 값을 30% 덜 따짐', bad: '회전 25% 느림',
+                mod: { seats: 7, turn: 0.75, sense: 0.7 }, start: {},
+                goal: { ending: '골목의 서재', text: '하루 매출 24만원 넘기기', need: 240000, now: (st) => st.maxSales, desc: '책장 넘기는 소리가 음악보다 좋은 가게입니다.' }
+            },
+            {
+                id: 'famous', emoji: '📺', name: '방송에 나온 가게',
+                good: '평판 65에서 시작', bad: '기대가 커서 평판이 매일 1.5씩 깎임',
+                mod: { rep: -1.5 }, start: { rep: 65 },
+                goal: { ending: '반짝이 아니었다', text: '마지막 날까지 평판 70 넘게 지키기', need: 70, now: (st) => (st.day > TOTAL_DAYS ? st.rep : Math.min(st.rep, 69)), desc: '방송은 끝났지만 줄은 그대로입니다.' }
+            },
+            {
+                id: 'native', emoji: '🏘️', name: '동네 토박이',
+                good: '단골 10명으로 시작 · 단골을 50명까지', bad: '지나가는 손님 12% 적음',
+                mod: { visit: 0.88, maxReg: 20 }, start: { regulars: 10 },
+                goal: { ending: '골목 사랑방', text: '단골 45명 모으기', need: 45, now: (st) => st.regulars, desc: '문을 열면 이름부터 부르는 사이가 되었습니다.' }
+            },
+            {
+                id: 'fruit', emoji: '🍊', name: '과일가게 옆자리',
+                good: '에이드를 두 배 넘게 만들고 인기 30% 높음 · 원가 40% 낮음', bad: '아메리카노 인기 30% 낮음 · 샌드위치 준비비 두 배',
+                mod: { appeal: { ade: 1.3, americano: 0.7 }, cost: { ade: 0.6 }, make: { ade: 2.2 }, prep: { sandwich: 2 } }, start: { open: ['latte', 'ade'] },
+                goal: { ending: '에이드 맛집', text: '에이드 600잔 팔기', need: 600, now: (st) => st.sold.ade, desc: '한겨울에도 에이드를 찾는 손님이 줄을 섭니다.' }
+            }
+        ];
+
         // 요일. 주말에는 카페러가 늘고 직장인이 빠진다.
         const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -446,114 +606,427 @@
         }
 
         const UPGRADES = [
-            { id: 'grinder', name: '좋은 그라인더', price: 75000,  desc: '커피 품질이 올라 평판이 매일 조금씩 오릅니다', effect: '평판 +1/일' },
-            { id: 'seats',   name: '좌석 6석 추가', price: 120000,  desc: '자리 부족으로 손님을 돌려보내는 일이 줄어듭니다', effect: '수용 +6' },
-            { id: 'sign',    name: '골목 간판',     price: 65000,  desc: '지나가던 사람이 더 들어옵니다', effect: '방문 +15%' },
-            { id: 'part',    name: '알바 채용',     price: 95000,  desc: '대기 줄이 줄지만 인건비가 늘어납니다', effect: '수용 +5 · 고정비 +1.2만/일' },
-            { id: 'oven',    name: '제빵 오븐',     price: 130000,  desc: '디저트 원가가 내려가고 더 잘 팔립니다', effect: '디저트 원가 -30%' }
+            { id: 'grinder', name: '좋은 그라인더', price: 75000,  desc: '커피 품질이 올라 평판이 매일 조금씩 오릅니다', effect: '평판 +1/일', mod: { rep: 1 } },
+            { id: 'seats',   name: '좌석 6석 추가', price: 120000,  desc: '자리 부족으로 손님을 돌려보내는 일이 줄어듭니다', effect: '수용 +6', mod: { seats: 6 } },
+            { id: 'sign',    name: '골목 간판',     price: 65000,  desc: '지나가던 사람이 더 들어옵니다', effect: '방문 +15%', mod: { visit: 1.15 } },
+            { id: 'part',    name: '알바 채용',     price: 95000,  desc: '줄이 줄고 메뉴도 더 만들지만 인건비가 늘어납니다', effect: '수용 +5 · 만드는 양 +25% · 고정비 +1.2만/일', mod: { seats: 5, fixed: 12000, make: { americano: 1.25, latte: 1.25, dessert: 1.25, sandwich: 1.25, ade: 1.25 } } },
+            { id: 'oven',    name: '제빵 오븐',     price: 130000,  desc: '케이크 원가가 내려가고 더 많이, 더 잘 팔립니다', effect: '케이크 원가 -30%, 하루 6개 더', mod: { cost: { dessert: 0.7 }, appeal: { dessert: 1.25 }, make: { dessert: 1.5 } } }
         ];
+
+        // 제안이나 단골 이야기로 얻는 지속 효과. label은 '계속되는 효과'에 보여 준다.
+        const PERKS = {
+            beans:    { label: '☕ 원두 대량 계약 · 커피 원가 -25%', mod: { cost: { americano: 0.75, latte: 0.75 } } },
+            stale:    { label: '🫘 묵은 원두 · 커피 인기 -12%', mod: { appeal: { americano: 0.88, latte: 0.88 } } },
+            delivery: { label: '🛵 배달앱 · 자리가 없어도 주문을 받음', mod: {} },
+            lease:    { label: '📜 장기 계약 · 임대료 -20%', mod: { rent: 0.8 } },
+            truce:    { label: '🎏 골목 축제 · 방문 +12%', mod: { visit: 1.12 } },
+            music:    { label: '🎶 음악 트는 가게 · 방문 +12%, 회전 -2%', mod: { visit: 1.12, turn: 0.98 } },
+            outlet:   { label: '🔌 콘센트 자리 · 단골 붙는 속도 두 배, 회전 -2%', mod: { regular: 2, turn: 0.98 } },
+            tumbler:  { label: '🥤 텀블러 할인 · 평판 +1/일, 매출 -2%', mod: { rep: 1, sales: 0.98 } },
+            broken:   { label: '🔧 말썽인 커피머신 · 커피 인기 -15%', mod: { appeal: { americano: 0.85, latte: 0.85 } } },
+            baking:   { label: '👩‍🍳 케이크 수업 · 케이크 인기 +20%', mod: { appeal: { dessert: 1.2 } } },
+            chairs:   { label: '🪑 중고 의자 · 자리 +4', mod: { seats: 4 } },
+            lunch:    { label: '🥪 점심 배달 약속 · 샌드위치 인기 +20%, 하루 5개 더', mod: { appeal: { sandwich: 1.2 }, make: { sandwich: 1.4 } } },
+            corner:   { label: '✏️ 지우의 구석 자리 · 회전 -3%', mod: { turn: 0.97 } },
+            writer:   { label: '📖 소설에 나온 카페 · 방문 +12%', mod: { visit: 1.12 } },
+            path:     { label: '👷 새로 깐 보도블록 · 방문 +10%', mod: { visit: 1.1 } }
+        };
 
         const EVENTS = [
             { id: 'rain',    text: '비가 옵니다. 지나가는 사람이 줄었습니다.',                 visit: 0.7,  rep: 0 },
             { id: 'sunny',   text: '날이 좋습니다. 산책 나온 사람이 많습니다.',               visit: 1.25, rep: 0 },
             { id: 'company', text: '근처 회사 회식이 있습니다. 직장인이 몰려옵니다.',          visit: 1.3,  rep: 0, boost: 'office' },
-            { id: 'exam',    text: '시험 기간입니다. 학생들이 오래 앉아 있습니다.',            visit: 1.2,  rep: 0, boost: 'student', stay: true },
+            { id: 'exam',    text: '시험 기간입니다. 학생들이 오래 앉아 있습니다.',            visit: 1.2,  rep: 0, boost: 'student' },
             { id: 'sns',     text: '누군가 SNS에 가게 사진을 올렸습니다.',                    visit: 1.15, rep: 3 },
             { id: 'quiet',   text: '조용한 하루입니다.',                                      visit: 1.0,  rep: 0 },
             { id: 'noise',   text: '앞 도로 공사로 소음이 심합니다.',                          visit: 0.85, rep: -2 }
         ];
 
-        // 플레이어가 고르는 이벤트. 배수만 곱하는 이벤트는 판단거리가 되지 않는다.
-        const OFFERS = [
-            {
-                id: 'influencer', title: '인플루언서 협찬 제안',
-                text: '팔로워 3만 명인 카페 계정에서 방문 후기를 올려주겠다고 합니다. 대신 메뉴를 무료로 제공해야 합니다.',
-                yes: '수락 (12만원)', no: '거절',
-                cost: 120000, apply(st) { st.rep = Math.min(100, st.rep + 14); return '후기가 올라가 평판이 크게 올랐습니다.'; }
-            },
-            {
-                id: 'beans', title: '원두 대량 매입 제안',
-                text: '거래처에서 원두를 한 번에 떼어 가면 싸게 주겠다고 합니다. 앞으로 커피 원가가 내려갑니다.',
-                yes: '수락 (10만원)', no: '거절',
-                cost: 100000, apply(st) { st.perks.push('beans'); return '아메리카노·라떼 원가가 25% 내려갑니다.'; }
-            },
-            {
-                id: 'delivery', title: '배달앱 입점 제안',
-                text: '배달앱에 입점하면 자리와 무관하게 주문이 들어옵니다. 대신 수수료로 매출이 조금씩 빠집니다.',
-                yes: '입점 (8만원)', no: '거절',
-                cost: 80000, apply(st) { st.perks.push('delivery'); return '자리가 없어도 주문을 받습니다. 대신 매출의 12%가 수수료로 나갑니다.'; }
-            },
-            {
-                id: 'lease', title: '건물주의 장기 계약 제안',
-                text: '지금 목돈을 내면 남은 기간 임대료를 20% 깎아 주겠다고 합니다.',
-                yes: '계약 (15만원)', no: '거절',
-                cost: 150000, apply(st) { st.perks.push('lease'); return '남은 기간 임대료가 20% 싸집니다.'; }
-            },
-            {
-                id: 'rival', title: '옆 골목에 프랜차이즈 카페',
-                text: '큰 프랜차이즈가 들어옵니다. 손님을 나눠 갖게 됩니다. 지금 전단을 돌려 방어할 수 있습니다.',
-                yes: '전단 배포 (6만원)', no: '무시',
-                cost: 60000, apply(st) { st.rivalGuard = true; return '단골에게 전단이 닿아 이탈을 막았습니다.'; },
-                onSkip(st) { st.rival = true; return '프랜차이즈가 문을 열었습니다. 유동인구가 줄어듭니다.'; },
-                always(st) { st.rival = true; }
-            }
-        ];
-
-        const SAVE_KEY = 'cafe-tycoon-save';
-        const BEST_KEY = 'cafe-tycoon-best';
         const TOTAL_DAYS = 30;
         const BASE_SEATS = 10;
         const BASE_FIXED = 52000;   // 임대료 + 기본 인건비
         const MAX_REGULARS = 30;    // 단골이 무한히 늘면 후반이 저절로 굴러간다
+        const RENT_HIKE_DAY = 15;   // 이 날 임대 재계약. 후반이 저절로 굴러가지 않게 한다.
+        const OFFER_DAYS = [5, 10, 16, 22, 26];
+        const STORY_DAYS = [3, 7, 9, 12, 14, 18, 20, 24, 28];   // 제안이 오는 날과 겹치지 않게
+        const DEBT_DAYS = [7, 14, 21, 28];
+
+        const addRep = (st, n) => { st.rep = Math.max(0, Math.min(100, st.rep + n)); st.bestRep = Math.max(st.bestRep, st.rep); };
+        const addPerk = (st, id) => { if (!st.perks.includes(id)) st.perks.push(id); };
+        const dropPerk = (st, id) => { st.perks = st.perks.filter((p) => p !== id); };
+        const addRegulars = (st, n) => { st.regulars = Math.max(0, Math.min(maxRegulars(st), st.regulars + n)); };
+
+        // 플레이어가 고르는 제안. 한 판에 다섯 번만 오므로 판마다 다른 것을 만난다.
+        // after가 있으면 앞에서 그 제안을 받아들인(또는 거절한) 판에만 온다.
+        const OFFERS = [
+            {
+                id: 'influencer', title: '인플루언서 협찬 제안',
+                text: '팔로워 3만 명인 카페 계정에서 방문 후기를 올려주겠다고 합니다. 대신 메뉴를 무료로 제공해야 합니다.',
+                yes: '수락', no: '거절', cost: 60000,
+                apply(st) { addRep(st, 14); return '후기가 올라가 평판이 크게 올랐습니다.'; }
+            },
+            {
+                id: 'beans', title: '원두 대량 매입 제안',
+                text: '거래처에서 원두를 한 번에 떼어 가면 싸게 주겠다고 합니다. 앞으로 커피 원가가 25% 내려갑니다.',
+                yes: '계약', no: '거절', cost: 35000,
+                apply(st) { addPerk(st, 'beans'); return '아메리카노·라떼 원가가 25% 내려갑니다.'; }
+            },
+            {
+                id: 'delivery', title: '배달앱 입점 제안',
+                text: '배달앱에 입점하면 자리와 무관하게 주문이 들어옵니다. 대신 배달 주문은 12%를 수수료로 뗍니다.',
+                yes: '입점', no: '거절', cost: 130000,
+                apply(st) { addPerk(st, 'delivery'); st.fee = 0.12; return '자리가 없어도 주문을 받습니다. 배달 주문의 12%가 수수료로 나갑니다.'; }
+            },
+            {
+                id: 'lease', title: '건물주의 장기 계약 제안',
+                text: '지금 목돈을 내면 남은 기간 임대료를 20% 깎아 주겠다고 합니다.',
+                yes: '계약', no: '거절', cost: 130000,
+                apply(st) { addPerk(st, 'lease'); return '남은 기간 임대료가 20% 싸집니다.'; }
+            },
+            {
+                id: 'rival', title: '옆 골목에 큰 카페가 들어온다',
+                text: '이름난 카페가 옆 골목에 문을 엽니다. 손님을 22% 빼앗기게 됩니다. 지금 전단을 돌리면 막을 수 있습니다.',
+                yes: '전단 배포', no: '두고 보기', cost: 50000,
+                always(st) { st.rival = true; },
+                apply(st) { st.rivalGuard = true; return '전단이 단골에게 닿아 손님을 지켰습니다.'; },
+                onSkip() { return '큰 카페가 문을 열었습니다. 지나가는 손님이 줄어듭니다.'; }
+            },
+            {
+                id: 'party', title: '송년회 단체 예약',
+                text: '근처 모임에서 저녁 내내 가게를 빌리고 싶다고 합니다. 14만원을 바로 주지만, 단골들은 앉을 자리가 없습니다.',
+                yes: '예약 받기 (+14만원)', no: '단골 자리를 지킨다', cost: 0,
+                apply(st) { st.cash += 140000; addRegulars(st, -5); addRep(st, -4); return '14만원을 벌었지만, 발길을 돌린 단골이 5명 있습니다.'; },
+                onSkip(st) { addRegulars(st, 2); return '단골들이 고마워했습니다. 단골이 2명 늘었습니다.'; }
+            },
+            {
+                id: 'music', title: '중고 스피커를 싸게',
+                text: '이웃 가게가 문을 닫으며 좋은 스피커를 내놨습니다. 음악이 흐르면 손님이 더 들어오지만, 그만큼 오래 앉아 있습니다.',
+                yes: '산다', no: '그냥 둔다', cost: 30000,
+                apply(st) { addPerk(st, 'music'); return '가게에 음악이 흐릅니다. 방문이 12% 늘고 회전은 2% 느려집니다.'; }
+            },
+            {
+                id: 'outlet', title: '콘센트 자리 만들기',
+                text: '자리마다 콘센트를 달아 달라는 손님이 많습니다. 단골이 훨씬 잘 붙지만 자리 회전은 조금 느려집니다.',
+                yes: '설치', no: '그냥 둔다', cost: 20000,
+                apply(st) { addPerk(st, 'outlet'); return '노트북을 든 손님들이 자리를 잡습니다. 단골이 더 빨리 붙습니다.'; }
+            },
+            {
+                id: 'tumbler', title: '텀블러 할인 운동',
+                text: '구청에서 텀블러 할인에 함께하자고 합니다. 매출이 2% 줄지만 평판이 매일 조금씩 오릅니다.',
+                yes: '함께한다', no: '거절', cost: 0,
+                apply(st) { addPerk(st, 'tumbler'); return '문 앞에 착한 가게 스티커가 붙었습니다.'; }
+            },
+            {
+                id: 'machine', title: '커피머신이 이상하다',
+                text: '커피머신에서 쇳소리가 납니다. 지금 고치지 않으면 커피 맛이 떨어집니다.',
+                yes: '제대로 고친다', no: '두드려서 쓴다', cost: 40000,
+                apply(st) { addRep(st, 2); return '새것처럼 돌아갑니다. 맛이 또렷해졌다는 말을 들었습니다.'; },
+                onSkip(st) { addPerk(st, 'broken'); return '커피 맛이 예전 같지 않습니다. 커피 인기가 15% 떨어집니다.'; }
+            },
+            {
+                id: 'baking', title: '주말 케이크 수업',
+                text: '손님들이 케이크 굽는 법을 배우고 싶다고 합니다. 수업을 열면 케이크를 찾는 사람이 20% 늘어납니다.',
+                yes: '수업을 연다', no: '거절', cost: 30000,
+                apply(st) { addPerk(st, 'baking'); addRep(st, 4); return '수강생들이 케이크 사진을 여기저기 올립니다.'; }
+            },
+            {
+                id: 'health', title: '위생 점검 예고',
+                text: '다음 주에 위생 점검이 나온다는 소문입니다. 대청소를 하면 안심이지만, 안 올 수도 있습니다.',
+                yes: '대청소', no: '운에 맡긴다', cost: 40000,
+                apply(st) { addRep(st, 7); return '구석구석 닦았습니다. 깨끗한 가게라는 소문이 났습니다.'; },
+                onSkip(st, rand) {
+                    if (rand() < 0.5) return '점검은 오지 않았습니다. 운이 좋았습니다.';
+                    addRep(st, -10); st.cash -= 40000;
+                    return '점검에 걸렸습니다. 과태료 4만원을 내고 평판이 10 떨어졌습니다.';
+                }
+            },
+            {
+                id: 'film', title: '드라마 촬영 문의',
+                text: '오늘 하루 가게 앞에서 드라마를 찍고 싶다고 합니다. 12만원을 주지만 오늘은 손님이 절반만 들어옵니다.',
+                yes: '빌려준다 (+12만원)', no: '거절', cost: 0,
+                apply(st) { st.cash += 120000; st.today = 0.5; addRep(st, 3); return '촬영팀이 골목을 메웠습니다. 오늘은 손님이 절반만 옵니다.'; }
+            },
+            {
+                id: 'chairs', title: '중고 의자 네 개',
+                text: '동네 도서관이 의자를 처분합니다. 자리가 4석 늘지만 가게가 조금 좁아 보입니다.',
+                yes: '들여놓는다', no: '거절', cost: 110000,
+                apply(st) { addPerk(st, 'chairs'); addRep(st, -3); return '자리가 4석 늘었습니다. 좁아졌다는 말도 조금 들립니다.'; }
+            },
+            {
+                id: 'lunch', title: '점심 샌드위치 약속',
+                text: '근처 사무실에서 점심마다 샌드위치를 시키고 싶다고 합니다. 포장 용기를 들여야 합니다.',
+                yes: '맡는다', no: '거절', cost: 20000,
+                apply(st) { addPerk(st, 'lunch'); return '점심마다 샌드위치를 찾는 손님이 20% 늘어납니다.'; }
+            },
+            // ── 앞에서 고른 것이 돌아오는 제안 ──
+            {
+                id: 'adtag', after: { id: 'influencer', pick: 'yes' }, title: '"그거 광고였어요?"',
+                text: '지난번 후기에 협찬 표시가 없었다는 글이 퍼지고 있습니다. 사과문과 함께 음료를 돌리면 가라앉을 것 같습니다.',
+                yes: '사과하고 음료를 돌린다', no: '모른 척한다', cost: 30000,
+                apply(st) { addRep(st, 4); return '솔직해서 좋다는 댓글이 달렸습니다.'; },
+                onSkip(st) { addRep(st, -14); addRegulars(st, -3); return '글이 더 퍼졌습니다. 평판이 14 떨어지고 단골 3명이 떠났습니다.'; }
+            },
+            {
+                id: 'stale', after: { id: 'beans', pick: 'yes' }, title: '창고에 쌓인 원두',
+                text: '대량으로 산 원두가 묵어 가고 있습니다. 새 원두를 섞지 않으면 맛이 떨어집니다.',
+                yes: '새 원두를 섞는다', no: '그대로 쓴다', cost: 25000,
+                apply(st) { addRep(st, 2); return '향이 돌아왔습니다. 싼 원가도 그대로입니다.'; },
+                onSkip(st) { addPerk(st, 'stale'); return '손님들이 고개를 갸웃합니다. 커피 인기가 12% 떨어집니다.'; }
+            },
+            {
+                id: 'fee', after: { id: 'delivery', pick: 'yes' }, title: '배달앱 수수료 인상',
+                text: '배달앱이 수수료를 12%에서 25%로 올리겠다고 합니다. 광고비를 내면 지금 수수료를 지켜 준다고 합니다.',
+                yes: '광고비를 낸다', no: '오른 수수료를 받아들인다', cost: 50000,
+                apply() { return '수수료 12%를 지켰습니다.'; },
+                onSkip(st) { st.fee = 0.25; return '배달 주문의 25%가 수수료로 나갑니다.'; }
+            },
+            {
+                id: 'truce', after: { id: 'rival' }, title: '옆 골목 카페의 손 내밀기',
+                text: '옆 골목 카페 사장이 찾아왔습니다. 같이 골목 축제를 열어 손님을 모으자고 합니다.',
+                yes: '같이 연다', no: '거절', cost: 30000,
+                apply(st) { addPerk(st, 'truce'); st.rival = false; return '골목에 등이 걸렸습니다. 손님을 뺏기지 않고, 방문이 12% 늘어납니다.'; }
+            }
+        ];
+
+        // 이름 있는 단골. 한 판에 세 명이 나오고, 부탁을 두 번 들어주면 마지막에 이야기가 이어진다.
+        const STORIES = [
+            {
+                id: 'halmae', emoji: '👵', name: '박 할머니', ending: '손주 같은 사장님',
+                beats: [
+                    {
+                        text: '"라떼가 입에 쓰네. 꿀 한 숟갈만 넣어 줄 수 있을까?"',
+                        yes: '꿀을 따로 챙겨 둔다', cost: 5000, no: '메뉴대로만 드린다',
+                        apply(st) { addRegulars(st, 1); return '"아유, 이 맛이지." 내일도 오시겠답니다. 단골이 1명 늘었습니다.'; },
+                        skip: '"그래, 바쁘지…" 조용히 잔을 비우고 가셨습니다.'
+                    },
+                    {
+                        text: '"내일이 손주 생일인데, 이름 쓴 작은 케이크 하나 부탁해도 될까?"',
+                        yes: '밤새 구워 드린다', cost: 15000, no: '진열된 케이크를 권한다',
+                        apply(st) { addRep(st, 2); return '삐뚤빼뚤한 글씨를 보고 한참을 웃으셨습니다.'; },
+                        skip: '"그걸로 하지 뭐." 포장 상자를 들고 천천히 나가셨습니다.'
+                    }
+                ],
+                good: { text: '박 할머니가 경로당 친구들을 모두 데려왔습니다. "여기가 내가 말한 그 집이야." 단골이 7명 늘었습니다.', apply(st) { addRegulars(st, 7); addRep(st, 5); } },
+                plain: '박 할머니는 요즘 건너편 가게에 앉아 계십니다. 눈이 마주치자 손을 흔들어 주셨습니다.'
+            },
+            {
+                id: 'jiu', emoji: '🎒', name: '수험생 지우', ending: '합격 라떼',
+                beats: [
+                    {
+                        text: '"저… 문 닫을 때까지 구석에서 공부해도 돼요? 한 잔만 시켜서 죄송해요."',
+                        yes: '구석 자리를 내준다', cost: 0, no: '두 시간만 된다고 한다',
+                        apply(st) { addPerk(st, 'corner'); return '구석 자리에 작은 스탠드를 놓아 주었습니다. 그만큼 회전은 3% 느려집니다.'; },
+                        skip: '지우는 두 시간을 꼭 채우고 일어났습니다.'
+                    },
+                    {
+                        text: '"내일이 시험이에요. 손이 자꾸 떨려요."',
+                        yes: '따뜻한 샌드위치를 싸 준다', cost: 10000, no: '잘 보라고 말해 준다',
+                        apply(st) { addRep(st, 2); return '"꼭 다시 올게요." 봉투를 꼭 쥐고 나갔습니다.'; },
+                        skip: '"네…" 지우는 고개를 끄덕이고 나갔습니다.'
+                    }
+                ],
+                good: { text: '지우가 합격증을 들고 뛰어왔습니다. 친구들도 함께입니다. "여기서 공부하면 붙어!" 단골이 8명 늘었습니다.', apply(st) { dropPerk(st, 'corner'); addRegulars(st, 8); addRep(st, 4); } },
+                plain: '지우가 합격했다는 소식을 다른 손님에게 들었습니다. 구석 자리가 조금 허전합니다.'
+            },
+            {
+                id: 'hangyeol', emoji: '✍️', name: '작가 한결', ending: '소설 속 그 카페',
+                beats: [
+                    {
+                        text: '"창가 자리를 한 달만 제 자리로 해 주시면 안 될까요? 여기서만 글이 써져요."',
+                        yes: '예약석 푯말을 놓는다', cost: 10000, no: '비어 있을 때만 앉게 한다',
+                        apply(st) { addRep(st, 1); return '창가에 낡은 노트북과 식은 커피가 놓였습니다.'; },
+                        skip: '한결은 자리가 없는 날이면 그냥 돌아갔습니다.'
+                    },
+                    {
+                        text: '"이야기가 막혔어요. 하루만 가게를 천천히 보여 주실래요?"',
+                        yes: '하루를 내준다 (오늘 손님 -30%)', cost: 0, no: '바쁘다고 한다',
+                        apply(st) { st.today = 0.7; return '한결은 그날 노트 한 권을 다 썼습니다. 오늘은 손님을 조금만 받습니다.'; },
+                        skip: '한결은 빈 화면을 오래 바라보다 일어났습니다.'
+                    }
+                ],
+                good: { text: '한결의 소설이 나왔습니다. 첫 장면이 이 카페입니다. 책을 든 손님이 찾아와 방문이 12% 늘어납니다.', apply(st) { addPerk(st, 'writer'); addRep(st, 6); } },
+                plain: '서점에서 한결의 새 책을 봤습니다. 배경은 어느 바닷가 찻집이었습니다.'
+            },
+            {
+                id: 'doa', emoji: '🎸', name: '거리 가수 도아', ending: '첫 공연은 여기서',
+                beats: [
+                    {
+                        text: '"가게 앞에서 몇 곡만 불러도 될까요? 시끄러우면 바로 그만둘게요."',
+                        yes: '전기를 빌려준다', cost: 10000, no: '다른 곳을 알려 준다',
+                        apply(st) { addRep(st, 1); return '서툰 노래에 몇 사람이 걸음을 멈췄습니다.'; },
+                        skip: '도아는 기타를 메고 지하도로 내려갔습니다.'
+                    },
+                    {
+                        text: '"앰프가 고장 났어요. 이번 주말이 첫 오디션인데…"',
+                        yes: '수리비를 보탠다', cost: 30000, no: '힘내라고 말한다',
+                        apply() { return '"꼭 갚을게요." 도아가 처음으로 활짝 웃었습니다.'; },
+                        skip: '도아는 앰프 없이 오디션을 보러 갔습니다.'
+                    }
+                ],
+                good: { text: '도아가 첫 공연을 이 카페에서 열었습니다. 표가 모두 팔려 13만원을 벌었습니다.', apply(st) { st.cash += 130000; addRep(st, 6); } },
+                plain: '라디오에서 익숙한 목소리가 흘러나왔습니다. 도아였습니다.'
+            },
+            {
+                id: 'cheese', emoji: '🐈', name: '길고양이 치즈', ending: '치즈가 있는 가게',
+                beats: [
+                    {
+                        text: '노란 고양이 한 마리가 문 앞에서 비를 피하고 있습니다.',
+                        yes: '담요와 밥그릇을 놓는다', cost: 10000, no: '모른 척한다',
+                        apply(st) { addRep(st, 1); return '다음 날도, 그다음 날도 왔습니다. 손님들이 치즈라고 부릅니다.'; },
+                        skip: '비가 그치자 고양이는 사라졌습니다.'
+                    },
+                    {
+                        text: '치즈가 다리를 절며 나타났습니다. 병원에 가야 할 것 같습니다.',
+                        yes: '병원에 데려간다', cost: 30000, no: '상자를 놓아 준다',
+                        apply() { return '치즈는 붕대를 감고 카운터 밑에서 이틀을 잤습니다.'; },
+                        skip: '치즈는 상자에 하룻밤을 자고 떠났습니다.'
+                    }
+                ],
+                good: { text: '다 나은 치즈가 창가를 차지했습니다. 치즈를 보러 오는 단골이 6명 늘고 평판이 크게 올랐습니다.', apply(st) { addRegulars(st, 6); addRep(st, 9); } },
+                plain: '골목 끝에서 노란 꼬리를 본 것 같습니다. 잘 지내는 모양입니다.'
+            },
+            {
+                id: 'oh', emoji: '👷', name: '공사반장 오 씨', ending: '반장님의 보도블록',
+                beats: [
+                    {
+                        text: '"우리 인부들 커피 열 잔, 좀 싸게 안 될까? 새벽부터 고생이라."',
+                        yes: '그냥 드린다', cost: 15000, no: '정가를 받는다',
+                        apply(st) { addRegulars(st, 1); return '"이 집 사람 됐네!" 웃음소리가 골목을 울렸습니다. 단골이 1명 늘었습니다.'; },
+                        skip: '"그래, 장사니까." 반장님은 열 잔 값을 놓고 갔습니다.'
+                    },
+                    {
+                        text: '"비가 오는데 다들 앉을 데가 없네. 잠깐만 들어가 있어도 되나?"',
+                        yes: '안으로 모신다 (오늘 손님 -25%)', cost: 0, no: '처마 밑을 내준다',
+                        apply(st) { st.today = 0.75; return '젖은 작업복들이 난로 앞에 둘러앉았습니다. 오늘은 자리가 모자랍니다.'; },
+                        skip: '인부들은 처마 밑에서 비가 그치기를 기다렸습니다.'
+                    }
+                ],
+                good: { text: '아침에 나와 보니 가게 앞 보도블록이 새로 깔려 있습니다. "남은 걸로 했어." 방문이 10% 늘어납니다.', apply(st) { addPerk(st, 'path'); addRep(st, 4); } },
+                plain: '공사가 끝나고 인부들도 떠났습니다. 골목이 조용해졌습니다.'
+            }
+        ];
+
+        // 점수로 정하는 엔딩. 낮은 것부터 훑어 마지막에 맞는 것을 쓴다.
+        const GRADES = [
+            { id: 'broke',  emoji: '📉', name: '폐업',           min: -Infinity, desc: '현금이 바닥났습니다. 값과 메뉴 구성을 다시 짜 보세요.', hint: '현금이 바닥나면' },
+            { id: 'hold',   emoji: '🌱', name: '버텨낸 한 달',   min: -Infinity, desc: '적자는 면했지만 갈 길이 멉니다.', hint: '30일을 버티면' },
+            { id: 'settle', emoji: '☕', name: '자리 잡은 가게', min: 700000,    desc: '한 달을 무사히 넘겼습니다.', hint: '70만점을 넘기면' },
+            { id: 'loved',  emoji: '🌟', name: '단골 맛집',      min: 1500000,   desc: '동네에서 이름이 알려졌습니다.', hint: '150만점을 넘기면' },
+            { id: 'famed',  emoji: '🏆', name: '골목의 명소',    min: 2700000,   desc: '줄 서는 가게가 되었습니다.', hint: '270만점을 넘기면' }
+        ];
+
+        // ── 무작위 ───────────────────────────────────────
+        // 판마다 씨앗을 하나 정하고 날짜와 쓰임새를 섞어 쓴다. 이번 주 도전은 씨앗이 같아 누구에게나 같은 일이 생기고,
+        // 새로고침해도 같은 날에는 같은 일이 생겨서 좋은 결과가 나올 때까지 다시 여는 것이 통하지 않는다.
+        function hash(text) {
+            let h = 2166136261;
+            for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+            return h >>> 0;
+        }
+        function randFrom(text) {
+            let a = hash(text);
+            return () => {
+                a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+        const randOf = (st, what) => randFrom(`${st.seed}|${st.day}|${what}`);
+        function pickSome(list, n, rand) {
+            const pool = [...list];
+            const out = [];
+            while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+            return out;
+        }
 
         // ── 상태 ─────────────────────────────────────────
-        let state = null;
-
-        function freshState() {
+        function freshState(seed) {
             return {
+                seed,
+                week: null,       // 이번 주 도전이면 그 주의 월요일
                 day: 1,
-                district: null,   // 시작할 때 고른다
-                perks: [],        // 이벤트로 얻은 지속 효과
+                card: null,       // 시작 조건
+                district: null,
+                perks: [],        // 제안·이야기로 얻은 지속 효과
+                fee: 0.12,
                 rival: false,
                 rivalGuard: false,
-                offer: null,
                 usedOffers: [],
+                choices: {},      // 제안마다 { pick: 'yes'|'no', day }
+                cast: pickSome(STORIES.map((s) => s.id), 3, randFrom(`${seed}|cast`)),
+                bond: {},         // 단골마다 부탁을 들어준 횟수
+                told: [],         // 끝까지 이어진 이야기
+                today: 1,         // 오늘만 적용되는 방문 배수
                 cash: 150000,
                 rep: 30,
                 regulars: 0,
                 bestRep: 30,
+                sold: Object.fromEntries(MENUS.map(m => [m.id, 0])),
+                maxServed: 0,
+                maxSales: 0,
                 prices: Object.fromEntries(MENUS.map(m => [m.id, Math.round(m.base * 1.15 / 100) * 100])),
                 open: Object.fromEntries(MENUS.map(m => [m.id, ['americano', 'latte', 'ade'].includes(m.id)])),
                 owned: [],
                 event: null,
+                notes: [],        // 오늘 아침 소식
+                phase: 'plan',    // plan | offer | story | day. 닫았다 열어도 같은 화면으로 돌아간다
+                pending: null,
+                result: null,
                 finished: false
             };
         }
 
-        // ── 저장 ─────────────────────────────────────────
-        function save() {
-            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* 무시 */ }
+        function applyCard(st, id) {
+            const card = CARDS.find((c) => c.id === id);
+            st.card = id;
+            const { cash, rep, regulars, open } = card.start;
+            if (cash) st.cash = cash;
+            if (rep) { st.rep = rep; st.bestRep = rep; }
+            if (regulars) st.regulars = regulars;
+            if (open) MENUS.forEach((m) => { st.open[m.id] = open.includes(m.id); });
         }
 
-        function load() {
-            try {
-                const raw = localStorage.getItem(SAVE_KEY);
-                if (!raw) return null;
-                const s = JSON.parse(raw);
-                // 저장 구조가 바뀌었을 수 있으니 최소한의 형태만 확인한다.
-                if (typeof s !== 'object' || typeof s.day !== 'number' || !s.prices) return null;
-                return { ...freshState(), ...s };
-            } catch { return null; }
+        // ── 효과 합치기 ──────────────────────────────────
+        // 시작 조건·설비·지속 효과가 모두 같은 모양의 mod를 가지므로 여기 한 곳에서만 합친다.
+        const cardOf = (st) => CARDS.find((c) => c.id === st.card) || null;
+        function modsOf(st) {
+            const out = { visit: 1, rent: 1, turn: 1, sense: 1, regular: 1, sales: 1, seats: 0, rep: 0, fixed: 0, maxReg: 0, appeal: {}, cost: {}, prep: {}, menuTurn: {}, make: {} };
+            const mods = [cardOf(st)?.mod, ...st.owned.map((id) => UPGRADES.find((u) => u.id === id)?.mod), ...st.perks.map((id) => PERKS[id]?.mod)];
+            for (const mod of mods) {
+                for (const [key, v] of Object.entries(mod || {})) {
+                    if (typeof v === 'object') for (const [menu, x] of Object.entries(v)) out[key][menu] = (out[key][menu] || 1) * x;
+                    else if (['seats', 'rep', 'fixed', 'maxReg'].includes(key)) out[key] += v;
+                    else out[key] *= v;
+                }
+            }
+            return out;
         }
+        const maxRegulars = (st) => MAX_REGULARS + modsOf(st).maxReg;
+        const unitCost = (menu, mods) => Math.round(menu.cost * (mods.cost[menu.id] || 1));
+        const menuTurn = (menu, mods) => menu.turn * mods.turn * (mods.menuTurn[menu.id] || 1);
+        const menuMake = (menu, mods) => Math.round(menu.make * (mods.make[menu.id] || 1));
+        const menuPrep = (menu, mods) => Math.round(menu.prep * (mods.prep[menu.id] || 1));
+
+        function fixedCost(st) {
+            const dist = DISTRICTS.find(d => d.id === st.district) || DISTRICTS[0];
+            const mods = modsOf(st);
+            let rent = dist.rent * mods.rent;           // 상권마다 임대료가 다르다
+            if (st.day > RENT_HIKE_DAY) rent *= 1.3;    // 중간 재계약
+            const prep = MENUS.reduce((a, m) => a + (st.open[m.id] ? menuPrep(m, mods) : 0), 0);
+            return Math.round(BASE_FIXED * rent) + prep + mods.fixed;
+        }
+        const debtToday = (st) => (cardOf(st)?.debt && DEBT_DAYS.includes(st.day) ? cardOf(st).debt : 0);
 
         // ── 하루 시뮬레이션 ──────────────────────────────
         // 이 함수가 재미를 좌우한다. 값을 올리면 마진이 커지지만 손님이 줄고,
         // 손님이 몰리면 자리가 모자라 평판이 깎이도록 서로 물리게 만들었다.
-        function simulateDay(st, rand = Math.random) {
+        function simulateDay(st) {
+            const rand = randOf(st, 'open');
+            const mods = modsOf(st);
             const ev = st.event || EVENTS.find(e => e.id === 'quiet');
-            const seats = BASE_SEATS
-                + (st.owned.includes('seats') ? 6 : 0)
-                + (st.owned.includes('part') ? 5 : 0);
+            const seats = Math.max(4, BASE_SEATS + mods.seats);
+            const topReg = MAX_REGULARS + mods.maxReg;
 
             const dist = DISTRICTS.find(d => d.id === st.district) || DISTRICTS[0];
             const wd = dayInfo(st.day);
@@ -565,24 +1038,27 @@
 
             // 방문 의향: 평판과 단골이 손님을 부른다.
             // 여기에 상권의 유동인구와 요일, 경쟁 카페가 곱해진다.
-            let visitors = Math.round(
-                (10 + st.rep * 0.35 + Math.min(st.regulars, MAX_REGULARS) * 0.45)
+            const visitors = Math.round(
+                (10 + st.rep * 0.35 + Math.min(st.regulars, topReg) * 0.45)
                 * ev.visit
                 * dist.traffic
                 * wd.traffic
                 * variety
                 * (st.rival && !st.rivalGuard ? 0.78 : 1)
-                * (st.owned.includes('sign') ? 1.15 : 1)
+                * mods.visit
+                * (st.today || 1)
             );
 
+            const debt = debtToday(st);
             if (!openMenus.length) {
-                return { sales: 0, cost: 0, fixed: fixedCost(st), served: 0, turned: 0,
+                return { sales: 0, cost: 0, fixed: fixedCost(st), debt, served: 0, turned: 0, sold: {},
                          repDelta: -4, newRegulars: 0, visitors: 0,
                          log: [{ type: 'bad', who: '😶', text: '파는 메뉴가 없어 손님이 그냥 돌아갔습니다. 고정비는 그대로 나갑니다.' }] };
             }
 
-            let sales = 0, cost = 0, served = 0, turned = 0, tooPricey = 0, newRegulars = 0;
+            let sales = 0, cost = 0, served = 0, turned = 0, tooPricey = 0, empty = 0, newRegulars = 0;
             let delivered = 0;
+            const sold = {};
             const log = [];
 
             // 손님 구성은 상권이 정하고, 요일이 그 위에 보정을 건다.
@@ -596,65 +1072,63 @@
                 return types[types.length - 1];
             };
 
-            // 하루 수용량 = 좌석 × 메뉴 평균 회전율.
+            // 손님은 산 메뉴의 회전율만큼 자리를 차지한다.
             // 커피 위주면 손님이 빨리 빠져 더 많이 받고, 케이크·샌드위치 위주면 적게 받는다.
-            const avgTurn = openMenus.reduce((a, m) => a + m.turn, 0) / openMenus.length;
-            const capacity = Math.max(6, Math.round(seats * avgTurn));
+            let busy = 0;
+            const soldOut = new Set();
 
             for (let i = 0; i < visitors; i++) {
                 let isDelivery = false;
-                if (served >= capacity) {
+                if (busy >= seats) {
                     // 배달앱에 입점했다면 자리가 없어도 일부는 주문으로 받는다.
-                    if (st.perks.includes('delivery') && rand() < 0.55) isDelivery = true;
+                    if (st.perks.includes('delivery') && rand() < 0.4) isDelivery = true;
                     else { turned++; continue; }
                 }
 
-                let type = isDelivery ? pickType() : pickType();
+                let type = pickType();
                 if (ev.boost && rand() < 0.45) type = ev.boost;
                 const g = GUESTS[type];
 
                 // 이 손님이 살 만한 메뉴를 고른다. 예산을 넘으면 후보에서 빠진다.
-                const affordable = openMenus.filter(m => st.prices[m.id] <= g.budget);
-                if (!affordable.length) { tooPricey++; continue; }
+                const left = openMenus.filter(m => !soldOut.has(m.id));
+                if (!left.length) { empty++; continue; }
+                const affordable = left.filter(m => st.prices[m.id] <= g.budget);
+                if (!affordable.length) { if (left.length < openMenus.length) empty++; else tooPricey++; continue; }
 
                 const scored = affordable.map(m => {
                     const ratio = st.prices[m.id] / m.base;          // 1.0이 기준가
-                    const priceFactor = Math.max(0.05, 1 - (ratio - 1) * g.priceSense);
-                    const menuBonus = st.owned.includes('oven') && m.id === 'dessert' ? 1.25 : 1;
-                    return { m, score: m.appeal[type] * priceFactor * menuBonus * (0.7 + rand() * 0.6) };
+                    const priceFactor = Math.max(0.05, 1 - (ratio - 1) * g.priceSense * mods.sense);
+                    return { m, score: m.appeal[type] * priceFactor * (mods.appeal[m.id] || 1) * (0.7 + rand() * 0.6) };
                 });
                 scored.sort((a, b) => b.score - a.score);
                 const pick = scored[0];
 
                 // 점수가 너무 낮으면 그냥 나간다. 비싸다고 느낀 것이다.
-                if (pick.score < 0.38) { tooPricey++; continue; }
+                if (pick.score < 0.38) { if (soldOut.size) empty++; else tooPricey++; continue; }
 
                 const menu = pick.m;
-                let unitCost = menu.cost;
-                if (menu.id === 'dessert' && st.owned.includes('oven')) unitCost = Math.round(unitCost * 0.7);
-                if (st.perks.includes('beans') && (menu.id === 'americano' || menu.id === 'latte')) {
-                    unitCost = Math.round(unitCost * 0.75);
-                }
-
-                sales += isDelivery ? Math.round(st.prices[menu.id] * 0.88) : st.prices[menu.id];
-                cost += unitCost;
+                const price = st.prices[menu.id] * mods.sales;
+                sales += Math.round(isDelivery ? price * (1 - st.fee) : price);
+                cost += unitCost(menu, mods);
+                sold[menu.id] = (sold[menu.id] || 0) + 1;
                 served++;
                 if (isDelivery) delivered++;
+                else busy += 1 / menuTurn(menu, mods);
+                if (sold[menu.id] >= menuMake(menu, mods)) soldOut.add(menu.id);
 
-                if (st.regulars + newRegulars < MAX_REGULARS && rand() < 0.05 + st.rep / 1500) newRegulars++;
+                if (st.regulars + newRegulars < topReg && rand() < (0.05 + st.rep / 1500) * mods.regular) newRegulars++;
             }
 
             // 평판: 값이 비싸 돌아간 손님과 자리가 없어 못 받은 손님이 깎는다.
             let repDelta = 0;
             if (served > 0) repDelta += Math.min(4, served / 9);
-            repDelta -= turned * 0.15;
-            repDelta -= tooPricey * 0.11;
+            repDelta -= Math.min(5, turned * 0.10);   // 줄이 아무리 길어도 하루에 5까지만 깎인다
+            repDelta -= (tooPricey + empty) * 0.11;
             // 값이 기준보다 높으면 "그 집 비싸다"는 말이 돈다. 자리가 꽉 차 있어도
             // 이 평판은 깎이므로, 무작정 올리기만 하는 전략이 통하지 않는다.
             const avgRatio = openMenus.reduce((a, m) => a + st.prices[m.id] / m.base, 0) / openMenus.length;
             repDelta -= (avgRatio - 1) * 7;
-            repDelta += ev.rep;
-            if (st.owned.includes('grinder')) repDelta += 1;
+            repDelta += ev.rep + mods.rep;
             repDelta = Math.round(repDelta * 10) / 10;
 
             // 평판이 떨어지는 날에는 단골도 조금씩 발길을 끊는다.
@@ -664,393 +1138,526 @@
             if (lostRegulars > 0) newRegulars -= lostRegulars;
 
             if (turned > 0) log.push({ type: 'bad', who: '🚶', text: `자리가 없어 ${turned}명이 돌아갔습니다.` });
+            if (soldOut.size) log.push({ type: 'bad', who: '📭', text: `${openMenus.filter((m) => soldOut.has(m.id)).map((m) => m.name).join(', ')} 품절${empty ? `. 살 것이 없어 ${empty}명이 나갔습니다.` : '. 다른 메뉴로 돌렸습니다.'}` });
             if (tooPricey > 0) log.push({ type: 'bad', who: '💸', text: `값이 부담스러워 ${tooPricey}명이 그냥 나갔습니다.` });
-            if (served > 0) log.push({ type: 'good', who: '☕', text: `${served}명에게 판매했습니다.` });
+            if (served > 0) {
+                const top = Object.entries(sold).sort((a, b) => b[1] - a[1])[0];
+                log.push({ type: 'good', who: '☕', text: `${served}명에게 판매했습니다. 가장 많이 나간 메뉴는 ${MENUS.find((m) => m.id === top[0]).name} ${top[1]}개입니다.` });
+            }
             if (delivered > 0) log.push({ type: 'good', who: '🛵', text: `그중 ${delivered}건은 배달 주문입니다.` });
             if (newRegulars > 0) log.push({ type: 'good', who: '💛', text: `단골 ${newRegulars}명이 늘었습니다.` });
             else if (newRegulars < 0) log.push({ type: 'bad', who: '💔', text: `단골 ${-newRegulars}명이 발길을 끊었습니다.` });
+            if (debt) log.push({ type: 'bad', who: '🏦', text: `빌린 돈 ${debt.toLocaleString()}원을 갚았습니다.` });
 
-            return { sales, cost, fixed: fixedCost(st), served, turned, repDelta, newRegulars, log, visitors };
+            return { sales, cost, fixed: fixedCost(st), debt, served, turned, sold, repDelta, newRegulars, log, visitors };
         }
 
-        const RENT_HIKE_DAY = 15;   // 이 날 임대 재계약. 후반이 저절로 굴러가지 않게 한다.
+        // 하루 결과를 가게에 반영한다
+        function settleDay(st, r) {
+            st.cash += r.sales - r.cost - r.fixed - r.debt;
+            addRep(st, r.repDelta);
+            addRegulars(st, r.newRegulars);
+            for (const [id, n] of Object.entries(r.sold)) st.sold[id] += n;
+            st.maxServed = Math.max(st.maxServed, r.served);
+            st.maxSales = Math.max(st.maxSales, r.sales);
+            st.today = 1;
+            // 조건 엔딩은 이룬 순간에 정해진다. 나중에 단골이 떠나도 없던 일이 되지 않는다.
+            const goal = cardOf(st)?.goal;
+            if (goal && goal.now({ ...st, day: st.day + 1 }) >= goal.need) st.goalDone = true;
+        }
 
-        function fixedCost(st) {
-            const dist = DISTRICTS.find(d => d.id === st.district) || DISTRICTS[0];
-            let rent = dist.rent;                       // 상권마다 임대료가 다르다
-            if (st.day > RENT_HIKE_DAY) rent *= 1.3;    // 중간 재계약
-            if (st.perks.includes('lease')) rent *= 0.8;
-            const prep = MENUS.reduce((a, m) => a + (st.open[m.id] ? m.prep : 0), 0);
-            return Math.round(BASE_FIXED * rent) + prep + (st.owned.includes('part') ? 12000 : 0);
+        // ── 오늘의 일 ────────────────────────────────────
+        const rollEvent = (st) => { st.event = EVENTS[Math.floor(randOf(st, 'event')() * EVENTS.length)]; };
+
+        // 앞에서 고른 것이 돌아오는 제안이 있으면 그쪽이 먼저 온다
+        function pickOffer(st) {
+            if (!OFFER_DAYS.includes(st.day)) return null;
+            const rand = randOf(st, 'offer');
+            const pool = OFFERS.filter((o) => !st.usedOffers.includes(o.id));
+            const back = pool.filter((o) => {
+                const past = o.after && st.choices[o.after.id];
+                return past && (!o.after.pick || past.pick === o.after.pick);
+            });
+            const fresh = pool.filter((o) => !o.after);
+            const canPay = fresh.filter((o) => o.cost <= st.cash);   // 거절밖에 못 하는 제안은 되도록 피한다
+            const list = back.length && rand() < 0.75 ? back : canPay.length ? canPay : fresh;
+            return list.length ? list[Math.floor(rand() * list.length)] : null;
+        }
+
+        function answerOffer(st, offer, yes) {
+            const rand = randOf(st, 'answer');
+            st.choices[offer.id] = { pick: yes ? 'yes' : 'no', day: st.day };
+            if (yes) { st.cash -= offer.cost; return offer.apply(st, rand); }
+            return offer.onSkip ? offer.onSkip(st, rand) : '제안을 거절했습니다.';
+        }
+
+        // 단골 셋의 이야기가 번갈아 나온다: 첫 부탁 셋 → 두 번째 부탁 셋 → 마무리 셋
+        function storyOf(st) {
+            const at = STORY_DAYS.indexOf(st.day);
+            if (at < 0) return null;
+            const who = STORIES.find((s) => s.id === st.cast[at % 3]);
+            return who ? { who, step: Math.floor(at / 3), good: (st.bond[who.id] || 0) >= 2 } : null;
+        }
+
+        function answerStory(st, tale, yes) {
+            const { who, step } = tale;
+            if (step === 2) {
+                if (!tale.good) return who.plain;
+                who.good.apply(st);
+                st.told.push(who.id);
+                return who.good.text;
+            }
+            const beat = who.beats[step];
+            if (!yes) return beat.skip;
+            st.cash -= beat.cost;
+            st.bond[who.id] = (st.bond[who.id] || 0) + 1;
+            return beat.apply(st);
+        }
+
+        const scoreOf = (st) => Math.round(st.cash + st.bestRep * 3000 + st.regulars * 5000);
+        function gradeOf(st) {
+            if (st.cash < 0) return GRADES[0];
+            return GRADES.slice(1).filter((g) => scoreOf(st) >= g.min).pop();
+        }
+        // </sim>
+
+        // ── 저장 ─────────────────────────────────────────
+        const SAVE_KEY = 'cafe-tycoon-save';
+        const BEST_KEY = 'cafe-tycoon-best';
+        const WEEK_KEY = 'cafe-tycoon-week';        // { week, score, grade }
+        const ENDINGS_KEY = 'cafe-tycoon-endings';  // { 엔딩 id: 처음 본 날 }
+
+        const $ = (id) => document.getElementById(id);
+        const won = (n) => `${Math.round(n).toLocaleString()}원`;
+        const manOf = (n) => `${Math.round(n / 10000).toLocaleString()}만점`;
+        const newSeed = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+        function readStore(key) {
+            try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }
+        }
+        function writeStore(key, value) {
+            try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장이 막혀도 판은 이어진다 */ }
+        }
+
+        let state = freshState(newSeed());
+        const save = () => writeStore(SAVE_KEY, state);
+
+        // 예전 판에는 시작 조건도 씨앗도 없다. 없는 값은 새 판의 기본값으로 채워 그대로 이어서 한다.
+        function load() {
+            const s = readStore(SAVE_KEY);
+            return s && typeof s === 'object' ? { ...freshState(s.seed || newSeed()), ...s } : null;
         }
 
         // ── 화면 ─────────────────────────────────────────
+        function node(tag, className, text) {
+            const n = document.createElement(tag);
+            if (className) n.className = className;
+            if (text !== undefined) n.textContent = text;
+            return n;
+        }
+
         function showScreen(id) {
-            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-            document.getElementById(id).classList.add('active');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+            const inRun = !['screen-start', 'screen-district', 'screen-book'].includes(id);
+            $('hud').hidden = !inRun;
+            $('place-bar').hidden = !inRun;
+            $('goal-bar').hidden = !inRun || id === 'screen-end' || !cardOf(state);
+            window.scrollTo(0, 0);
         }
 
-        const won = (n) => `${Math.round(n).toLocaleString()}원`;
+        const districtOf = (st) => DISTRICTS.find((d) => d.id === st.district);
 
-        function renderDistricts() {
-            const box = document.getElementById('district-list');
-            box.innerHTML = '';
-            DISTRICTS.forEach(d => {
-                const btn = document.createElement('button');
+        function renderHud() {
+            const d = districtOf(state);
+            if (d) {
+                const wd = dayInfo(Math.min(state.day, TOTAL_DAYS));
+                $('place-bar').replaceChildren(
+                    node('span', '', `${state.week ? '🗓️ 이번 주 도전 · ' : ''}${d.emoji} ${d.name}`),
+                    node('span', wd.weekend ? 'weekend' : '', wd.weekend ? `${wd.label}요일 · 카페 손님 많음` : `${wd.label}요일 · 직장인 많음`)
+                );
+            }
+            $('hud-day').textContent = `${Math.min(state.day, TOTAL_DAYS)}/${TOTAL_DAYS}`;
+            $('hud-cash').textContent = Math.round(state.cash).toLocaleString();
+            $('hud-rep').textContent = Math.round(state.rep);
+            $('hud-rep').classList.toggle('low', state.rep < 20);
+            $('hud-reg').textContent = state.regulars;
+
+            const card = cardOf(state);
+            if (!card) return;
+            const now = Math.max(0, Math.floor(card.goal.now(state)));
+            $('goal-bar').replaceChildren(
+                node('span', '', `${card.emoji} ${card.name}`),
+                node('span', '', state.goalDone ? '목표 달성 ✓' : `${card.goal.text} (${now >= 10000 ? `${Math.floor(now / 10000)}만` : now})`)
+            );
+        }
+
+        // ── 시작: 조건 카드와 상권 ───────────────────────
+        // 이번 주 도전은 월요일 날짜가 씨앗이다. 그 주에는 누구나 같은 조건, 같은 손님, 같은 제안을 만난다.
+        function thisWeek() {
+            const d = new Date();
+            d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+            const rand = randFrom(`week|${todayKey(d)}`);
+            return {
+                key: todayKey(d),
+                label: `${d.getMonth() + 1}월 ${d.getDate()}일 주`,
+                card: CARDS[Math.floor(rand() * CARDS.length)],
+                district: DISTRICTS[Math.floor(rand() * DISTRICTS.length)]
+            };
+        }
+
+        function cardButton(card, onClick) {
+            const btn = node('button', 'district-row');
+            btn.type = 'button';
+            btn.append(
+                node('div', 'dname', `${card.emoji} ${card.name}`),
+                node('div', 'plus-line', `+ ${card.good}`),
+                node('div', 'minus-line', `− ${card.bad}`),
+                node('div', 'dstat', `목표: ${card.goal.text}`)
+            );
+            btn.onclick = onClick;
+            return btn;
+        }
+
+        function renderStart() {
+            const w = thisWeek();
+            const best = readStore(WEEK_KEY);
+            $('week-title').textContent = `🗓️ ${w.label} 도전`;
+            $('week-text').textContent = `${w.card.emoji} ${w.card.name} × ${w.district.emoji} ${w.district.name}. 이번 주에는 누구나 같은 손님과 같은 제안을 만납니다.`;
+            $('week-best').textContent = best?.week === w.key ? `내 기록 ${manOf(best.score)} · ${best.grade}` : '아직 기록이 없습니다';
+            $('card-list').replaceChildren(...pickSome(CARDS, 3, randFrom(`${state.seed}|cards`)).map((card) => cardButton(card, () => chooseCard(card.id))));
+            $('book-count').textContent = `엔딩 도감 ${Object.keys(readStore(ENDINGS_KEY) || {}).length}/${ENDINGS.length}`;
+            showScreen('screen-start');
+        }
+
+        function chooseCard(id) {
+            const card = CARDS.find((c) => c.id === id);
+            $('district-title').textContent = `${card.emoji} ${card.name}, 어디에 열까요?`;
+            $('district-list').replaceChildren(...DISTRICTS.map((d) => {
+                const btn = node('button', 'district-row');
                 btn.type = 'button';
-                btn.className = 'district-row';
-                const name = document.createElement('div');
-                name.className = 'dname';
-                name.textContent = `${d.emoji} ${d.name}`;
-                const desc = document.createElement('div');
-                desc.className = 'ddesc';
-                desc.textContent = d.desc;
-                const stat = document.createElement('div');
-                stat.className = 'dstat';
-                const top = Object.entries(d.mix).sort((a, b) => b[1] - a[1])[0];
-                stat.textContent = `손님 ${GUESTS[top[0]].label} ${Math.round(top[1] * 100)}% · 유동인구 ${Math.round(d.traffic * 100)}% · 임대료 ${Math.round(d.rent * 100)}%`;
-                btn.append(name, desc, stat);
-                btn.onclick = () => chooseDistrict(d.id);
-                box.appendChild(btn);
-            });
+                btn.append(
+                    node('div', 'dname', `${d.emoji} ${d.name}`),
+                    node('div', 'ddesc', d.desc),
+                    node('div', 'dstat', `유동인구 ${Math.round(d.traffic * 100)}% · 임대료 ${Math.round(d.rent * 100)}%`)
+                );
+                btn.onclick = () => startRun(id, d.id);
+                return btn;
+            }));
+            showScreen('screen-district');
         }
 
-        function chooseDistrict(id) {
-            state.district = id;
-            rollEvent();
+        function startRun(card, district) {
+            applyCard(state, card);
+            state.district = district;
+            startDay();
+        }
+
+        function startWeek() {
+            const w = thisWeek();
+            state = freshState(`week-${w.key}`);
+            state.week = w.key;
+            startRun(w.card.id, w.district.id);
+        }
+
+        // ── 아침 ─────────────────────────────────────────
+        function startDay() {
+            state.result = null;
+            state.pending = null;
+            state.phase = 'plan';
+            rollEvent(state);
+            state.notes = [state.event.text];
+            if (state.day === RENT_HIKE_DAY + 1) state.notes.push(`건물주가 월세를 올렸습니다. 오늘부터 고정비가 ${won(fixedCost(state))}입니다.`);
+            if (debtToday(state)) state.notes.push(`오늘은 빌린 돈 ${won(debtToday(state))}을 갚는 날입니다.`);
+
+            const offer = pickOffer(state);
+            if (offer) {
+                state.usedOffers.push(offer.id);
+                if (offer.always) offer.always(state);
+                state.phase = 'offer';
+                state.pending = offer.id;
+            } else if (storyOf(state)) {
+                state.phase = 'story';
+            }
             save();
+            showPhase();
+        }
+
+        // 저장된 단계 그대로 화면을 연다. 제안을 고르기 전에 닫아도 같은 제안이 다시 나온다.
+        function showPhase() {
             renderHud();
+            renderNotes();
             renderMenus();
+            const offer = state.phase === 'offer' && OFFERS.find((o) => o.id === state.pending);
+            const tale = state.phase === 'story' && storyOf(state);
+            if (state.phase === 'day' && state.result) return showResult();
+            if (offer) {
+                return ask({
+                    emoji: '', title: offer.title, text: offer.text, yes: offer.yes, no: offer.no, cost: offer.cost,
+                    answer: (yes) => answerOffer(state, offer, yes)
+                });
+            }
+            if (tale) {
+                const beat = tale.who.beats[tale.step];
+                // 마무리는 고를 것이 없다. 지금까지 한 일이 돌아온다.
+                if (!beat) {
+                    return ask({
+                        emoji: tale.who.emoji, title: tale.good ? `${tale.who.name} · ${tale.who.ending}` : tale.who.name,
+                        text: tale.good ? tale.who.good.text : tale.who.plain,
+                        yes: '가게 열 준비하기', cost: 0, silent: true, answer: () => answerStory(state, tale, true)
+                    });
+                }
+                return ask({
+                    emoji: tale.who.emoji, title: tale.who.name, text: beat.text, yes: beat.yes, no: beat.no, cost: beat.cost,
+                    answer: (yes) => answerStory(state, tale, yes)
+                });
+            }
+            state.phase = 'plan';
             showScreen('screen-plan');
         }
 
-        function renderPlaceBar() {
-            const bar = document.getElementById('place-bar');
-            if (!state.district) { bar.style.display = 'none'; return; }
-            const d = DISTRICTS.find(x => x.id === state.district);
-            const wd = dayInfo(state.day);
-            bar.style.display = '';
-            bar.innerHTML = '';
-            const left = document.createElement('span');
-            left.textContent = `${d.emoji} ${d.name}`;
-            const right = document.createElement('span');
-            right.className = wd.weekend ? 'weekend' : '';
-            right.textContent = wd.weekend
-                ? `${wd.label}요일 · 주말 (카페 손님 많음)`
-                : `${wd.label}요일 · 평일 (직장인 많음)`;
-            bar.append(left, right);
+        function ask({ emoji, title, text, yes, no, cost, silent, answer }) {
+            $('offer-emoji').textContent = emoji;
+            $('offer-emoji').hidden = !emoji;
+            $('offer-title').textContent = title;
+            $('offer-text').textContent = text;
+            const short = state.cash < cost;
+            $('offer-yes').textContent = `${yes}${cost ? ` · ${won(cost)}` : ''}${short ? ' (현금 부족)' : ''}`;
+            $('offer-yes').disabled = short;
+            $('offer-no').hidden = !no;
+            $('offer-no').textContent = no || '';
+            const reply = (ok) => {
+                const message = answer(ok);
+                if (!silent) state.notes.push(message);
+                state.phase = 'plan';
+                state.pending = null;
+                save();
+                showPhase();
+            };
+            $('offer-yes').onclick = () => { if (!short) reply(true); };
+            $('offer-no').onclick = () => reply(false);
+            showScreen('screen-offer');
         }
 
-        function renderHud() {
-            renderPlaceBar();
-            document.getElementById('hud-day').textContent = `${state.day}/${TOTAL_DAYS}`;
-            document.getElementById('hud-cash').textContent = Math.round(state.cash).toLocaleString();
-            const rep = document.getElementById('hud-rep');
-            rep.textContent = Math.round(state.rep);
-            rep.classList.toggle('low', state.rep < 20);
-            document.getElementById('hud-reg').textContent = state.regulars;
+        function renderNotes() {
+            const box = $('today-event');
+            const notes = state.notes.length ? state.notes : [state.event?.text || '조용한 하루입니다.'];
+            box.replaceChildren(node('strong', '', `${state.day}일차 아침`), ...notes.map((t) => node('p', '', t)));
         }
 
         function renderMenus() {
-            const box = document.getElementById('menu-list');
-            box.innerHTML = '';
-            MENUS.forEach(m => {
-                const row = document.createElement('div');
-                row.className = 'menu-row' + (state.open[m.id] ? '' : ' off');
+            const mods = modsOf(state);
+            $('menu-list').replaceChildren(...MENUS.map((m) => {
+                const on = state.open[m.id];
+                const row = node('div', `menu-row${on ? '' : ' off'}`);
 
-                const toggle = document.createElement('button');
-                toggle.className = 'toggle' + (state.open[m.id] ? ' on' : '');
-                toggle.textContent = state.open[m.id] ? '✓' : '';
-                toggle.setAttribute('aria-label', `${m.name} 판매 ${state.open[m.id] ? '중지' : '시작'}`);
-                toggle.onclick = () => { state.open[m.id] = !state.open[m.id]; save(); renderMenus(); };
+                const toggle = node('button', `toggle${on ? ' on' : ''}`, on ? '✓' : '');
+                toggle.setAttribute('aria-label', `${m.name} 판매 ${on ? '중지' : '시작'}`);
+                toggle.onclick = () => { state.open[m.id] = !on; save(); renderMenus(); };
 
-                const icon = document.createElement('div');
-                icon.className = 'icon';
-                icon.textContent = m.icon;
+                const cost = node('div', 'cost');
+                cost.append(
+                    node('div', '', `개당 이익 ${(state.prices[m.id] - unitCost(m, mods)).toLocaleString()} · 준비비 ${menuPrep(m, mods).toLocaleString()}`),
+                    node('div', '', `하루 ${menuMake(m, mods)}개까지 · 자리 회전 ${menuTurn(m, mods).toFixed(1)}회`)
+                );
 
-                const name = document.createElement('div');
-                name.className = 'name';
-                name.textContent = m.name;
-                const cost = document.createElement('div');
-                cost.className = 'cost';
-                let unit = m.cost;
-                if (m.id === 'dessert' && state.owned.includes('oven')) unit = Math.round(unit * 0.7);
-                const margin = state.prices[m.id] - unit;
-                cost.textContent = `마진 ${margin.toLocaleString()} · 준비비 ${m.prep.toLocaleString()}/일 · 회전 ${m.turn.toFixed(1)}회`;
+                const price = node('div', 'price-box');
+                const minus = node('button', '', '−');
+                minus.setAttribute('aria-label', `${m.name} 값 내리기`);
+                minus.onclick = () => changePrice(m, -500);
+                const plus = node('button', '', '+');
+                plus.setAttribute('aria-label', `${m.name} 값 올리기`);
+                plus.onclick = () => changePrice(m, 500);
+                price.append(minus, node('span', 'val', state.prices[m.id].toLocaleString()), plus);
 
-                const price = document.createElement('div');
-                price.className = 'price-box';
-                const minus = document.createElement('button');
-                minus.textContent = '−';
-                minus.onclick = () => changePrice(m.id, -500);
-                const val = document.createElement('span');
-                val.className = 'val';
-                val.textContent = state.prices[m.id].toLocaleString();
-                const plus = document.createElement('button');
-                plus.textContent = '+';
-                plus.onclick = () => changePrice(m.id, 500);
-                price.append(minus, val, plus);
-
-                row.append(toggle, icon, name, price, cost);
-                box.appendChild(row);
-            });
+                row.append(toggle, node('div', 'icon', m.icon), node('div', 'name', m.name), price, cost);
+                return row;
+            }));
         }
 
-        function changePrice(id, delta) {
-            const m = MENUS.find(x => x.id === id);
-            const next = state.prices[id] + delta;
-            state.prices[id] = Math.max(m.cost + 200, Math.min(m.base * 2.5, next));
+        function changePrice(menu, delta) {
+            state.prices[menu.id] = Math.max(menu.cost + 200, Math.min(menu.base * 2.5, state.prices[menu.id] + delta));
             save();
             renderMenus();
         }
 
-        function rollEvent() {
-            state.event = EVENTS[Math.floor(Math.random() * EVENTS.length)];
-            const box = document.getElementById('today-event');
-            box.style.display = '';
-            box.innerHTML = '';
-            const day = document.createElement('strong');
-            day.textContent = `${state.day}일차 · `;
-            box.append(day, state.event.text);
+        // ── 영업 ─────────────────────────────────────────
+        function openShop() {
+            if (state.phase !== 'plan') return;
+            const r = simulateDay(state);
+            settleDay(state, r);
+            state.phase = 'day';
+            state.result = r;
+            save();
+            showResult();
         }
 
-        // ── 진행 ─────────────────────────────────────────
-        function openShop() {
-            const r = simulateDay(state);
+        function showResult() {
+            const r = state.result;
+            const profit = r.sales - r.cost - r.fixed - r.debt;
+            $('day-title').textContent = `${state.day}일차 영업 종료`;
+            $('day-sub').textContent = `${r.visitors}명이 찾아왔고, ${r.served}명이 주문했습니다.`;
 
-            const profit = r.sales - r.cost - r.fixed;
-            state.cash += profit;
-            state.rep = Math.max(0, Math.min(100, state.rep + r.repDelta));
-            state.bestRep = Math.max(state.bestRep, state.rep);
-            state.regulars = Math.max(0, state.regulars + r.newRegulars);
-            save();
+            const log = [...r.log];
+            if (state.cash < 0) log.push({ type: 'bad', who: '⚠️', text: '현금이 바닥났습니다. 다음 날로 넘어가면 폐업합니다.' });
+            else if (state.cash < fixedCost(state) * 2) log.push({ type: 'bad', who: '⚠️', text: '현금이 이틀치 고정비도 안 됩니다. 값이나 메뉴 구성을 손봐야 합니다.' });
+            $('day-log').replaceChildren(...log.map((item) => {
+                const row = node('div', `log-row ${item.type || ''}`);
+                row.append(node('span', 'who', item.who), node('span', '', item.text));
+                return row;
+            }));
 
-            document.getElementById('day-title').textContent = `${state.day}일차 영업 종료`;
-            document.getElementById('day-sub').textContent =
-                `${r.visitors ?? 0}명이 가게 앞을 지나갔고, ${r.served}명이 주문했습니다.`;
-
-            const log = document.getElementById('day-log');
-            log.innerHTML = '';
-            r.log.forEach(item => {
-                const row = document.createElement('div');
-                row.className = 'log-row ' + (item.type || '');
-                const who = document.createElement('span');
-                who.className = 'who';
-                who.textContent = item.who;
-                const text = document.createElement('span');
-                text.textContent = item.text;
-                row.append(who, text);
-                log.appendChild(row);
-            });
-
-            document.getElementById('r-sales').textContent = won(r.sales);
-            document.getElementById('r-cost').textContent = won(r.cost);
-            document.getElementById('r-fixed').textContent = won(r.fixed);
-            const pf = document.getElementById('r-profit');
-            pf.textContent = (profit >= 0 ? '+' : '−') + won(Math.abs(profit));
-            pf.className = 'v ' + (profit >= 0 ? 'plus' : 'minus');
-            const rp = document.getElementById('r-rep');
-            rp.textContent = (r.repDelta >= 0 ? '+' : '') + r.repDelta;
-            rp.className = 'v ' + (r.repDelta >= 0 ? 'plus' : 'minus');
-
-            if (state.cash < fixedCost(state) * 2) {
-                const row = document.createElement('div');
-                row.className = 'log-row bad';
-                const who = document.createElement('span');
-                who.className = 'who';
-                who.textContent = '⚠️';
-                const text = document.createElement('span');
-                text.textContent = state.cash < 0
-                    ? '현금이 바닥났습니다. 다음 날로 넘어가면 폐업합니다.'
-                    : '현금이 이틀치 고정비도 안 됩니다. 값이나 메뉴 구성을 손봐야 합니다.';
-                row.append(who, text);
-                log.appendChild(row);
-            }
-
+            $('r-sales').textContent = won(r.sales);
+            $('r-cost').textContent = won(r.cost);
+            $('r-fixed').textContent = won(r.fixed);
+            $('r-debt').textContent = won(r.debt);
+            $('row-debt').hidden = !r.debt;
+            $('r-profit').textContent = (profit >= 0 ? '+' : '−') + won(Math.abs(profit));
+            $('r-profit').className = `v ${profit >= 0 ? 'plus' : 'minus'}`;
+            $('r-rep').textContent = (r.repDelta >= 0 ? '+' : '') + r.repDelta;
+            $('r-rep').className = `v ${r.repDelta >= 0 ? 'plus' : 'minus'}`;
+            $('next-btn').textContent = state.cash < 0 ? '결과 보기' : state.day >= TOTAL_DAYS ? '한 달 결산 보기' : '다음 날';
             renderHud();
             showScreen('screen-day');
         }
 
         function nextDay() {
-            if (state.cash < 0) return endGame('bankrupt');
+            if (state.phase !== 'day') return;
+            if (state.cash < 0 || state.day >= TOTAL_DAYS) return endGame();
             state.day++;
-            if (state.day > TOTAL_DAYS) return endGame('done');
-            rollEvent();
-            if (state.day === RENT_HIKE_DAY + 1) {
-                const box = document.getElementById('today-event');
-                box.innerHTML = '';
-                const t = document.createElement('strong');
-                t.textContent = `${state.day}일차 · 임대 재계약 `;
-                box.append(t, `건물주가 월세를 올렸습니다. 오늘부터 고정비가 ${won(fixedCost(state))}입니다.`);
-            }
-            renderHud();
-            renderMenus();
-            save();
-
-            // 정해진 날에 선택지 있는 제안이 온다. 판마다 순서가 달라진다.
-            const offer = pickOffer();
-            if (offer) { showOffer(offer); return; }
-
-            showScreen('screen-plan');
+            startDay();
         }
 
-        // 5·10·16·22·26일차에 아직 안 나온 제안 중 하나가 온다.
-        const OFFER_DAYS = [5, 10, 16, 22, 26];
-
-        function pickOffer() {
-            if (!OFFER_DAYS.includes(state.day)) return null;
-            const pool = OFFERS.filter(o => !state.usedOffers.includes(o.id));
-            if (!pool.length) return null;
-            return pool[Math.floor(Math.random() * pool.length)];
-        }
-
-        function showOffer(offer) {
-            state.usedOffers.push(offer.id);
-            if (offer.always) offer.always(state);
-            save();
-
-            document.getElementById('offer-title').textContent = offer.title;
-            document.getElementById('offer-text').textContent = offer.text;
-
-            const yes = document.getElementById('offer-yes');
-            const no = document.getElementById('offer-no');
-            const affordable = state.cash >= offer.cost;
-            yes.textContent = affordable ? offer.yes : `${offer.yes} — 현금이 부족합니다`;
-            yes.disabled = !affordable;
-            no.textContent = offer.no;
-
-            yes.onclick = () => {
-                if (state.cash < offer.cost) return;
-                state.cash -= offer.cost;
-                const msg = offer.apply(state);
-                closeOffer(msg);
-            };
-            no.onclick = () => {
-                const msg = offer.onSkip ? offer.onSkip(state) : '제안을 거절했습니다.';
-                closeOffer(msg);
-            };
-
-            showScreen('screen-offer');
-        }
-
-        function closeOffer(message) {
-            save();
-            const box = document.getElementById('today-event');
-            box.style.display = '';
-            box.innerHTML = '';
-            const t = document.createElement('strong');
-            t.textContent = `${state.day}일차 · `;
-            box.append(t, message);
-            renderHud();
-            renderMenus();
-            showScreen('screen-plan');
-        }
-
+        // ── 설비와 계속되는 효과 ─────────────────────────
         function showUpgrades() {
-            const box = document.getElementById('upgrade-list');
-            box.innerHTML = '';
-            UPGRADES.forEach(u => {
+            const card = cardOf(state);
+            const effects = [
+                ...(card ? [`${card.emoji} ${card.name} · ${card.good} / ${card.bad}`] : []),
+                ...state.perks.map((id) => PERKS[id]?.label).filter(Boolean),
+                ...(state.rival && !state.rivalGuard ? ['🏪 옆 골목 큰 카페 · 방문 -22%'] : [])
+            ];
+            $('effect-card').hidden = !effects.length;
+            $('effect-list').replaceChildren(...effects.map((t) => node('div', 'log-row', t)));
+
+            $('upgrade-list').replaceChildren(...UPGRADES.map((u) => {
                 const owned = state.owned.includes(u.id);
-                const row = document.createElement('div');
-                row.className = 'up-row' + (owned ? ' owned' : '');
-
-                const info = document.createElement('div');
-                info.className = 'info';
-                const name = document.createElement('div');
-                name.className = 'name';
-                name.textContent = `${u.name} · ${u.effect}`;
-                const desc = document.createElement('div');
-                desc.className = 'desc';
-                desc.textContent = u.desc;
-                info.append(name, desc);
-
-                const btn = document.createElement('button');
-                btn.textContent = owned ? '보유' : won(u.price);
+                const row = node('div', `up-row${owned ? ' owned' : ''}`);
+                const info = node('div', 'info');
+                info.append(node('div', 'name', `${u.name} · ${u.effect}`), node('div', 'desc', u.desc));
+                const btn = node('button', '', owned ? '보유' : won(u.price));
                 btn.disabled = owned || state.cash < u.price;
-                btn.onclick = () => buyUpgrade(u.id);
-
+                btn.onclick = () => buyUpgrade(u);
                 row.append(info, btn);
-                box.appendChild(row);
-            });
+                return row;
+            }));
             showScreen('screen-shop');
         }
 
-        function buyUpgrade(id) {
-            const u = UPGRADES.find(x => x.id === id);
-            if (state.owned.includes(id) || state.cash < u.price) return;
+        function buyUpgrade(u) {
+            if (state.owned.includes(u.id) || state.cash < u.price) return;
             state.cash -= u.price;
-            state.owned.push(id);
+            state.owned.push(u.id);
             save();
             renderHud();
             renderMenus();
             showUpgrades();
         }
 
-        function endGame(reason) {
-            state.finished = true;
-            save();
-            const score = state.cash + state.bestRep * 3000 + state.regulars * 5000;
-            const isBest = saveBestRecord(BEST_KEY, score, false);
+        // ── 엔딩과 도감 ──────────────────────────────────
+        const ENDINGS = [
+            ...GRADES.map((g) => ({ id: g.id, group: '한 달 성적', emoji: g.emoji, name: g.name, hint: g.hint })),
+            ...CARDS.map((c) => ({ id: `card-${c.id}`, group: '시작 조건', emoji: c.emoji, name: c.goal.ending, hint: `${c.name} · ${c.goal.text}` })),
+            ...STORIES.map((s) => ({ id: `story-${s.id}`, group: '단골 이야기', emoji: s.emoji, name: s.ending, hint: `${s.name}의 부탁을 두 번 들어주면` }))
+        ];
 
-            let grade, emoji, desc;
-            if (reason === 'bankrupt') {
-                grade = '폐업'; emoji = '📉';
-                desc = '현금이 바닥났습니다. 값과 메뉴 구성을 다시 짜 보세요.';
-            } else if (score >= 2200000) {
-                grade = '골목의 명소'; emoji = '🏆';
-                desc = '줄 서는 가게가 되었습니다.';
-            } else if (score >= 1300000) {
-                grade = '단골 맛집'; emoji = '🌟';
-                desc = '동네에서 이름이 알려졌습니다.';
-            } else if (score >= 700000) {
-                grade = '자리 잡은 가게'; emoji = '☕';
-                desc = '한 달을 무사히 넘겼습니다.';
-            } else {
-                grade = '버텨낸 한 달'; emoji = '🌱';
-                desc = '적자는 면했지만 갈 길이 멉니다.';
+        function endGame() {
+            const score = scoreOf(state);
+            const grade = gradeOf(state);
+            const card = cardOf(state);
+            const reached = [grade.id, ...(state.goalDone && card ? [`card-${card.id}`] : []), ...state.told.map((id) => `story-${id}`)];
+            const first = !state.finished;
+            if (first) {
+                const book = readStore(ENDINGS_KEY) || {};
+                const fresh = reached.filter((id) => !book[id]);
+                fresh.forEach((id) => { book[id] = todayKey(); });
+                writeStore(ENDINGS_KEY, book);
+                const isBest = saveBestRecord(BEST_KEY, score, false);
+                if (state.week) {
+                    const past = readStore(WEEK_KEY);
+                    if (past?.week !== state.week || score > past.score) writeStore(WEEK_KEY, { week: state.week, score, grade: grade.name });
+                }
+                state.finished = true;
+                state.phase = 'end';
+                save();
+                $('end-new').hidden = !isBest;
+                $('end-found').replaceChildren(...reached.map((id) => {
+                    const e = ENDINGS.find((x) => x.id === id);
+                    const chip = node('div', 'found');
+                    chip.append(node('span', '', `${e.emoji} ${e.name}`), node('span', 'tag', fresh.includes(id) ? '도감에 새로 담음' : '이미 있음'));
+                    return chip;
+                }));
             }
 
-            document.getElementById('end-emoji').textContent = emoji;
-            document.getElementById('end-grade').textContent = grade;
-            document.getElementById('end-desc').textContent = desc + (isBest ? ' 🏅 최고 기록 경신!' : '');
-            document.getElementById('end-cash').textContent = won(state.cash);
-            document.getElementById('end-rep').textContent = Math.round(state.bestRep);
-            document.getElementById('end-reg').textContent = state.regulars;
+            $('end-emoji').textContent = grade.emoji;
+            $('end-grade').textContent = grade.name;
+            $('end-desc').textContent = state.goalDone && card && state.cash >= 0 ? card.goal.desc : grade.desc;
+            $('end-score').textContent = manOf(score);
+            $('end-cash').textContent = won(state.cash);
+            $('end-rep').textContent = Math.round(state.bestRep);
+            $('end-reg').textContent = `${state.regulars}명`;
             const best = loadBestRecord(BEST_KEY);
-            document.getElementById('end-best').textContent = best === null ? '-' : `${Math.round(best).toLocaleString()}점`;
+            $('end-best').textContent = best === null ? '-' : manOf(best);
+            $('end-goal').hidden = !card || !!state.goalDone;
+            if (card) $('end-goal').textContent = `이번에 놓친 목표: ${card.goal.text}`;
 
+            $('end-share').hidden = !state.week;
+            $('end-share').onclick = () => {
+                const [, m, d] = state.week.split('-').map(Number);
+                const place = districtOf(state);
+                Roster.copyText(`☕ 골목 카페 ${m}월 ${d}일 주 도전 · ${card.name} × ${place.name} · ${grade.emoji} ${grade.name} ${manOf(score)} ${location.origin}${location.pathname}`);
+            };
             renderHud();
             showScreen('screen-end');
         }
 
-        function resetGame() {
-            state = freshState();
+        function showBook() {
+            const book = readStore(ENDINGS_KEY) || {};
+            $('book-title').textContent = `엔딩 도감 ${ENDINGS.filter((e) => book[e.id]).length}/${ENDINGS.length}`;
+            const groups = [...new Set(ENDINGS.map((e) => e.group))];
+            $('book-list').replaceChildren(...groups.flatMap((g) => [
+                node('h3', 'book-group', g),
+                ...ENDINGS.filter((e) => e.group === g).map((e) => {
+                    const row = node('div', `up-row${book[e.id] ? '' : ' locked'}`);
+                    const info = node('div', 'info');
+                    info.append(node('div', 'name', book[e.id] ? e.name : '???'), node('div', 'desc', e.hint));
+                    row.append(node('span', 'book-icon', book[e.id] ? e.emoji : '🔒'), info);
+                    return row;
+                })
+            ]));
+            showScreen('screen-book');
+        }
+
+        function newGame() {
+            state = freshState(newSeed());
             save();
-            renderHud();
-            renderMenus();
-            renderDistricts();
-            showScreen('screen-start');
+            renderStart();
+        }
+
+        // 하던 판을 버리는 일이라 한 번 더 누르게 한다
+        let quitTimer = 0;
+        function quitRun(btn) {
+            clearTimeout(quitTimer);
+            if (btn.dataset.sure) { delete btn.dataset.sure; btn.textContent = btn.dataset.label; return newGame(); }
+            btn.dataset.label = btn.textContent;
+            btn.dataset.sure = '1';
+            btn.textContent = '한 번 더 누르면 이 판이 사라집니다';
+            quitTimer = setTimeout(() => { delete btn.dataset.sure; btn.textContent = btn.dataset.label; }, 3000);
         }
 
         // ── 시작 ─────────────────────────────────────────
         const saved = load();
-        if (saved && !saved.finished && saved.district) {
-            state = saved;
-            if (!state.event) rollEvent();
-            else {
-                const box = document.getElementById('today-event');
-                box.style.display = '';
-                box.innerHTML = '';
-                const day = document.createElement('strong');
-                day.textContent = `${state.day}일차 · `;
-                box.append(day, state.event.text);
-            }
-            renderHud();
-            renderMenus();
-        } else {
-            resetGame();
-        }
+        if (saved && !saved.finished) state = saved;
+        if (!state.district) { save(); renderStart(); }
+        else { if (!state.event) rollEvent(state); showPhase(); }
     </script>
 </body>
 
