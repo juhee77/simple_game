@@ -67,7 +67,7 @@ body .rules-fab{top:max(10px,env(safe-area-inset-top,0px));bottom:auto;right:max
  "title": "골목붕어빵",
  "players": "1인",
  "time": "한 판 약 3분",
- "goal": "눈 오는 골목 노점에서 붕어빵을 구워 손님에게 건네고, 하루 목표 금액을 채워 별 3개를 모으세요.",
+ "goal": "눈 오는 골목 노점에서 붕어빵을 구워 손님에게 건네고, 낡은 틀에 얽힌 달빛 노점의 이야기를 따라가 보세요.",
  "steps": [
   "빈 틀을 누르면 반죽이 들어갑니다.",
   "반죽 칸을 한 번 더 누르면 아래에서 고른 소(처음에는 팥·슈크림)가 들어갑니다.",
@@ -81,6 +81,9 @@ body .rules-fab{top:max(10px,env(safe-area-inset-top,0px));bottom:auto;right:max
   "눈금 가운데 밝은 칸에서 뒤집고, 또 밝은 칸에서 꺼내면 황금 붕어빵이 나옵니다. 한 개에 100원을 더 받습니다.",
   "덜 익은 붕어빵은 반값이고, 탄 붕어빵은 버립니다.",
   "잘 익은 붕어빵만 연달아 건네면 콤보가 쌓여 팁이 최대 2배까지 커집니다. 손님을 그냥 보내면 콤보가 끊깁니다.",
+  "가게를 열기 전에 이야기가 이어집니다. 이야기 부탁을 해내면 쪽지를 받고, 고른 답에 따라 결말 세 가지 중 하나를 만납니다.",
+  "잘 구울수록 틀 아래 불꽃이 주황색으로 차오릅니다. 가득 차면 10초 동안 불꽃 타임! 굽는 대로 황금이 되고 손님도 기다려 줍니다.",
+  "미식가는 황금 붕어빵만 두 배 값에 사고, 배달 기사는 급한 대신 팁이 큽니다. 고양이가 진열대를 노리면 진열대를 눌러 쫓으세요.",
   "내일의 자리와 날씨는 준비 화면에 미리 나옵니다. 폭설에는 손님이 적은 대신 많이 사고, 한파에는 진열대 붕어빵이 빨리 식습니다.",
   "같은 손님에게 잘 구운 붕어빵을 계속 건네면 단골이 되어 더 오래 기다리고, 단짝이 되면 팁을 더 줍니다. 이야기는 단골 도감에서 볼 수 있습니다.",
   "저녁 중반 퇴근길 러시에는 손님이 두 배로 몰려옵니다. 빈 틀을 미리 채워 두세요.",
@@ -150,6 +153,7 @@ const FILL = {
   goguma: { name: '고구마', ch: '고', ink: '#4a2060', price: 800, col: '#eaa03c', hi: '#f9cf74', rim: '#7d4a8a' },
   choco:  { name: '초코',   ch: '초', ink: '#ffe9d6', price: 700, col: '#3f2114', hi: '#7d4c34', rim: '#f2b583' },
   cheese: { name: '치즈',   ch: '치', ink: '#6a4300', price: 900, col: '#ffc53a', hi: '#ffe690', rim: '#d98a1a' },
+  moon:   { name: '달빛',   ch: '달', ink: '#2b3f77', price: 1200, col: '#dfe6ff', hi: '#ffffff', rim: '#6a7fc0' },   // 이야기를 끝내면 열린다
 };
 const COOK = 5.5;          // seconds for one side to reach "1.0"
 const RAW = 0.7, GMAX = 1.6;
@@ -170,7 +174,7 @@ const TYPES = [
     yay: ['따끈하네~', '손주 줘야지', '고마워요~'], boo: ['다음에 올게…'],
     tale: ['늘 팥으로 두 개를 사요. 하나는 드시고, 하나는 꼭 주머니에 넣어 가세요.',
       '주머니 속 하나는 할아버지 몫이래요. "그이가 꼬리부터 먹거든. 평생을 놀렸지."',
-      '오늘은 할아버지 손을 잡고 오셨어요. 두 분이 꼬리와 머리를 나눠 드시네요.'] },
+      '봉투를 열자마자 할아버지가 환하게 웃으셨대요. "그 웃음 보려고 매일 오는 게야."'] },
   { id: 'student', name: '학원 가는 학생', w: 3, pref: { pat: 1, cream: 4, goguma: 2, choco: 3, cheese: 3 }, n: [1, 2], pat: 26, meet: [6, 25, 65],
     coats: ['#2f3e66', '#3b4d3f', '#2c2c3c'], scarf: ['#d8574a', '#e8c35a', '#6aa2c9'],
     yay: ['따끈따끈!', '간식 최고!', '잘 먹을게요!'], boo: ['학원 늦겠다…'],
@@ -236,10 +240,258 @@ function rollWeather(day, prev) {
   return weighted(pool);
 }
 
+// 가끔 오는 특별 손님. 도감에는 없고 셋째 날부터 나타난다
+const GUESTS = {
+  gourmet: { id: 'gourmet', name: '미식가', tag: '황금만!', w: 0, meet: [], pref: { pat: 2, cream: 2, goguma: 2, choco: 1, cheese: 2 }, n: [2, 2], pat: 46, goldOnly: true, pay: 2,
+    coats: ['#5a2f4a'], scarf: ['#e8dcc4'], yay: ['이 빛깔, 완벽하군!', '별 다섯 개!'], boo: ['소문만 못하군…'],
+    hello: '미식가가 왔어요! 황금 붕어빵만 두 배 값에 사요' },
+  rider: { id: 'rider', name: '배달 기사', tag: '급해요!', w: 0, meet: [], pref: { pat: 2, cream: 2, goguma: 1, choco: 1, cheese: 2 }, n: [2, 3], pat: 17, tip: 1500,
+    coats: ['#2f6f66'], scarf: ['#f0c25a'], yay: ['살았다! 고마워요!', '번개처럼 갑니다!'], boo: ['늦었다, 갈게요!'],
+    hello: '급한 배달 기사예요! 빨리 건네면 팁이 커요' },
+  grandpa: { id: 'grandpa', name: '낯선 할아버지', tag: '황금 팥', w: 0, meet: [], only: ['pat'], pref: {}, n: [2, 2], pat: 9999, goldOnly: true, pay: 1,
+    coats: ['#4a5568'], scarf: ['#c9b48a'], yay: ['이 맛은…'], boo: ['…다시 오겠소'],
+    hello: '낯선 할아버지가 오셨어요. 황금 팥 붕어빵 두 개를 구워 드려요' },
+};
+
+/* ---------- requests: 한 번에 하나만 보여 준다. 이야기 부탁이 있으면 오늘의 부탁은 쉰다 ---------- */
+const QUEST = {
+  gold:  q => `황금 붕어빵 ${q.n}개 건네기`,
+  combo: q => `${q.n}콤보 만들기`,
+  fill:  q => `${FILL[q.f].name} 붕어빵 ${q.n}개 건네기`,
+  rush:  q => `러시 때 손님 ${q.n}명 받기`,
+  fever: q => `불꽃 타임 ${q.n}번 켜기`,
+  clean: q => `태우는 붕어빵 ${q.n}개까지`,
+  keep:  q => `그냥 보내는 손님 ${q.n}명까지`,
+};
+const AT_END = ['clean', 'keep'];   // 마감할 때 판정하는 부탁
+function rollMission(day) {
+  if (day < 2 || S.story.quest) return null;
+  const f = pick(avail());
+  const q = pick([
+    { kind: 'gold', n: 3 + Math.min(5, Math.floor(day / 4)) }, { kind: 'combo', n: 3 + Math.min(5, Math.floor(day / 4)) },
+    { kind: 'fill', f, n: 5 }, { kind: 'rush', n: 4 }, { kind: 'fever', n: 1 }, { kind: 'clean', n: 3 }, { kind: 'keep', n: 3 },
+  ]);
+  return Object.assign(q, { prog: 0, done: false, reward: 2000 + Math.min(day, 20) * 200 });
+}
+function progress(kind, amount, f) {
+  const st = S.story, q = st.quest || G.mission;
+  if (!q || q.kind !== kind || (q.f && q.f !== f) || (st.quest ? st.qdone : q.done)) return;
+  q.prog = kind === 'combo' ? Math.max(q.prog, amount) : q.prog + amount;
+  if (q.prog < q.n) return;
+  q.prog = q.n;
+  if (st.quest) { st.qdone = true; toast('이야기 부탁을 해냈어요! 마감 뒤에 만나요', 2.6); }
+  else { q.done = true; G.stats.mission = q.reward; toast(`오늘의 부탁 성공! +${won(q.reward)}`, 2.4); }
+  sfx('gold');
+}
+function goalLine() {
+  const st = S.story, q = st.quest || (G && G.mission);
+  if (!q) return null;
+  const end = AT_END.includes(q.kind);
+  const done = st.quest ? st.qdone : q.done;
+  return `${st.quest ? '이야기 부탁' : '오늘의 부탁'} · ${QUEST[q.kind](q)}${done ? ' ✓' : end ? '' : ` ${q.prog}/${q.n}`}`;
+}
+
+/* ---------- story: 달빛 노점 ---------- */
+// 한 저녁에 한 편씩, 가게를 열기 전에 나온다. 부탁이 걸린 편은 그 부탁을 해내야 다음 편으로 넘어간다.
+// 줄은 [말하는 사람, 글, 이때부터 서 있는 사람들]. n은 해설, me는 나.
+const WHO = { n: '', me: '나', granny: '붕어빵 할머니', teacher: '유치원 선생님', merchant: '시장 상인', worker: '퇴근길 직장인', kang: '강 사장', grandpa: '할아버지' };
+const KANG = { id: 'kang', coats: ['#d9a22e'], scarf: ['#c64b31'] };
+const actorType = id => id === 'kang' ? KANG : GUESTS[id] || TYPES.find(t => t.id === id);
+const CHAPTERS = [
+  { title: '낡은 틀', day: 1, cast: [], lines: [
+    ['n', '오래 비어 있던 골목 노점을 맡게 됐어요. 먼지 쌓인 천막 밑에서 낡은 붕어빵 틀이 나왔어요.'],
+    ['n', '틀 바닥에 작은 글씨가 새겨져 있어요. "눈이 그치고 달이 밝은 밤, 마지막 하나를 구워 주시오."'],
+    ['n', '누가, 누구에게 남긴 말일까요? 일단 불부터 켜 봐요.'],
+  ] },
+  { title: '틀을 알아본 할머니', day: 2, cast: ['granny'], lines: [
+    ['granny', '아이고, 이 틀이 아직 있었네. 이걸 어디서 찾았수?'],
+    ['me', '천막 밑에 있었어요. 아시는 물건이에요?'],
+    ['granny', '알다마다. 서른 해 전에 여기 "달빛 노점"이 있었지. 그 집 붕어빵은 달처럼 노랬어.'],
+    ['granny', '굽는 법을 적은 쪽지가 넷으로 나뉘었는데, 하나는 나한테 있수. 황금 붕어빵을 구울 줄 알면 내어 주지.'],
+  ], quest: { kind: 'gold', n: 6 }, done: [
+    ['granny', '그래, 이 빛깔이야. 자, 약속한 쪽지.'],
+    ['n', '첫째 쪽지. "반죽은 눈 녹은 물처럼 묽게."'],
+    ['granny', '나머지는 그 집 붕어빵을 먹고 자란 사람들이 갖고 있을 게야. 천천히 찾아보시게.'],
+  ] },
+  { title: '반짝이는 트럭', day: 4, cast: [], lines: [
+    ['n', '골목 건너편에 번쩍이는 붕어빵 트럭이 섰어요. 주인이 이쪽으로 걸어와요.'],
+    ['kang', '강 사장이라고 합니다. 이 골목 손님은 곧 다 제 손님이 될 거예요.', ['kang']],
+    ['kang', '그런데 그 틀… 어디서 났어요? 아니, 됐습니다.'],
+  ], choice: [
+    { label: '따끈한 붕어빵을 하나 건넨다', rel: 1, lines: [
+      ['kang', '…꼬리부터 먹는 게 버릇이라서요. 맛은, 뭐, 나쁘지 않네요.'],
+      ['n', '강 사장은 남김없이 먹고 돌아갔어요.'] ] },
+    { label: '"저도 안 비켜요" 하고 웃는다', lines: [
+      ['kang', '좋아요. 누가 오래 남나 봅시다.'] ] },
+  ] },
+  { title: '눈보라 속의 불빛', day: 6, cast: ['teacher'], lines: [
+    ['teacher', '어머, 이 틀! 제가 일곱 살 때 눈보라에 길을 잃은 적이 있어요.'],
+    ['teacher', '온 동네가 캄캄한데 붕어빵 노점 하나만 밤새 불을 켜고 있었어요.'],
+    ['teacher', '아저씨가 저를 난로 앞에 앉히고 그랬어요. "불이 켜져 있으면 다들 집에 갈 수 있단다."'],
+    ['teacher', '그날 받은 봉투에 쪽지가 있었어요. 붕어빵을 끊기지 않게 구워 주시면, 그동안 찾아올게요.'],
+  ], quest: { kind: 'combo', n: 5 }, done: [
+    ['teacher', '찾았어요! 앨범 사이에 있었어요.'],
+    ['n', '둘째 쪽지. "뒤집을 때는 숨을 한 번 고르고."'],
+    ['teacher', '저, 그 아저씨 덕분에 선생님이 됐어요. 길 잃은 아이 옆에 있어 주고 싶어서요.'],
+  ] },
+  { title: '반값 전쟁', day: 8, cast: ['kang'], lines: [
+    ['n', '트럭에 커다란 종이가 붙었어요. "오늘만 반값!"'],
+    ['kang', '장사는 눈에 띄는 쪽이 이깁니다. 우리 아버지처럼 하면 평생 손해만 봐요.'],
+    ['me', '아버님도 장사를 하셨어요?'],
+    ['kang', '…옛날 얘기예요.'],
+  ], choice: [
+    { label: '우리도 깎는다 (손님 많이, 값 -15%)', mod: { gap: 0.72, pay: 0.85, tip: 1 }, lines: [
+      ['n', '골목이 온통 할인 종이로 덮였어요. 오늘은 정신없이 바쁠 거예요!'] ] },
+    { label: '하던 대로 (손님 조금 적게, 팁 두 배)', rel: 1, mod: { gap: 1.12, pay: 1, tip: 2 }, lines: [
+      ['kang', '안 깎는다고요? …이상한 사람이네.'],
+      ['n', '강 사장은 한참 동안 노점 쪽을 바라봤어요.'] ] },
+  ] },
+  { title: '나눠 주던 사람', day: 11, cast: ['merchant'], lines: [
+    ['merchant', '달빛 노점? 알지! 그 양반은 장사가 끝나면 남은 걸 시장 사람들한테 다 나눠 줬어.'],
+    ['merchant', '부인이랑 둘이 참 곱게 장사했지. 아들은 그게 답답했나 봐. 크게 싸우고 집을 나갔다더라고.'],
+    ['merchant', '쪽지? 우리 가게 저울 밑에 끼워 뒀지. 팥 붕어빵 넉넉히 구워 봐. 시장 사람들이랑 나눠 먹게.'],
+  ], quest: { kind: 'fill', f: 'pat', n: 18 }, done: [
+    ['merchant', '아이고, 다들 잘 먹었대. 옛날 생각 난다고 우는 사람도 있더라니까.'],
+    ['n', '셋째 쪽지. "팥은 모자란 듯 말고, 넘치게."'],
+  ] },
+  { title: '꺼진 불', day: 13, cast: ['kang'], weather: 'cold', lines: [
+    ['n', '유난히 추운 저녁이에요. 건너편 트럭의 불이 꺼져 있어요.'],
+    ['kang', '가스가 얼었어요. 보지 마세요. 제가 알아서 합니다.'],
+    ['n', '주머니에 넣은 강 사장의 손이 새빨개요.'],
+  ], choice: [
+    { label: '연탄을 나눠 준다 (8,000원)', rel: 1, cost: 8000, lines: [
+      ['kang', '…아버지도 꼭 이랬어요. 남는 것도 없으면서.'],
+      ['kang', '고맙습니다. 이건 꼭 갚을게요.'] ] },
+    { label: '못 본 척 장사를 시작한다', lines: [
+      ['n', '트럭은 그날 밤 일찍 골목을 떠났어요.'] ] },
+  ] },
+  { title: '분실물 보관함', day: 16, cast: ['worker'], lines: [
+    ['worker', '사장님, 저 지하철역에서 일하잖아요. 분실물 창고를 치우다가 이런 걸 봤어요.'],
+    ['worker', '표지에 "달빛 노점 장부"라고 적혀 있어요. 서른 해 전 날짜예요.'],
+    ['worker', '저녁 러시만 잘 넘겨 주세요. 사람이 빠지면 제가 가져올게요.'],
+  ], quest: { kind: 'rush', n: 9 }, done: [
+    ['worker', '여기요. 맨 뒷장에 쪽지가 붙어 있었어요.'],
+    ['n', '넷째 쪽지. "마지막 하나는, 아직 집에 못 간 사람에게."'],
+    ['n', '장부 사이에서 사진 한 장이 떨어졌어요.'],
+  ] },
+  { title: '사진 속 세 사람', day: 18, cast: ['granny'], lines: [
+    ['n', '사진에는 젊은 부부와 꼬마가 노점 앞에서 웃고 있어요. 꼬마는 붕어빵을 꼬리부터 물고 있어요.'],
+    ['granny', '…들켰네. 그래, 내가 그 집 안사람이야. 달빛 노점 주인은 우리 영감이고.'],
+    ['granny', '영감이 요즘은 집에 오는 길도, 내 이름도 자꾸 잊어버려. 그래도 붕어빵은 꼭 꼬리부터 먹지.'],
+    ['me', '그럼 사진 속 꼬마는…'],
+    ['granny', '아들이야. 눈 오던 날 나가서 여태 안 왔어. 어디서 밥은 먹고 다니는지.'],
+  ], choice: [
+    { label: '강 사장에게 사진을 보여 준다', rel: 1, lines: [
+      ['kang', '…이 사진이 아직 있었어요?', ['kang']],
+      ['kang', '붕어빵 냄새만 맡으면 그날 생각이 나서요. 그래서 더 번쩍이게 만들었어요.'],
+      ['n', '강 사장은 사진을 오래 들여다봤어요.'] ] },
+    { label: '할머니께 사진을 돌려드린다', lines: [
+      ['granny', '고마워요. 이건 내가 때를 봐서 전할게.'] ] },
+  ] },
+  { title: '달이 밝은 밤', day: 20, cast: [], weather: 'clear', finale: true, lines: [
+    ['n', '눈이 그치고 달이 떴어요. 쪽지 네 장을 나란히 펴고, 낡은 틀을 맨 앞에 올려요.'],
+    ['n', '"마지막 하나는, 아직 집에 못 간 사람에게."'],
+    ['n', '오늘 누군가 찾아올 거예요. 황금 팥 붕어빵을 두 개 준비해 두세요.'],
+  ] },
+];
+const FINALE = [
+  ['n', '마감 종이 울렸어요. 할아버지는 붕어빵을 꼬리부터 천천히 드셨어요.', ['grandpa']],
+  ['grandpa', '이 맛은… 내가 굽던 맛인데.'],
+  ['grandpa', '순임이, 불 안 끄고 기다렸어?', ['grandpa', 'granny']],
+  ['granny', '그럼요. 당신이 가르쳐 줬잖아요. 불이 켜져 있으면 다들 집에 올 수 있다고.'],
+];
+const ENDINGS = {
+  family: { name: '세 식구의 달빛', lines: [
+    ['kang', '아버지. …저 왔어요.', ['grandpa', 'granny', 'kang']],
+    ['grandpa', '왔구나. 춥지? 거기 앉아라. 하나 구워 줄 테니.'],
+    ['n', '그날 밤 골목에는 노점 불빛과 트럭 불빛이 나란히 켜져 있었어요.'] ] },
+  letter: { name: '문 앞에 놓인 봉투', lines: [
+    ['n', '이튿날 노점 앞에 봉투 하나가 놓여 있었어요. 반짝이는 새 집게와 쪽지가 들어 있었어요.', ['granny']],
+    ['n', '"다음 겨울에는 저도 같이 굽겠습니다. 아버지께는 아직 비밀로 해 주세요."'],
+    ['granny', '글씨가 제 아버지를 쏙 닮았네. 그래, 기다리는 건 내가 잘하지.'] ] },
+  light: { name: '꺼지지 않는 불', lines: [
+    ['n', '트럭은 그날 밤 골목을 떠났어요. 그래도 노점의 불은 꺼지지 않았어요.', ['grandpa', 'granny']],
+    ['granny', '언젠가 그 아이도 이 불빛을 보겠지.'],
+    ['n', '그래서 오늘도, 내일도 골목에 불을 켜요.'] ] },
+};
+const REWARD = [['n', '"달빛 붕어빵" 굽는 법을 익혔어요. 이제 달빛 소를 고를 수 있어요. 한 개 1,200원!']];
+const endingFor = () => S.story.rel >= 3 ? 'family' : S.story.rel >= 1 ? 'letter' : 'light';
+
+let scene = null, dayMod = null;
+function playScene(o) {
+  scene = Object.assign({ i: 0, t: 0, choice: null, cast: [], happy: false }, o);
+  if (scene.lines[0][2]) scene.cast = scene.lines[0][2];
+  screen = 'story';
+}
+const lineLen = () => RM ? 0 : scene.lines[scene.i][1].length / 32;   // 글자가 다 나오는 데 걸리는 초
+function nextLine() {
+  if (scene.t < lineLen()) { scene.t = 99; return; }
+  if (scene.i < scene.lines.length - 1) {
+    scene.i++; scene.t = 0;
+    if (scene.lines[scene.i][2]) scene.cast = scene.lines[scene.i][2];
+    sfx('tick');
+  } else if (!scene.choice) scene.end();
+}
+const choosing = () => scene.choice && scene.i === scene.lines.length - 1 && scene.t >= lineLen();
+function choose(k) {
+  const c = scene.choice[k];
+  if (c.cost && S.money < c.cost) { toast('모은 돈이 모자라요'); sfx('nope'); return; }
+  scene.choice = null; scene.lines = c.lines; scene.i = 0; scene.t = 0;
+  if (c.lines[0][2]) scene.cast = c.lines[0][2];
+  scene.picked(k, c);
+  sfx('fill');
+}
+function skipScene() { scene.i = scene.lines.length - 1; scene.t = 99; if (scene.lines[scene.i][2]) scene.cast = scene.lines[scene.i][2]; if (!scene.choice) scene.end(); }
+
+// 마감 뒤나 가게를 열기 전에 밀려 있는 장면이 있으면 보여 주고 true를 돌려준다
+function pendingScene(then) {
+  const st = S.story;
+  if (st.qdone) {
+    const ch = CHAPTERS[st.n - 1];
+    playScene({ after: true, title: ch.title, cast: ch.cast, lines: ch.done, end() { st.quest = null; st.qdone = false; st.notes++; writeSave(); sfx('gold'); then(); } });
+    return true;
+  }
+  if (st.finale === 'served') {
+    const id = endingFor();
+    playScene({ after: true, wx: 'clear', title: ENDINGS[id].name, happy: true, lines: FINALE.concat(ENDINGS[id].lines, REWARD), end() { st.finale = 'done'; st.ending = id; S.moon = true; writeSave(); sfx('gold'); then(); } });
+    return true;
+  }
+  return false;
+}
+// 가게 열기 버튼이 부르는 곳. 오늘 볼 이야기가 있으면 먼저 보여 준다
+function openDay() {
+  if (pendingScene(openDay)) return;
+  const st = S.story, ch = CHAPTERS[st.n];
+  if (!ch || st.quest || S.day < ch.day) { newDay(); return; }
+  if (ch.weather) S.weather = ch.weather;
+  G = null;
+  playScene({
+    title: ch.title, cast: ch.cast, lines: ch.lines, choice: ch.choice || null,
+    picked(k, c) {
+      st.picks[st.n] = k; st.rel += c.rel || 0; dayMod = c.mod || null;
+      if (c.cost) S.money -= c.cost;
+    },
+    end() {
+      st.n++;
+      if (ch.quest) st.quest = Object.assign({ prog: 0 }, ch.quest);
+      if (ch.finale) st.finale = 'wait';
+      writeSave();
+      newDay();
+    },
+  });
+}
+function afterDay() {
+  if (pendingScene(afterDay)) return;
+  if (!S.ended && S.day > LAST_DAY) { S.ended = true; writeSave(); openEnding(); return; }
+  openShop();
+}
+const truckHere = () => (S.story.n >= 3 || (screen === 'story' && scene.title === CHAPTERS[2].title)) && S.story.ending !== 'light';
+
 /* ---------- regulars ---------- */
 const LEVELS = ['아직 서먹한 사이', '얼굴을 익힌 사이', '단골', '단짝'];
 const levelOf = t => t.meet.filter(n => (S.friend[t.id] || 0) >= n).length;
 function befriend(t, n) {
+  if (!t.meet.length) return 0;
   const before = levelOf(t);
   S.friend[t.id] = (S.friend[t.id] || 0) + n;
   return levelOf(t) > before ? levelOf(t) : 0;
@@ -290,8 +542,9 @@ const freshSave = () => ({
   day: 1, money: 0, slots: 4, goguma: false, stove: false, lights: false,
   choco: false, cheese: false, grip: false, iron: false, broth: false, rack: false, awning: 0,
   weather: 'snow', friend: {}, read: {}, ended: false,
-  since: 0,   // 기록을 적기 시작한 날. 예전 저장은 중간부터 적으므로 마지막 날 결과에 함께 알린다
+  moon: false, since: 0,   // 기록을 적기 시작한 날. 예전 저장은 중간부터 적으므로 마지막 날 결과에 함께 알린다
   total: { days: 0, stars: 0, fish: 0, gold: 0, served: 0, earned: 0, combo: 0 },
+  story: { n: 0, rel: 0, notes: 0, quest: null, qdone: false, picks: {}, finale: '', ending: '' },
 });
 function loadSave() {
   try {
@@ -301,7 +554,7 @@ function loadSave() {
   return null;
 }
 function fillSave(s) {
-  const f = freshSave(), out = Object.assign(f, s, { total: Object.assign({}, f.total, s.total) });
+  const f = freshSave(), out = Object.assign(f, s, { total: Object.assign({}, f.total, s.total), story: Object.assign({}, f.story, s.story) });
   if (!out.since) out.since = out.day;
   if (!WEATHER[out.weather]) out.weather = 'snow';
   return out;
@@ -311,7 +564,7 @@ let S = fillSave({});
 let hasSave = false;
 
 /* ---------- state ---------- */
-let screen = 'title';      // title | play | summary | shop | book | ending
+let screen = 'title';      // title | story | play | summary | shop | book | tales | ending
 let G = null;
 let T = 0;
 let hits = [];
@@ -324,21 +577,37 @@ for (let i = 0; i < (RM ? 28 : 80); i++) {
   flakes.push({ x: rand(0, W), y: rand(40, 345), r: rand(0.8, 2.6), v: rand(12, 34), ph: rand(0, 6.28), a: rand(0.45, 0.95) });
 }
 
-const avail = () => ['pat', 'cream'].concat(['goguma', 'choco', 'cheese'].filter(f => S[f]));
-const placeNow = () => placeFor(G && (screen === 'play' || screen === 'summary') ? G.day : S.day);
-const weatherNow = () => G && (screen === 'play' || screen === 'summary') ? G.weather : S.weather;
+const avail = () => ['pat', 'cream'].concat(['goguma', 'choco', 'cheese'].filter(f => S[f]), S.moon ? ['moon'] : []);
+// 마감 뒤에 이어지는 이야기는 그날의 자리와 날씨를 그대로 쓴다
+const onDay = () => G && (screen === 'play' || screen === 'summary' || (screen === 'story' && scene.after));
+const placeNow = () => placeFor(onDay() ? G.day : S.day);
+const weatherNow = () => (screen === 'story' && scene.wx) || (onDay() ? G.weather : S.weather);
 
+function rollGuests(day, waiting) {
+  const out = [];
+  if (waiting) out.push({ at: 150 * 0.5, type: GUESTS.grandpa });
+  if (day >= 3) {
+    const two = day >= 9, first = pick(['gourmet', 'rider']);
+    out.push({ at: 150 * rand(0.18, 0.36), type: GUESTS[first] });
+    if (two) out.push({ at: 150 * rand(0.8, 0.88), type: GUESTS[first === 'rider' ? 'gourmet' : 'rider'] });
+  }
+  return out;
+}
 function newDay() {
   tune();
-  const place = placeFor(S.day);
+  const place = placeFor(S.day), waiting = S.story.finale === 'wait';
+  if (waiting) S.weather = 'clear';   // 달이 밝은 밤. 할아버지께 건네지 못하면 다음 날도 이어진다
   G = {
     day: S.day, t: 0, len: 150, closing: false, closeT: 0,
     slots: Array.from({ length: S.slots }, () => ({ st: 'empty', f: null, c1: 0, c2: 0, tap: -9, anim: 0 })),
     tray: [], cust: [], spots: [null, null, null], sel: 'pat', next: 2.2,
     combo: 0, goal: goalFor(S.day), rushOn: false, place, weather: S.weather, cups: S.broth ? CUPS : 0, met: null,
+    mod: dayMod || { gap: 1, pay: 1, tip: 1 }, heat: 0, fever: 0, mission: rollMission(S.day), thief: null,
+    thiefAt: S.day >= 4 && Math.random() < 0.7 ? 150 * rand(0.25, 0.85) : Infinity, guests: rollGuests(S.day, waiting),
     groupAt: 150 * rand(0.68, 0.76), groupDone: false,
-    stats: { served: 0, fish: 0, perfect: 0, gold: 0, maxCombo: 0, earned: 0, tips: 0, left: 0, burnt: 0, leftover: 0, stars: 0, bonus: 0 },
+    stats: { served: 0, fish: 0, perfect: 0, gold: 0, maxCombo: 0, earned: 0, tips: 0, left: 0, burnt: 0, leftover: 0, stars: 0, bonus: 0, mission: 0, fever: 0 },
   };
+  dayMod = null;
   parts.length = 0; flys.length = 0; floats.length = 0;
   screen = 'play';
   const moved = G.day > 1 && (G.day - 1) % PLACE_DAYS === 0;
@@ -365,6 +634,18 @@ function trayPos(i) {
   return { x: 22 + gap / 2 + (i % cols) * gap, y: 666 + Math.floor(i / cols) * 44 };
 }
 
+// 잘 구울수록 불꽃이 차오르고, 가득 차면 잠깐 동안 굽는 대로 황금이 된다
+const FEVER = 10;
+function warm(n) {
+  if (G.fever > 0) return;
+  G.heat = clamp(G.heat + n, 0, 100);
+  if (G.heat < 100) return;
+  G.fever = FEVER; G.stats.fever++;
+  floats.push({ t: '불꽃 타임!', x: 200, y: 470, life: 1.8, max: 1.8, col: '#ffd27a', big: true });
+  for (let k = 0; k < 26; k++) parts.push({ k: 'spark', x: rand(40, 360), y: rand(420, 590), vx: rand(-60, 60), vy: rand(-120, -30), r: rand(3, 6), life: 1, max: 1 });
+  sfx('rush'); sfx('gold');
+  progress('fever', 1);
+}
 function tapSlot(i) {
   const s = G.slots[i];
   const now = performance.now();
@@ -386,13 +667,14 @@ function tapSlot(i) {
     const q = quality(Math.min(s.c1, s.c2)) === 'raw' ? 'raw'
       : (quality(s.c1) === 'burnt' || quality(s.c2) === 'burnt') ? 'burnt' : 'good';
     if (q === 'burnt') {
-      G.stats.burnt++;
+      G.stats.burnt++; warm(-8);
       for (let k = 0; k < 8; k++) parts.push({ k: 'smoke', x: cx + rand(-16, 16), y: cy, vx: rand(-8, 8), vy: rand(-30, -16), r: rand(4, 8), life: 1.4, max: 1.4 });
       floats.push({ t: '탔어요… 버릴게요', x: cx, y: cy - 10, life: 1.4, max: 1.4, col: '#ffb7a3' });
       sfx('burn');
     } else {
       if (G.tray.length >= TRAY_MAX) { toast('진열대가 꽉 찼어요. 손님께 먼저 건네요'); s.tap = 0; return; }
-      const gold = q === 'good' && s.c1 >= GOLD_LO && s.c1 <= GOLD_HI && s.c2 >= GOLD_LO && s.c2 <= GOLD_HI;
+      const gold = q === 'good' && (G.fever > 0 || s.c1 >= GOLD_LO && s.c1 <= GOLD_HI && s.c2 >= GOLD_LO && s.c2 <= GOLD_HI);
+      if (q === 'good') warm(gold ? 11 : 7);
       const item = { f: s.f, q, gold, age: 0, cold: false, look: gold ? 0.95 : q === 'good' ? clamp((s.c1 + s.c2) / 2, 0.8, 1.2) : 0.5 };
       G.tray.push(item);
       const p = trayPos(G.tray.length - 1);
@@ -431,12 +713,11 @@ function spawn(forced) {
     });
     type = TYPES[+weighted(pool)];
   }
-  const av = avail();
-  const pref = {}; av.forEach(f => pref[f] = (type.pref[f] ?? 1) * (G.place.like[f] || 1));
+  const pref = {}; (type.only || avail()).forEach(f => pref[f] = (type.pref[f] ?? 1) * (G.place.like[f] || 1));
   const group = type.id === 'teacher';
   const maxN = group ? (G.day === 1 ? 4 : 6) : G.day === 1 ? Math.min(type.n[1], 2) : type.n[1];
   const extra = group ? 0 : WEATHER[G.weather].extra;
-  const n = (group ? randi(maxN - (G.day === 1 ? 0 : 1), maxN) : randi(type.n[0], maxN)) + extra;
+  const n = GUESTS[type.id] ? randi(type.n[0], type.n[1]) : (group ? randi(maxN - (G.day === 1 ? 0 : 1), maxN) : randi(type.n[0], maxN)) + extra;
   const order = {};
   for (let i = 0; i < n; i++) {
     let f = weighted(pref);
@@ -461,7 +742,7 @@ function spawn(forced) {
 function need(c) {
   const miss = {};
   for (const f in c.order) {
-    const have = G.tray.filter(x => x.f === f).length;
+    const have = G.tray.filter(x => x.f === f && (!c.type.goldOnly || x.gold)).length;
     if (have < c.order[f]) miss[f] = c.order[f] - have;
   }
   return miss;
@@ -474,7 +755,7 @@ function serve(c) {
   const mk = Object.keys(miss);
   if (mk.length) {
     c.shake = 0.4;
-    toast(mk.map(f => `${FILL[f].name} ${miss[f]}개`).join(', ') + '가 더 필요해요', 1.8);
+    toast(mk.map(f => `${c.type.goldOnly ? '황금 ' : ''}${FILL[f].name} ${miss[f]}개`).join(', ') + '가 더 필요해요', 1.8);
     sfx('nope');
     return;
   }
@@ -493,15 +774,24 @@ function serve(c) {
     if (p.q === 'good') { pay += FILL[p.f].price; G.stats.perfect++; if (p.gold) { pay += 100; golds++; } else if (p.cold) pay -= 100; }
     else { pay += Math.round(FILL[p.f].price / 2 / 10) * 10; allGood = false; }
   });
+  const base = G.mod.pay * (c.type.pay || 1);
+  if (base !== 1) pay = Math.round(pay * base / 10) * 10;
   const frac = c.pat / c.patMax;
   if (allGood) { G.combo++; G.stats.maxCombo = Math.max(G.stats.maxCombo, G.combo); } else G.combo = 0;
   const mult = 1 + 0.25 * Math.min(Math.max(G.combo - 1, 0), 4);
   let tip = 0;
   if (allGood && frac > 0.35) tip = Math.max(50, Math.round(frac * picks.length * 110 * (S.lights ? 1.5 : 1) * (levelOf(c.type) >= 3 ? 1.3 : 1) * mult / 50) * 50);
+  tip = tip * G.mod.tip;
   if (allGood && c.type.id === 'teacher') tip += 600;
+  if (allGood && c.type.tip) tip += c.type.tip;
   const up = allGood ? befriend(c.type, 1) : 0;
   if (up) { G.met = `${c.type.name}: ${LEVELS[up]}`; toast(`${G.met}이 됐어요`, 2.4); }
   G.stats.gold += golds;
+  if (golds) progress('gold', golds);
+  progress('combo', G.combo);
+  if (G.rushOn) progress('rush', 1);
+  for (const f in c.order) progress('fill', c.order[f], f);
+  if (c.type.id === 'grandpa') { S.story.finale = 'served'; writeSave(); }
   G.stats.served++; G.stats.fish += picks.length; G.stats.earned += pay; G.stats.tips += tip;
   c.st = 'out'; c.happy = allGood; c.bag = true; G.spots[c.spot] = null;
   c.say = allGood ? pick(c.type.yay) : '조금 말랑하네';
@@ -514,6 +804,31 @@ function serve(c) {
   for (let k = 0; k < 5 + picks.length * 2; k++) parts.push({ k: 'coin', x: c.x + rand(-12, 12), y: BASE - 120, vx: rand(-80, 80), vy: rand(-240, -150), r: rand(3, 4.5), life: 0.9, max: 0.9 });
   sfx('coin');
   if (G.combo >= 2) sfx('combo');
+}
+// 고양이 도둑: 진열대를 누르면 쫓을 수 있고, 두면 하나를 물고 가는 대신 조금 친해진다
+function updateThief(dt) {
+  if (!G.thief) {
+    if (G.t >= G.thiefAt && G.tray.length >= 2 && !G.closing) { G.thief = { t: 0, dur: 3.2, away: 0 }; G.thiefAt = Infinity; toast('고양이가 진열대를 노려요! 진열대를 눌러 쫓아요', 2.4); sfx('nope'); }
+    return;
+  }
+  const th = G.thief;
+  if (th.away > 0) { th.away -= dt; if (th.away <= 0) G.thief = null; return; }
+  th.t += dt;
+  if (th.t < th.dur) return;
+  if (G.tray.length) {
+    G.tray.splice(randi(0, G.tray.length - 1), 1);
+    befriend(TYPES.find(t => t.id === 'cat'), 1);
+    toast('고양이가 하나 물고 갔어요. 그래도 조금 친해졌어요', 2.2);
+    sfx('sad');
+  }
+  th.away = 0.5;
+}
+function shoo() {
+  if (!G.thief || G.thief.away > 0) return;
+  G.thief.away = 0.5;
+  floats.push({ t: '냥!!', x: 60, y: 650, life: 1, max: 1, col: '#ffe08a', big: true });
+  warm(8);
+  sfx('fill');
 }
 function giveUp(c) {
   // 어묵 국물은 떠나려는 손님을 한 번만 붙잡는다
@@ -533,13 +848,15 @@ function giveUp(c) {
 
 function endDay() {
   G.stats.leftover = G.tray.length;
+  const m = G.mission;
+  if (m && !m.done && ((m.kind === 'clean' && G.stats.burnt <= m.n && G.stats.fish >= 5) || (m.kind === 'keep' && G.stats.left <= m.n && G.stats.served >= 5))) { m.done = true; G.stats.mission = m.reward; }
   const total = G.stats.earned + G.stats.tips;
   G.stats.stars = total >= G.goal * 2 ? 3 : total >= G.goal * 1.5 ? 2 : total >= G.goal ? 1 : 0;
   G.stats.bonus = [0, 0, 500, 1500][G.stats.stars];
-  S.money += total + G.stats.bonus;
+  S.money += total + G.stats.bonus + G.stats.mission;
   const t = S.total;
   t.days++; t.stars += G.stats.stars; t.fish += G.stats.fish; t.gold += G.stats.gold; t.served += G.stats.served;
-  t.earned += total + G.stats.bonus; t.combo = Math.max(t.combo, G.stats.maxCombo);
+  t.earned += total + G.stats.bonus + G.stats.mission; t.combo = Math.max(t.combo, G.stats.maxCombo);
   S.day = G.day + 1;
   S.weather = rollWeather(S.day, G.weather);
   hasSave = true;
@@ -567,6 +884,7 @@ function update(dt) {
   }
   for (let i = flys.length - 1; i >= 0; i--) { flys[i].t += dt; if (flys[i].t >= flys[i].dur) flys.splice(i, 1); }
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.life -= dt; f.y -= 22 * dt; if (f.life <= 0) floats.splice(i, 1); }
+  if (screen === 'story' && scene) scene.t += dt;
   if (toastMsg) { toastMsg.life -= dt; if (toastMsg.life <= 0) toastMsg = null; }
 
   let cooking = 0;
@@ -574,8 +892,9 @@ function update(dt) {
     G.t += dt;
     G.slots.forEach((s, i) => {
       if (s.anim > 0) s.anim = Math.max(0, s.anim - dt);
-      if (s.st === 'batter' || s.st === 'filled') s.c1 += dt / COOK;
-      if (s.st === 'flipped') s.c2 += dt / COOK;
+      const side = s.st === 'flipped' ? 'c2' : s.st === 'empty' ? null : 'c1';
+      // 불꽃 타임에는 다 익은 채로 기다려 준다
+      if (side) s[side] = G.fever > 0 && s.st !== 'batter' && s[side] <= BURN ? Math.max(s[side], Math.min(s[side] + dt / COOK * 1.5, GOLD_HI)) : s[side] + dt / COOK;
       if (s.st !== 'empty') {
         cooking++;
         const c = s.st === 'flipped' ? s.c2 : s.c1;
@@ -590,9 +909,17 @@ function update(dt) {
       }
     });
 
+    if (G.fever > 0) { G.fever -= dt; if (G.fever <= 0) { G.fever = 0; G.heat = 0; } }
+    updateThief(dt);
     if (G.weather === 'cold' && !S.rack) for (const it of G.tray) {
       it.age += dt;
       if (it.age > COLD_T && !it.cold) { it.cold = true; it.gold = false; }
+    }
+
+    for (const g of G.guests) if (!g.came && G.t >= g.at && !G.closing && G.spots.some(x => !x)) {
+      g.came = true;
+      if (spawn(g.type)) toast(g.type.hello, 2.8);
+      break;
     }
 
     const rush = G.place.rush.some(([a, b]) => G.t >= G.len * a && G.t < G.len * b);
@@ -606,7 +933,7 @@ function update(dt) {
       G.next -= dt;
       if (G.next <= 0 && G.t < G.len - 6) {
         spawn();
-        G.next = Math.max(2.4, (rand(4.8, 7.6) - Math.min(G.day - 1, 4) * 0.4 - (S.lights ? 0.8 : 0)) * (G.rushOn ? 0.5 : 1) * G.place.gap * WEATHER[G.weather].gap);
+        G.next = Math.max(2.4, (rand(4.8, 7.6) - Math.min(G.day - 1, 4) * 0.4 - (S.lights ? 0.8 : 0)) * (G.rushOn ? 0.5 : 1) * G.place.gap * WEATHER[G.weather].gap * G.mod.gap);
       }
     }
 
@@ -619,7 +946,7 @@ function update(dt) {
         c.x += Math.sign(d) * Math.min(Math.abs(d), 95 * dt);
         if (Math.abs(d) < 1) { c.x = c.tx; c.st = 'wait'; }
       } else if (c.st === 'wait') {
-        c.pat -= dt;
+        if (G.fever <= 0) c.pat -= dt;
         c.breath -= dt;
         if (c.breath <= 0 && !RM) {
           c.breath = rand(2.5, 5);
@@ -639,7 +966,7 @@ function update(dt) {
     }
     if (G.closing) {
       G.closeT += dt;
-      if (G.closeT > 20) G.cust.forEach(c => { if (c.st === 'wait' || c.st === 'in') giveUp(c); });
+      if (G.closeT > 20) G.cust.forEach(c => { if (c.type.id === 'grandpa' && G.closeT < 80) return; if (c.st === 'wait' || c.st === 'in') giveUp(c); });
       if (G.cust.length === 0 && G.closeT > 1.2) endDay();
     }
   }
@@ -922,6 +1249,7 @@ function drawScene() {
       circle(ctx, x, y, 2.6); ctx.fillStyle = cols[i % 4]; ctx.fill();
     }
   }
+  if (truckHere()) drawTruck(112, 262);
   if (S.stove) drawStove(372, 306);
 
   // customers (back to front by y is equal; draw leaving ones first)
@@ -929,6 +1257,11 @@ function drawScene() {
     const order = G.cust.slice().sort((a, b) => (a.st === 'out') - (b.st === 'out'));
     for (const c of order) drawCustomer(c);
   }
+
+  if (screen === 'story' && scene) scene.cast.forEach((id, i) => {
+    const t = actorType(id), speaking = scene.lines[scene.i][0] === id, x = 200 + (i - (scene.cast.length - 1) / 2) * 104;
+    drawCustomer({ type: t, coat: t.coats[0], scarf: t.scarf[0], seed: i, st: scene.happy ? 'out' : 'wait', happy: true, pat: 1, patMax: 1, sayT: 1, say: null, shake: speaking && scene.t < 0.25 ? 0.2 : 0, x, bag: false });
+  });
 
   // snow
   ctx.fillStyle = '#ffffff';
@@ -955,6 +1288,22 @@ function drawScene() {
   drawAwning();
 }
 
+// 강 사장의 트럭. '꺼진 불' 편에서만 불이 꺼진다
+function drawTruck(x, y) {
+  const dark = screen === 'story' && scene && scene.title === '꺼진 불';
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(30,24,50,.25)'; ctx.beginPath(); ctx.ellipse(0, 4, 42, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d9a22e'; rr(ctx, -36, -40, 54, 38, 4); ctx.fill();
+  ctx.fillStyle = '#c08a1e'; rr(ctx, 16, -28, 22, 26, 5); ctx.fill();
+  ctx.fillStyle = '#b9d0ea'; rr(ctx, 23, -24, 12, 10, 2); ctx.fill();
+  ctx.fillStyle = dark ? '#4a4258' : '#fff1c0'; ctx.fillRect(-31, -30, 44, 15);
+  ctx.fillStyle = '#c64b31'; ctx.fillRect(-34, -34, 50, 4);
+  ctx.fillStyle = '#2b2730'; circle(ctx, -22, -1, 6); ctx.fill(); circle(ctx, 24, -1, 6); ctx.fill();
+  text('반짝', -9, -18, `700 13px ${FB}`, dark ? '#7a7088' : '#a8372a', 'center');
+  if (!dark) for (let i = 0; i < 6; i++) { circle(ctx, -32 + i * 9.4, -42, 1.8); ctx.fillStyle = Math.sin(T * 5 + i * 2) > 0 ? '#ffe27a' : '#ff9aa8'; ctx.fill(); }
+  ctx.fillStyle = '#eef1fa'; rr(ctx, -37, -45, 22, 3, 1.5); ctx.fill();
+  ctx.restore();
+}
 function drawStove(x, y) {
   ctx.fillStyle = '#5b5563'; rr(ctx, x - 13, y - 26, 26, 30, 4); ctx.fill();
   ctx.fillStyle = '#3f3a47'; ctx.fillRect(x - 13, y - 14, 26, 3);
@@ -1029,6 +1378,27 @@ function drawCustomer(c) {
     ctx.beginPath(); ctx.moveTo(-3, -104); ctx.lineTo(3, -104); ctx.stroke();
     ctx.fillStyle = '#f3ede4'; rr(ctx, -20, -40, 18, 24, 3); ctx.fill();
     ctx.fillStyle = '#c64b31'; ctx.fillRect(-17, -34, 12, 2); ctx.fillRect(-17, -29, 9, 2);
+  } else if (t === 'kang') {
+    ctx.fillStyle = '#2d2430';
+    ctx.beginPath(); ctx.arc(0, -106, 23, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = c.scarf;
+    ctx.beginPath(); ctx.arc(0, -111, 22, Math.PI, 0); ctx.fill();
+    rr(ctx, -4, -114, 32, 6, 3); ctx.fill();
+    star4(0, -122, 6, '#ffe27a');
+  } else if (t === 'grandpa') {
+    ctx.fillStyle = '#e6e3ea'; circle(ctx, -20, -103, 6); ctx.fill(); circle(ctx, 20, -103, 6); ctx.fill();
+    ctx.fillStyle = '#5a4a3e'; rr(ctx, -31, -119, 62, 6, 3); ctx.fill();
+    rr(ctx, -19, -136, 38, 20, 8); ctx.fill();
+    ctx.fillStyle = '#c9b48a'; ctx.fillRect(-19, -122, 38, 4);
+  } else if (t === 'gourmet') {
+    ctx.fillStyle = '#3a2a2a';
+    ctx.beginPath(); ctx.arc(0, -106, 23, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#a8372a'; ctx.beginPath(); ctx.ellipse(-3, -122, 27, 10, -0.12, 0, 7); ctx.fill();
+    circle(ctx, -3, -133, 3); ctx.fill();
+  } else if (t === 'rider') {
+    ctx.fillStyle = '#f0c25a'; ctx.beginPath(); ctx.arc(0, -107, 26, Math.PI * 0.94, Math.PI * 2.06); ctx.fill();
+    ctx.fillStyle = '#c64b31'; ctx.fillRect(-4, -133, 8, 20);
+    ctx.fillStyle = 'rgba(120,180,220,.55)'; rr(ctx, -22, -112, 44, 8, 4); ctx.fill();
   } else if (t === 'merchant') {
     ctx.fillStyle = '#4a3a34';
     ctx.beginPath(); ctx.arc(0, -106, 23, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
@@ -1068,6 +1438,10 @@ function drawCustomer(c) {
     }
   }
   if (t === 'worker' && mood !== 'happy') { ctx.strokeStyle = 'rgba(80,60,90,.4)'; ctx.beginPath(); ctx.moveTo(-11, ey + 4); ctx.lineTo(-5, ey + 4); ctx.moveTo(5, ey + 4); ctx.lineTo(11, ey + 4); ctx.stroke(); }
+  if (t === 'grandpa' || t === 'gourmet') {
+    ctx.fillStyle = t === 'grandpa' ? '#f2f0f5' : '#3a2a2a';
+    ctx.beginPath(); ctx.ellipse(-5, -97, 6, 2.6, 0.25, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(5, -97, 6, 2.6, -0.25, 0, 7); ctx.fill();
+  }
   // speech on leave
   ctx.restore();
   if (c.sayT > 0 && c.say) drawSay(c.say, c.x, BASE - 140);
@@ -1139,11 +1513,12 @@ function drawBubble(c) {
     badge(ex + 17, y + 16, f, 11);
     text('×' + n, ex + 32, y + 23, `700 19px ${FD}`, '#4a2c1e');
   });
-  if (c.type.id === 'teacher') {
+  const tag = c.type.id === 'teacher' ? '단체 주문' : c.type.tag;
+  if (tag) {
     ctx.font = `700 13px ${FB}`;
-    const lw = ctx.measureText('단체 주문').width + 14;
-    ctx.fillStyle = '#c64b31'; rr(ctx, x + w / 2 - lw / 2, y - 14, lw, 18, 9); ctx.fill();
-    text('단체 주문', x + w / 2, y - 1, `700 13px ${FB}`, '#fff1d6', 'center');
+    const lw = ctx.measureText(tag).width + 14;
+    ctx.fillStyle = c.type.goldOnly ? '#a86a1c' : '#c64b31'; rr(ctx, x + w / 2 - lw / 2, y - 14, lw, 18, 9); ctx.fill();
+    text(tag, x + w / 2, y - 1, `700 13px ${FB}`, '#fff1d6', 'center');
   }
   const bw = w - 16;
   ctx.fillStyle = '#e9dcc4'; rr(ctx, x + 8, y + h - 9, bw, 5, 2.5); ctx.fill();
@@ -1280,9 +1655,18 @@ function drawInterior() {
   slots.forEach((s, i) => drawSlot(s, i, interactive));
 
   // flames
+  // 왼쪽부터 주황으로 바뀌며 불꽃 타임까지 남은 정도를 보여 준다
+  const heat = !G ? 0 : G.fever > 0 ? G.fever / FEVER : G.heat / 100, fever = G && G.fever > 0;
+  if (fever) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    g = ctx.createRadialGradient(200, 600, 20, 200, 560, 230);
+    g.addColorStop(0, `rgba(255,140,50,${0.42 + Math.sin(T * 9) * 0.07})`); g.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 380, W, 240); ctx.restore();
+  }
   for (let x = 36; x < 372; x += 15) {
-    const h = 6 + Math.sin(T * 14 + x) * 1.6 + (Math.random() * 1.2);
-    ctx.fillStyle = 'rgba(110,140,255,.85)';
+    const hot = (x - 36) / 336 < heat;
+    const h = (hot ? fever ? 13 : 9 : 6) + Math.sin(T * 14 + x) * 1.6 + (Math.random() * 1.2);
+    ctx.fillStyle = hot ? 'rgba(255,130,50,.95)' : 'rgba(110,140,255,.85)';
     ctx.beginPath(); ctx.moveTo(x - 3.5, 612); ctx.quadraticCurveTo(x, 612 - h * 2.1, x + 3.5, 612); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(200,220,255,.8)';
     ctx.beginPath(); ctx.moveTo(x - 1.5, 612); ctx.quadraticCurveTo(x, 612 - h, x + 1.5, 612); ctx.closePath(); ctx.fill();
@@ -1314,6 +1698,18 @@ function drawInterior() {
     if (it.cold && it.q !== 'raw') text('식음', p.x, p.y + 22, `12px ${FB}`, '#a9d0ff', 'center');
     if (it.q === 'raw') text('덜 익음', p.x, p.y + 22, `12px ${FB}`, '#cfd8f5', 'center');
   });
+  if (G && G.thief) {
+    const th = G.thief, out = th.away > 0 ? 1 - th.away / 0.5 : 0, near = clamp(th.t / 0.6, 0, 1);
+    ctx.save(); ctx.beginPath(); ctx.rect(14, 600, 216, 150); ctx.clip();
+    ctx.translate(48 - (1 - near) * 60 - out * 90, 762); ctx.scale(1.15, 1.15);
+    drawCat({ coat: '#e39a4e', scarf: '#b8692b', seed: 2, bag: false, sayT: 0 }, 'calm');
+    ctx.restore();
+    if (!out) {
+      ctx.strokeStyle = '#ffb39a'; ctx.lineWidth = 2.5 + Math.sin(T * 12); rr(ctx, 15, 621, 214, 128, 12); ctx.stroke();
+      ctx.fillStyle = '#e0644f'; rr(ctx, 90, 628, Math.max(4, 90 * (1 - th.t / th.dur)), 6, 3); ctx.fill();
+      hit(14, 620, 216, 130, shoo);
+    }
+  }
   if (!tn) text('꺼낸 붕어빵이 여기 놓여요', 122, 700, `14px ${FB}`, 'rgba(246,226,192,.45)', 'center');
 
   // filling bowls
@@ -1420,7 +1816,8 @@ function drawGauge(x, y, w, c) {
 function hintText() {
   if (!G || screen !== 'play') return null;
   if (G.tray.length >= TRAY_MAX) return '진열대가 꽉 찼어요. 손님께 먼저 건네요';
-  if (G.day > 1) return null;
+  if (G.fever > 0) return `불꽃 타임! ${Math.ceil(G.fever)}초 · 굽는 대로 황금이에요`;
+  if (G.day > 1) return goalLine();
   const st = G.slots;
   if (G.cust.some(c => c.st === 'wait' && canServe(c))) return '초록 테두리 손님을 눌러 봉투를 건네요';
   if (st.some(s => s.st === 'flipped' && s.c2 >= RAW)) return '다 익었어요. 밝은 칸에서 꺼내면 황금 붕어빵!';
@@ -1528,8 +1925,8 @@ function drawTitle() {
   text('눈금 가운데 밝은 칸에서 뒤집고 꺼내면 황금 붕어빵', 200, y + 384, `13px ${FB}`, '#7a5a40', 'center');
   text('연달아 잘 건네면 콤보! 팁이 점점 커져요', 200, y + 403, `13px ${FB}`, '#7a5a40', 'center');
   const label = hasSave ? `${S.day}일째 저녁 열기` : '가게 열기';
-  button(70, y + 418, 260, 50, label, 'primary', () => { sfx('bell'); newDay(); });
-  primary = () => newDay();
+  button(70, y + 418, 260, 50, label, 'primary', () => { sfx('bell'); openDay(); });
+  primary = () => openDay();
   if (hasSave) {
     const armed = T - resetArm < 3;
     const fresh = newTales() ? ' ●' : '';
@@ -1545,7 +1942,7 @@ function drawTitle() {
   } else {
     text('소리는 오른쪽 위 버튼으로 켜요', 200, y + 500, `13px ${FB}`, '#7a5a40', 'center');
   }
-  if (!COARSE) text('키보드: 1~8 틀 · Q W E R T 소 · A S D 손님', 200, y + 540, `12px ${FB}`, 'rgba(122,90,64,.8)', 'center');
+  if (!COARSE) text('키보드: 1~8 틀 · Q~Y 소 · 스페이스 고양이 쫓기 · A S D 손님', 200, y + 540, `12px ${FB}`, 'rgba(122,90,64,.8)', 'center');
 }
 
 function drawSummary() {
@@ -1571,18 +1968,23 @@ function drawSummary() {
     ['그냥 돌아간 손님', `${st.left}명`],
     ['탄 붕어빵', `${st.burnt}개`],
   ];
+  if (st.mission) rows.push(['오늘의 부탁', '+' + won(st.mission)]);
+  const gap = rows.length > 9 ? 24.4 : 27;
   rows.forEach(([a, b], i) => {
-    const ry = y + 160 + i * 27;
+    const ry = y + 158 + i * gap;
     text(a, x + 34, ry, `15px ${FB}`, '#5a3a28');
     text(b, x + w - 34, ry, `700 19px ${FD}`, '#4a2c1e', 'right');
     ctx.fillStyle = 'rgba(150,110,60,.2)'; ctx.fillRect(x + 34, ry + 9, w - 68, 1);
   });
-  const total = st.earned + st.tips + st.bonus;
+  const total = st.earned + st.tips + st.bonus + st.mission;
   ctx.fillStyle = 'rgba(198,75,49,.12)'; rr(ctx, x + 24, y + 392, w - 48, 50, 12); ctx.fill();
   text('오늘 번 돈', x + 40, y + 424, `700 20px ${FD}`, '#7d2419');
   text(won(total), x + w - 40, y + 426, `700 28px ${FD}`, '#7d2419', 'right');
   let note;
-  if (G.met) note = `${G.met}! 단골 도감에 새 글이 있어요.`;
+  if (S.story.finale === 'served') note = '할아버지가 아직 가게 앞에 계세요.';
+  else if (S.story.finale === 'wait') note = '할아버지는 달이 뜨면 다시 오실 거예요.';
+  else if (S.story.qdone) note = '누군가 쪽지를 들고 기다리고 있어요.';
+  else if (G.met) note = `${G.met}! 단골 도감에 새 글이 있어요.`;
   else if (st.served === 0) note = '내일은 손님이 오면 바로 구워 봐요.';
   else if (st.stars === 3) note = '별 세 개! 골목에서 소문난 붕어빵집이에요.';
   else if (st.left === 0) note = '한 분도 그냥 보내지 않았어요. 골목이 따뜻했어요.';
@@ -1594,8 +1996,9 @@ function drawSummary() {
   if (st.leftover) text(`남은 붕어빵 ${st.leftover}개는 경비 아저씨께 드렸어요.`, 200, y + 490, `13px ${FB}`, '#7a5a40', 'center');
   // 겨울 마지막 날(예전 저장은 그날이 지났으면 다음 마감)에는 결과 카드를 먼저 보여 준다
   const finale = !S.ended && G.day >= LAST_DAY;
-  const go = () => { if (finale) { S.ended = true; writeSave(); openEnding(); } else openShop(); sfx(finale ? 'gold' : 'tick'); };
-  button(70, y + 506, 260, 50, finale ? '겨울 결산 보기' : '내일 준비하러 가기', 'primary', go);
+  const talk = S.story.qdone || S.story.finale === 'served';
+  const go = () => { sfx(finale ? 'gold' : 'tick'); afterDay(); };
+  button(70, y + 506, 260, 50, talk ? '이야기 이어 보기' : finale ? '겨울 결산 보기' : '내일 준비하러 가기', 'primary', go);
   primary = go;
 }
 
@@ -1651,9 +2054,57 @@ function drawShop() {
   }
   text('사지 않아도 돈은 그대로 모여 있어요.', 200, y + 520, `13px ${FB}`, '#7a5a40', 'center');
   const fresh = newTales();
-  button(110, y + 532, 180, 34, `단골 도감${fresh ? ` · 새 글 ${fresh}` : ''}`, 'secondary', () => openBook('shop'));
-  button(60, y + h - 66, 280, 48, S.day === LAST_DAY && !S.ended ? '겨울 마지막 저녁 열기' : `${S.day}일째 저녁 열기`, 'primary', () => { sfx('bell'); newDay(); });
-  primary = () => newDay();
+  button(x + 24, y + 532, 148, 34, `단골 도감${fresh ? ` · 새 글 ${fresh}` : ''}`, 'secondary', () => openBook('shop'));
+  button(x + 184, y + 532, 148, 34, '달빛 노점 이야기', 'secondary', () => { screen = 'tales'; sfx('tick'); });
+  button(60, y + h - 66, 280, 48, S.day === LAST_DAY && !S.ended ? '겨울 마지막 저녁 열기' : `${S.day}일째 저녁 열기`, 'primary', () => { sfx('bell'); openDay(); });
+  primary = () => openDay();
+}
+
+// 이야기 장면: 손님 자리에 사람이 서고, 아래 종이에 글이 나온다
+function drawStory() {
+  const [who, line] = scene.lines[scene.i], pickNow = choosing();
+  ctx.fillStyle = 'rgba(12,10,22,.35)'; ctx.fillRect(0, 370, W, 390);
+  const y = 392;
+  paper(16, y, 368, 350);
+  text(scene.title, 200, y + 42, `700 22px ${FD}`, '#7d2419', 'center');
+  ctx.fillStyle = 'rgba(150,110,60,.25)'; ctx.fillRect(46, y + 54, 308, 1);
+  if (WHO[who]) text(WHO[who], 46, y + 84, `700 20px ${FD}`, who === 'me' ? '#2b3f77' : '#c64b31');
+  const n = RM ? line.length : Math.floor(scene.t * 32);
+  wrapText(line, 46, y + (WHO[who] ? 114 : 96), 308, 27, `17px ${FB}`, '#4a2c1e', n);
+  if (pickNow) {
+    scene.choice.forEach((c, k) => button(40, y + 226 + k * 54, 320, 44, c.label, 'secondary', () => choose(k)));
+    primary = null;
+    return;
+  }
+  hit(0, 0, W, H, nextLine);
+  if (scene.t >= lineLen()) text('눌러서 계속 ▾', 200, y + 316 + Math.sin(T * 4) * 2, `14px ${FB}`, '#8a5a36', 'center');
+  button(286, y + 292, 78, 32, '건너뛰기', 'secondary', skipScene);
+  primary = nextLine;
+}
+
+// 지나온 이야기를 다시 읽는 곳. 다시 볼 때는 아무것도 바뀌지 않는다
+function drawTales() {
+  ctx.fillStyle = 'rgba(12,10,22,.5)'; ctx.fillRect(0, 0, W, H);
+  const x = 22, w = 356, h = 640, y = 72, st = S.story;
+  paper(x, y, w, h);
+  text('달빛 노점 이야기', 200, y + 54, `700 32px ${FD}`, '#7d2419', 'center');
+  text(st.quest ? goalLine() : st.ending ? `결말: ${ENDINGS[st.ending].name}` : `모은 쪽지 ${st.notes} / 4`, 200, y + 76, `14px ${FB}`, '#6a4a32', 'center');
+  const back = () => { screen = 'tales'; };
+  CHAPTERS.forEach((ch, i) => {
+    const ry = y + 88 + i * 42, on = i < st.n;
+    ctx.fillStyle = on ? 'rgba(255,250,238,.7)' : 'rgba(150,110,60,.10)'; rr(ctx, x + 18, ry, w - 36, 37, 10); ctx.fill();
+    text(`${i + 1}`, x + 38, ry + 25, `700 18px ${FD}`, on ? '#c64b31' : 'rgba(106,74,50,.5)', 'center');
+    text(on ? ch.title : '아직 오지 않은 이야기', x + 58, ry + 25, `700 18px ${FD}`, on ? '#4a2c1e' : 'rgba(106,74,50,.5)');
+    if (!on) return;
+    const past = ch.choice ? ch.choice[st.picks[i] || 0].lines : [];
+    const after = ch.done && (i < st.n - 1 || !st.quest) ? ch.done : [];
+    hit(x + 18, ry, w - 36, 40, () => { playScene({ title: ch.title, cast: ch.cast, lines: ch.lines.concat(past, after), end: back }); sfx('tick'); });
+  });
+  const ry = y + 88 + 420;
+  if (st.ending) button(x + 60, ry + 4, w - 120, 38, `결말 다시 보기 · ${ENDINGS[st.ending].name}`, 'secondary', () => playScene({ wx: 'clear', title: ENDINGS[st.ending].name, happy: true, lines: FINALE.concat(ENDINGS[st.ending].lines), end: back }));
+  else text('할머니 · 선생님 · 상인 · 직장인이 쪽지를 하나씩 갖고 있어요', 200, ry + 28, `12px ${FB}`, '#7a5a40', 'center');
+  button(60, y + h - 66, 280, 48, '돌아가기', 'primary', () => { screen = 'shop'; sfx('tick'); });
+  primary = () => { screen = 'shop'; };
 }
 
 let bookBack = 'shop', bookSel = null;
@@ -1734,7 +2185,7 @@ function drawCard(x, y, w) {
   text('골목붕어빵의 겨울', 200, y + 54, `700 32px ${FD}`, '#7d2419', 'center');
   drawFish(200, y + 100, 92, 50, cookColor(1.0));
   text(winterTitle(), 200, y + 160, `700 30px ${FD}`, '#4a2c1e', 'center');
-  text(S.since > 1 ? `${S.since}일째부터 적은 ${t.days}일의 기록` : `${t.days}일 동안의 기록`, 200, y + 182, `13px ${FB}`, '#7a5a40', 'center');
+  text(S.since > 1 ? `${S.since}일째부터 적은 ${t.days}일의 기록` : `${t.days}일 동안의 기록${S.story.ending ? ` · ${ENDINGS[S.story.ending].name}` : ''}`, 200, y + 182, `13px ${FB}`, '#7a5a40', 'center');
   [['판 붕어빵', `${t.fish.toLocaleString('ko-KR')}개`], ['황금 붕어빵', `${t.gold.toLocaleString('ko-KR')}개`], ['다녀간 손님', `${t.served.toLocaleString('ko-KR')}명`],
     ['최고 콤보', `${t.combo}연속`], ['모은 별', `${t.stars} / ${t.days * 3}`], ['번 돈', won(t.earned)]].forEach(([a, b], i) => {
     const ry = y + 214 + i * 28;
@@ -1764,16 +2215,18 @@ function drawEnding() {
   primary = () => openShop();
 }
 
-function wrapText(t, x, y, maxW, lh, font, color) {
+// limit을 주면 앞에서부터 그만큼만 그린다. 줄바꿈은 글 전체로 정해 글자가 나오는 동안 흔들리지 않는다
+function wrapText(t, x, y, maxW, lh, font, color, limit = Infinity) {
+  const put = (str, ly) => { if (limit > 0) text(str.slice(0, limit), x, ly, font, color); limit -= str.length + 1; };
   ctx.font = font;
   const words = t.split(' ');
   let line = '', ly = y;
   for (const wd of words) {
     const test = line ? line + ' ' + wd : wd;
-    if (ctx.measureText(test).width > maxW && line) { text(line, x, ly, font, color); line = wd; ly += lh; }
+    if (ctx.measureText(test).width > maxW && line) { put(line, ly); line = wd; ly += lh; }
     else line = test;
   }
-  if (line) text(line, x, ly, font, color);
+  if (line) put(line, ly);
 }
 function drawUpgradeIcon(id, x, y) {
   if (id === 'slots6' || id === 'slots8') {
@@ -1830,6 +2283,8 @@ function draw() {
   else if (screen === 'summary') drawSummary();
   else if (screen === 'shop') drawShop();
   else if (screen === 'book') drawBook();
+  else if (screen === 'story') drawStory();
+  else if (screen === 'tales') drawTales();
   else if (screen === 'ending') drawEnding();
   if (screen !== 'play' && toastMsg) drawFxToastOnly();
 }
@@ -1872,7 +2327,8 @@ window.addEventListener('keydown', e => {
   }
   const n = parseInt(k, 10);
   if (n >= 1 && n <= G.slots.length) { tapSlot(n - 1); e.preventDefault(); return; }
-  const fi = 'qwert'.indexOf(k);
+  if (k === ' ' && G.thief) { e.preventDefault(); shoo(); return; }
+  const fi = 'qwerty'.indexOf(k);
   if (fi >= 0) { const av = avail(); if (av[fi]) { G.sel = av[fi]; sfx('tick'); } return; }
   const ci = 'asd'.indexOf(k);
   if (ci >= 0 && G.spots[ci]) serve(G.spots[ci]);
