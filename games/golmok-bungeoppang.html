@@ -38,7 +38,7 @@ body{
   padding-bottom:max(10px,env(safe-area-inset-bottom,0px));
 }
 .topbar{flex:none;display:flex;align-items:center;gap:10px;height:48px;padding-right:56px}
-.topbar .back-button{padding:.45rem .9rem;font-size:.9rem}
+.topbar .back-button{margin:0;padding:.45rem .9rem;font-size:.9rem}
 .topbar h1{margin:0;font-family:var(--font-display);font-size:1.6rem;font-weight:700;color:var(--paper);letter-spacing:.02em}
 body .rules-fab{top:max(10px,env(safe-area-inset-top,0px));bottom:auto;right:max(16px,env(safe-area-inset-right,0px))}
 #wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding-top:6px}
@@ -70,16 +70,19 @@ body .rules-fab{top:max(10px,env(safe-area-inset-top,0px));bottom:auto;right:max
  "goal": "눈 오는 골목 노점에서 붕어빵을 구워 손님에게 건네고, 하루 목표 금액을 채워 별 3개를 모으세요.",
  "steps": [
   "빈 틀을 누르면 반죽이 들어갑니다.",
-  "반죽 칸을 한 번 더 누르면 아래에서 고른 소(팥·슈크림·고구마)가 들어갑니다.",
+  "반죽 칸을 한 번 더 누르면 아래에서 고른 소(처음에는 팥·슈크림)가 들어갑니다.",
   "칸 아래 눈금이 노란 구간에 오면 눌러서 뒤집습니다.",
   "다시 노란 구간에 오면 눌러서 꺼냅니다. 꺼낸 붕어빵은 진열대에 놓입니다.",
   "말풍선 주문만큼 진열대에 모이면 테두리가 초록으로 바뀝니다. 손님을 누르면 봉투를 건넵니다.",
-  "밤 10시에 마감하면 정산을 받고, 번 돈으로 틀 늘리기·새 소·난로·줄전구를 삽니다."
+  "밤 10시에 마감하면 정산을 받고, 번 돈으로 틀·새 소·도구를 삽니다.",
+  "닷새마다 학교 앞, 골목시장, 지하철역 앞으로 자리를 옮깁니다. 20일째 마지막 날에 겨울 결산이 나오고, 그 뒤로도 계속할 수 있습니다."
  ],
  "tips": [
   "눈금 가운데 밝은 칸에서 뒤집고, 또 밝은 칸에서 꺼내면 황금 붕어빵이 나옵니다. 한 개에 100원을 더 받습니다.",
   "덜 익은 붕어빵은 반값이고, 탄 붕어빵은 버립니다.",
   "잘 익은 붕어빵만 연달아 건네면 콤보가 쌓여 팁이 최대 2배까지 커집니다. 손님을 그냥 보내면 콤보가 끊깁니다.",
+  "내일의 자리와 날씨는 준비 화면에 미리 나옵니다. 폭설에는 손님이 적은 대신 많이 사고, 한파에는 진열대 붕어빵이 빨리 식습니다.",
+  "같은 손님에게 잘 구운 붕어빵을 계속 건네면 단골이 되어 더 오래 기다리고, 단짝이 되면 팁을 더 줍니다. 이야기는 단골 도감에서 볼 수 있습니다.",
   "저녁 중반 퇴근길 러시에는 손님이 두 배로 몰려옵니다. 빈 틀을 미리 채워 두세요.",
   "하루 한 번 단체 주문 손님이 옵니다. 오래 기다려 주고 팁을 넉넉히 줍니다.",
   "소리는 오른쪽 위 스피커 버튼으로 켭니다. 진행 상황은 자동 저장됩니다."
@@ -94,7 +97,7 @@ body .rules-fab{top:max(10px,env(safe-area-inset-top,0px));bottom:auto;right:max
 /* ---------- canvas & scaling ---------- */
 const W = 400, H = 760;
 const cv = document.getElementById('game');
-const ctx = cv.getContext('2d');
+let ctx = cv.getContext('2d');   // 결과 카드를 그릴 때만 잠깐 다른 캔버스로 바꾼다
 const wrap = document.getElementById('wrap');
 let K = 1;
 const bg = document.createElement('canvas');
@@ -145,36 +148,107 @@ const FILL = {
   pat:    { name: '팥',     ch: '팥', ink: '#fff1d6', price: 500, col: '#6e2b2b', hi: '#9a4a3e' },
   cream:  { name: '슈크림', ch: '슈', ink: '#6a4a20', price: 600, col: '#f1d27e', hi: '#fff0bd' },
   goguma: { name: '고구마', ch: '고', ink: '#4a2060', price: 800, col: '#eaa03c', hi: '#f9cf74', rim: '#7d4a8a' },
+  choco:  { name: '초코',   ch: '초', ink: '#ffe9d6', price: 700, col: '#3f2114', hi: '#7d4c34', rim: '#f2b583' },
+  cheese: { name: '치즈',   ch: '치', ink: '#6a4300', price: 900, col: '#ffc53a', hi: '#ffe690', rim: '#d98a1a' },
 };
 const COOK = 5.5;          // seconds for one side to reach "1.0"
-const RAW = 0.7, BURN = 1.3, GMAX = 1.6;
-const GOLD_LO = 0.9, GOLD_HI = 1.12;   // the bright band inside the gauge
-const goalFor = d => Math.min(4000 + (d - 1) * 2000, 20000);
-const TRAY_MAX = 8;
+const RAW = 0.7, GMAX = 1.6;
+let BURN = 1.3, GOLD_LO = 0.9, GOLD_HI = 1.12;   // the bright band inside the gauge. 도구를 사면 tune()이 넓힌다
+let TRAY_MAX = 8;
+const LAST_DAY = 20;       // 겨울 마지막 날. 결과 카드를 보여 주고 그 뒤로는 끝없이 이어진다
+const PLACE_DAYS = 5;      // 한 곳에서 장사하는 날 수
+const COLD_T = 12;         // 한파에 진열대 붕어빵이 식기까지 걸리는 초
+const CUPS = 5;            // 하루에 낼 수 있는 어묵 국물
+// 열흘째까지는 하루 1,000원씩, 그 뒤로는 700원씩 오른다. 끝없이 하기에서도 40,000원까지 계속 오른다
+const goalFor = d => Math.min(4000 + Math.min(d - 1, 9) * 1000 + Math.max(0, d - 10) * 700, 40000);
 const SPOTX = [76, 200, 324];
 const BASE = 334;          // customers stand behind the counter top at this y
 
 const TYPES = [
-  { id: 'granny',  w: 3, pref: { pat: 4, cream: 1, goguma: 3 }, n: [1, 3], pat: 34,
+  { id: 'granny', name: '붕어빵 할머니', w: 3, pref: { pat: 4, cream: 1, goguma: 3, choco: 0.4, cheese: 0.5 }, n: [1, 3], pat: 34, meet: [5, 20, 50],
     coats: ['#7a5c8f', '#8a4f5c', '#5d6b8a'], scarf: ['#e0b25a', '#c86b6b'],
-    yay: ['따끈하네~', '손주 줘야지', '고마워요~'], boo: ['다음에 올게…'] },
-  { id: 'student', w: 3, pref: { pat: 1, cream: 4, goguma: 2 }, n: [1, 2], pat: 26,
+    yay: ['따끈하네~', '손주 줘야지', '고마워요~'], boo: ['다음에 올게…'],
+    tale: ['늘 팥으로 두 개를 사요. 하나는 드시고, 하나는 꼭 주머니에 넣어 가세요.',
+      '주머니 속 하나는 할아버지 몫이래요. "그이가 꼬리부터 먹거든. 평생을 놀렸지."',
+      '오늘은 할아버지 손을 잡고 오셨어요. 두 분이 꼬리와 머리를 나눠 드시네요.'] },
+  { id: 'student', name: '학원 가는 학생', w: 3, pref: { pat: 1, cream: 4, goguma: 2, choco: 3, cheese: 3 }, n: [1, 2], pat: 26, meet: [6, 25, 65],
     coats: ['#2f3e66', '#3b4d3f', '#2c2c3c'], scarf: ['#d8574a', '#e8c35a', '#6aa2c9'],
-    yay: ['따끈따끈!', '간식 최고!', '잘 먹을게요!'], boo: ['학원 늦겠다…'] },
-  { id: 'worker',  w: 3, pref: { pat: 2, cream: 2, goguma: 2 }, n: [2, 3], pat: 24,
+    yay: ['따끈따끈!', '간식 최고!', '잘 먹을게요!'], boo: ['학원 늦겠다…'],
+    tale: ['한 손에는 붕어빵, 한 손에는 단어장. 입김 사이로 영어 단어가 새어 나와요.',
+      '"성적이 떨어진 날엔 슈크림, 오른 날엔 팥이에요." 오늘은 팥을 골랐어요.',
+      '교복 대신 새 코트를 입고 왔어요. "저 합격했어요! 오늘은 제가 친구들 거 다 살게요."'] },
+  { id: 'worker', name: '퇴근길 직장인', w: 3, pref: { pat: 2, cream: 2, goguma: 2, choco: 1, cheese: 3 }, n: [2, 3], pat: 24, meet: [6, 25, 65],
     coats: ['#4d4a52', '#5b4a3d', '#36404f'], scarf: ['#9b3b3b', '#3b5f9b'],
-    yay: ['퇴근 완료!', '이 맛이지', '감사합니다'], boo: ['버스 왔다…'] },
-  { id: 'kid',     w: 2, pref: { pat: 1, cream: 4, goguma: 1 }, n: [1, 1], pat: 28,
+    yay: ['퇴근 완료!', '이 맛이지', '감사합니다'], boo: ['버스 왔다…'],
+    tale: ['넥타이를 느슨하게 풀고 첫입을 베어 물어요. "아, 살 것 같다."',
+      '봉투를 품에 넣고 걸어요. 집에 도착할 때까지 식지 않는 비법이래요.',
+      '"아이가 현관에서 냄새로 알아맞혀요. 오늘은 붕어빵 아빠라고." 발걸음이 빨라졌어요.'] },
+  { id: 'kid', name: '귀마개 꼬마', w: 2, pref: { pat: 1, cream: 4, goguma: 1, choco: 5, cheese: 1 }, n: [1, 1], pat: 28, meet: [4, 16, 45],
     coats: ['#e0864f', '#e3b54d', '#6fae8f'], scarf: ['#f2f0e6', '#e78aa0'],
-    yay: ['붕어빵이다!', '엄마 줄래!'], boo: ['엄마가 불러…'] },
-  { id: 'cat',     w: 1, pref: { pat: 1, cream: 1, goguma: 1 }, n: [1, 1], pat: 22,
+    yay: ['붕어빵이다!', '엄마 줄래!'], boo: ['엄마가 불러…'],
+    tale: ['동전을 꼭 쥔 손이 새빨개요. 세어 보니 딱 맞게 가져왔네요.',
+      '"붕어빵은 어디서 헤엄쳐요?" 한참 고민하다 팥 바다라고 대답해 줬어요.',
+      '크레파스로 그린 그림을 내밀어요. 가게 앞에 커다란 붕어빵과 사장님이 웃고 있어요.'] },
+  { id: 'cat', name: '골목 고양이', w: 1, pref: { pat: 1, cream: 1, goguma: 1, choco: 0, cheese: 3 }, n: [1, 1], pat: 22, meet: [3, 9, 22],
     coats: ['#e39a4e', '#8d8a95', '#2c2730'], scarf: ['#b8692b', '#5f5c68', '#1a161e'],
-    yay: ['냐앙~', '골골골…'], boo: ['…냥'] },
-  { id: 'teacher', w: 0, pref: { pat: 2, cream: 2, goguma: 2 }, n: [4, 6], pat: 60,
+    yay: ['냐앙~', '골골골…'], boo: ['…냥'],
+    tale: ['붕어빵을 물고 담장 너머로 사라져요. 값은 어디선가 주운 동전이에요.',
+      '담장 뒤를 살짝 보니 작은 고양이 세 마리가 붕어빵을 나눠 먹고 있어요.',
+      '이제는 가게 밑 따뜻한 자리에서 잠을 자요. 새끼들도 함께예요.'] },
+  { id: 'teacher', name: '유치원 선생님', w: 0, pref: { pat: 2, cream: 2, goguma: 2, choco: 2, cheese: 1 }, n: [4, 6], pat: 60, meet: [2, 8, 16],
     coats: ['#4f6a5c', '#6a4f6e'], scarf: ['#e8c35a', '#e8e2d6'],
-    yay: ['애들이 좋아하겠다!', '단골 할게요!'], boo: ['수업 시작이라…'] },
+    yay: ['애들이 좋아하겠다!', '단골 할게요!'], boo: ['수업 시작이라…'],
+    tale: ['명단에 아이들 이름과 좋아하는 소가 빼곡해요. 하나라도 틀리면 큰일이래요.',
+      '"붕어빵 먹는 날은 아무도 울지 않아요." 그래서 매일 오신다네요.',
+      '아이들이 접은 종이 붕어를 한 봉지 받았어요. 가게 처마에 줄줄이 달았어요.'] },
+  { id: 'merchant', name: '시장 상인', w: 0, pref: { pat: 4, cream: 1, goguma: 3, choco: 0.5, cheese: 1 }, n: [2, 4], pat: 32, meet: [4, 14, 30],
+    coats: ['#5f7a5a', '#7a4f4a', '#4f5f7a'], scarf: ['#e06a5a', '#e8b84a'],
+    yay: ['역시 이 맛!', '옆 가게도 줘야지', '많이 팔아요!'], boo: ['손님 왔네, 이따 올게'],
+    tale: ['앞치마 주머니에서 꼬깃한 지폐를 꺼내요. 손에서 귤 냄새가 나요.',
+      '"자릿세는 안 받아. 대신 하나씩만 덤으로 줘." 그날부터 귤이 한 봉지씩 놓여 있어요.',
+      '시장 사람들이 돈을 모아 간판에 불을 달아 줬어요. "이제 우리 시장 식구야."'] },
 ];
 
+// 닷새마다 옮겨 가는 장사 자리. w는 손님 구성, like는 잘 찾는 소, gap은 손님이 오는 간격
+const PLACES = [
+  { id: 'alley', name: '우리 동네 골목', short: '동네 골목', desc: '여러 손님이 골고루 와요',
+    w: {}, like: {}, gap: 1, pat: 1, rush: [[0.42, 0.62]] },
+  { id: 'school', name: '학교 앞', short: '학교 앞', desc: '학생과 꼬마가 많고, 달콤한 소를 찾아요',
+    w: { granny: 1, student: 6, worker: 1, kid: 5, cat: 1 }, like: { cream: 1.5, choco: 1.8 }, gap: 0.84, pat: 1, rush: [[0.3, 0.5]] },
+  { id: 'market', name: '골목시장', short: '골목시장', desc: '한 번에 많이 사고, 팥과 고구마를 좋아해요',
+    w: { granny: 4, student: 1, worker: 1, kid: 1, cat: 1, merchant: 5 }, like: { pat: 1.4, goguma: 1.5 }, gap: 1.12, pat: 1.1, rush: [[0.42, 0.62]] },
+  { id: 'station', name: '지하철역 앞', short: '역 앞', desc: '직장인이 바빠요. 러시가 두 번 와요',
+    w: { granny: 1, student: 2, worker: 7, kid: 1, cat: 1 }, like: { cheese: 1.6 }, gap: 1, pat: 0.9, rush: [[0.2, 0.36], [0.5, 0.66]] },
+];
+const placeFor = d => PLACES[Math.floor((d - 1) / PLACE_DAYS) % PLACES.length];
+
+const WEATHER = {
+  snow:     { name: '조용한 눈', desc: '눈이 소복소복 내려요', gap: 1, extra: 0, w: 3 },
+  blizzard: { name: '폭설', desc: '손님은 적지만 한 번에 하나씩 더 사요', gap: 1.3, extra: 1, w: 2 },
+  cold:     { name: '한파', desc: `진열대에 ${COLD_T}초 넘게 두면 식어서 100원 깎여요`, gap: 1, extra: 0, w: 2 },
+  clear:    { name: '눈 그친 날', desc: '손님이 몰려와요. 빈 틀을 미리 채워요', gap: 0.78, extra: 0, w: 2 },
+};
+// 첫 이틀은 익히는 날이라 늘 조용한 눈이고, 같은 날씨가 이틀 이어지지 않는다
+function rollWeather(day, prev) {
+  if (day <= 2) return 'snow';
+  const pool = {};
+  Object.keys(WEATHER).forEach(k => { if (k !== prev || k === 'snow') pool[k] = WEATHER[k].w; });
+  return weighted(pool);
+}
+
+/* ---------- regulars ---------- */
+const LEVELS = ['아직 서먹한 사이', '얼굴을 익힌 사이', '단골', '단짝'];
+const levelOf = t => t.meet.filter(n => (S.friend[t.id] || 0) >= n).length;
+function befriend(t, n) {
+  const before = levelOf(t);
+  S.friend[t.id] = (S.friend[t.id] || 0) + n;
+  return levelOf(t) > before ? levelOf(t) : 0;
+}
+const newTales = () => TYPES.reduce((a, t) => a + Math.max(0, levelOf(t) - (S.read[t.id] || 0)), 0);
+
+const AWNINGS = [['#a8372a', '#c64b31', '#7d2419'], ['#1f5c4d', '#2f8069', '#143f35'], ['#2b3f77', '#41599c', '#1c2a52'], ['#7a3f78', '#9c5a98', '#532a52'], ['#a86a1c', '#cf8a2e', '#74470f']];
+
+// again이 있으면 몇 번이든 살 수 있다
 const UPGRADES = [
   { id: 'slots6', name: '틀 두 칸 더', desc: '붕어빵 틀이 4칸에서 6칸이 돼요', cost: 6000,
     show: s => s.slots <= 4, owned: s => s.slots >= 6, apply: s => { s.slots = 6; } },
@@ -186,24 +260,58 @@ const UPGRADES = [
     show: () => true, owned: s => s.stove, apply: s => { s.stove = true; } },
   { id: 'lights', name: '골목 줄전구', desc: '손님이 조금 더 자주 오고 팁이 늘어요', cost: 7000,
     show: () => true, owned: s => s.lights, apply: s => { s.lights = true; } },
+  { id: 'choco', name: '초코 소', desc: '한 개 700원. 꼬마와 학생이 좋아해요', cost: 15000,
+    show: () => true, owned: s => s.choco, apply: s => { s.choco = true; } },
+  { id: 'grip',  name: '손에 익은 집게', desc: '황금 붕어빵이 되는 밝은 칸이 넓어져요', cost: 25000,
+    show: () => true, owned: s => s.grip, apply: s => { s.grip = true; } },
+  { id: 'broth', name: '어묵 국물', desc: `떠나려는 손님을 하루 ${CUPS}번 붙잡아요`, cost: 35000,
+    show: () => true, owned: s => s.broth, apply: s => { s.broth = true; } },
+  { id: 'rack',  name: '보온 진열대', desc: '10개까지 놓고, 한파에도 식지 않아요', cost: 45000,
+    show: () => true, owned: s => s.rack, apply: s => { s.rack = true; } },
+  { id: 'cheese', name: '치즈 소', desc: '한 개 900원. 직장인이 좋아해요', cost: 60000,
+    show: () => true, owned: s => s.cheese, apply: s => { s.cheese = true; } },
+  { id: 'iron',  name: '두꺼운 무쇠 틀', desc: '다 익은 뒤 타기까지 더 오래 버텨요', cost: 80000,
+    show: () => true, owned: s => s.iron, apply: s => { s.iron = true; } },
+  { id: 'gift',  name: '이웃 나눔', desc: '가장 서먹한 손님과 훨씬 가까워져요', cost: 30000, again: true,
+    show: () => TYPES.some(t => levelOf(t) < 3), owned: () => false,
+    apply: s => { const t = TYPES.filter(x => levelOf(x) < 3).sort((a, b) => (s.friend[a.id] || 0) / a.meet[2] - (s.friend[b.id] || 0) / b.meet[2])[0]; befriend(t, Math.ceil(t.meet[2] / 4)); return `${t.name} 이웃과 가까워졌어요`; } },
+  { id: 'awning', name: '차양 새로 칠하기', desc: '가게 색이 바뀌어요. 다섯 가지 색이 있어요', cost: 10000, again: true,
+    show: () => true, owned: () => false, apply: s => { s.awning = (s.awning + 1) % AWNINGS.length; return '차양 색을 바꿨어요'; } },
 ];
+function tune() {
+  GOLD_LO = S.grip ? 0.86 : 0.9; GOLD_HI = S.grip ? 1.17 : 1.12;
+  BURN = S.iron ? 1.45 : 1.3;
+  TRAY_MAX = S.rack ? 10 : 8;
+}
 
 /* ---------- save ---------- */
 const KEY = 'golmok-bungeoppang-v1';
-const DEFAULT_SAVE = { day: 1, money: 0, slots: 4, goguma: false, stove: false, lights: false };
+const freshSave = () => ({
+  day: 1, money: 0, slots: 4, goguma: false, stove: false, lights: false,
+  choco: false, cheese: false, grip: false, iron: false, broth: false, rack: false, awning: 0,
+  weather: 'snow', friend: {}, read: {}, ended: false,
+  since: 0,   // 기록을 적기 시작한 날. 예전 저장은 중간부터 적으므로 마지막 날 결과에 함께 알린다
+  total: { days: 0, stars: 0, fish: 0, gold: 0, served: 0, earned: 0, combo: 0 },
+});
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && typeof s.day === 'number') return Object.assign({}, DEFAULT_SAVE, s);
+    if (s && typeof s.day === 'number') return fillSave(s);
   } catch (e) {}
   return null;
 }
+function fillSave(s) {
+  const f = freshSave(), out = Object.assign(f, s, { total: Object.assign({}, f.total, s.total) });
+  if (!out.since) out.since = out.day;
+  if (!WEATHER[out.weather]) out.weather = 'snow';
+  return out;
+}
 function writeSave() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-let S = Object.assign({}, DEFAULT_SAVE);
+let S = fillSave({});
 let hasSave = false;
 
 /* ---------- state ---------- */
-let screen = 'title';      // title | play | summary | shop
+let screen = 'title';      // title | play | summary | shop | book | ending
 let G = null;
 let T = 0;
 let hits = [];
@@ -216,20 +324,28 @@ for (let i = 0; i < (RM ? 28 : 80); i++) {
   flakes.push({ x: rand(0, W), y: rand(40, 345), r: rand(0.8, 2.6), v: rand(12, 34), ph: rand(0, 6.28), a: rand(0.45, 0.95) });
 }
 
-const avail = () => ['pat', 'cream'].concat(S.goguma ? ['goguma'] : []);
+const avail = () => ['pat', 'cream'].concat(['goguma', 'choco', 'cheese'].filter(f => S[f]));
+const placeNow = () => placeFor(G && (screen === 'play' || screen === 'summary') ? G.day : S.day);
+const weatherNow = () => G && (screen === 'play' || screen === 'summary') ? G.weather : S.weather;
 
 function newDay() {
+  tune();
+  const place = placeFor(S.day);
   G = {
     day: S.day, t: 0, len: 150, closing: false, closeT: 0,
     slots: Array.from({ length: S.slots }, () => ({ st: 'empty', f: null, c1: 0, c2: 0, tap: -9, anim: 0 })),
     tray: [], cust: [], spots: [null, null, null], sel: 'pat', next: 2.2,
-    combo: 0, goal: goalFor(S.day), rushOn: false, rushA: 150 * 0.42, rushB: 150 * 0.62,
+    combo: 0, goal: goalFor(S.day), rushOn: false, place, weather: S.weather, cups: S.broth ? CUPS : 0, met: null,
     groupAt: 150 * rand(0.68, 0.76), groupDone: false,
     stats: { served: 0, fish: 0, perfect: 0, gold: 0, maxCombo: 0, earned: 0, tips: 0, left: 0, burnt: 0, leftover: 0, stars: 0, bonus: 0 },
   };
   parts.length = 0; flys.length = 0; floats.length = 0;
   screen = 'play';
-  toast(G.day === 1 ? `첫 저녁! 오늘 목표는 ${won(G.goal)}이에요` : `${G.day}일째 저녁, 오늘 목표 ${won(G.goal)}`, 2.6);
+  const moved = G.day > 1 && (G.day - 1) % PLACE_DAYS === 0;
+  toast(G.day === 1 ? `첫 저녁! 오늘 목표는 ${won(G.goal)}이에요`
+    : G.day === LAST_DAY && !S.ended ? `겨울 마지막 날! 오늘 목표 ${won(G.goal)}`
+    : moved ? `${place.name}에 자리를 폈어요. 목표 ${won(G.goal)}`
+    : `${G.day}일째 저녁, ${WEATHER[G.weather].name}. 목표 ${won(G.goal)}`, 2.8);
 }
 
 function toast(t, dur = 2.2) { toastMsg = { t, life: dur, max: dur }; }
@@ -244,7 +360,10 @@ function slotRect(i) {
   const col = i % cols, row = Math.floor(i / cols);
   return { x: 24 + col * (cw + gap), y: 410 + row * (ch + 8), w: cw, h: ch };
 }
-function trayPos(i) { return { x: 44 + (i % 4) * 50, y: 666 + Math.floor(i / 4) * 44 }; }
+function trayPos(i) {
+  const cols = TRAY_MAX / 2, gap = 200 / cols;
+  return { x: 22 + gap / 2 + (i % cols) * gap, y: 666 + Math.floor(i / cols) * 44 };
+}
 
 function tapSlot(i) {
   const s = G.slots[i];
@@ -274,7 +393,7 @@ function tapSlot(i) {
     } else {
       if (G.tray.length >= TRAY_MAX) { toast('진열대가 꽉 찼어요. 손님께 먼저 건네요'); s.tap = 0; return; }
       const gold = q === 'good' && s.c1 >= GOLD_LO && s.c1 <= GOLD_HI && s.c2 >= GOLD_LO && s.c2 <= GOLD_HI;
-      const item = { f: s.f, q, gold, look: gold ? 0.95 : q === 'good' ? clamp((s.c1 + s.c2) / 2, 0.8, 1.2) : 0.5 };
+      const item = { f: s.f, q, gold, age: 0, cold: false, look: gold ? 0.95 : q === 'good' ? clamp((s.c1 + s.c2) / 2, 0.8, 1.2) : 0.5 };
       G.tray.push(item);
       const p = trayPos(G.tray.length - 1);
       flys.push({ k: 'fish', x0: cx, y0: cy, x1: p.x, y1: p.y, t: 0, dur: 0.35, col: cookColor(item.look) });
@@ -306,16 +425,18 @@ function spawn(forced) {
   if (!type) {
     const pool = {};
     TYPES.forEach((t, i) => {
-      if (!t.w || (t.id === 'cat' && hasCat)) return;
-      pool[i] = t.w * (G.rushOn && t.id === 'worker' ? 3 : 1);
+      const w = G.place.w[t.id] ?? t.w;
+      if (!w || (t.id === 'cat' && hasCat)) return;
+      pool[i] = w * (G.rushOn && t.id === 'worker' ? 3 : 1);
     });
     type = TYPES[+weighted(pool)];
   }
   const av = avail();
-  const pref = {}; av.forEach(f => pref[f] = type.pref[f] || 1);
+  const pref = {}; av.forEach(f => pref[f] = (type.pref[f] ?? 1) * (G.place.like[f] || 1));
   const group = type.id === 'teacher';
   const maxN = group ? (G.day === 1 ? 4 : 6) : G.day === 1 ? Math.min(type.n[1], 2) : type.n[1];
-  const n = group ? randi(maxN - (G.day === 1 ? 0 : 1), maxN) : randi(type.n[0], maxN);
+  const extra = group ? 0 : WEATHER[G.weather].extra;
+  const n = (group ? randi(maxN - (G.day === 1 ? 0 : 1), maxN) : randi(type.n[0], maxN)) + extra;
   const order = {};
   for (let i = 0; i < n; i++) {
     let f = weighted(pref);
@@ -323,13 +444,14 @@ function spawn(forced) {
     if (kinds.length >= 2 && !order[f]) f = pick(kinds);
     order[f] = (order[f] || 0) + 1;
   }
-  let pat = type.pat * (S.stove ? 1.3 : 1) * rand(0.9, 1.12) * (1 - Math.min(G.day - 1, 5) * 0.03);
+  let pat = type.pat * (S.stove ? 1.3 : 1) * rand(0.9, 1.12) * (1 - Math.min(G.day - 1, 5) * 0.03)
+    * G.place.pat * (levelOf(type) >= 2 ? 1.12 : 1);
   const ci = randi(0, type.coats.length - 1);
   const fromLeft = spot === 0 || (spot === 1 && Math.random() < 0.5);
   const c = {
     type, spot, order, pat, patMax: pat, x: fromLeft ? -50 : W + 50, tx: SPOTX[spot], st: 'in',
     coat: type.coats[ci], scarf: type.scarf[ci % type.scarf.length], seed: rand(0, 6), shake: 0,
-    happy: false, bag: false, say: null, sayT: 0, breath: rand(1, 3), exitDir: fromLeft ? -1 : 1,
+    happy: false, bag: false, cup: false, say: null, sayT: 0, breath: rand(1, 3), exitDir: fromLeft ? -1 : 1,
   };
   G.spots[spot] = c;
   G.cust.push(c);
@@ -360,6 +482,7 @@ function serve(c) {
   for (const f in c.order) {
     for (let k = 0; k < c.order[f]; k++) {
       let idx = G.tray.findIndex(x => x.f === f && x.gold);
+      if (idx < 0) idx = G.tray.findIndex(x => x.f === f && x.q === 'good' && !x.cold);
       if (idx < 0) idx = G.tray.findIndex(x => x.f === f && x.q === 'good');
       if (idx < 0) idx = G.tray.findIndex(x => x.f === f);
       picks.push(G.tray.splice(idx, 1)[0]);
@@ -367,15 +490,17 @@ function serve(c) {
   }
   let pay = 0, allGood = true, golds = 0;
   picks.forEach(p => {
-    if (p.q === 'good') { pay += FILL[p.f].price; G.stats.perfect++; if (p.gold) { pay += 100; golds++; } }
+    if (p.q === 'good') { pay += FILL[p.f].price; G.stats.perfect++; if (p.gold) { pay += 100; golds++; } else if (p.cold) pay -= 100; }
     else { pay += Math.round(FILL[p.f].price / 2 / 10) * 10; allGood = false; }
   });
   const frac = c.pat / c.patMax;
   if (allGood) { G.combo++; G.stats.maxCombo = Math.max(G.stats.maxCombo, G.combo); } else G.combo = 0;
   const mult = 1 + 0.25 * Math.min(Math.max(G.combo - 1, 0), 4);
   let tip = 0;
-  if (allGood && frac > 0.35) tip = Math.max(50, Math.round(frac * picks.length * 110 * (S.lights ? 1.5 : 1) * mult / 50) * 50);
+  if (allGood && frac > 0.35) tip = Math.max(50, Math.round(frac * picks.length * 110 * (S.lights ? 1.5 : 1) * (levelOf(c.type) >= 3 ? 1.3 : 1) * mult / 50) * 50);
   if (allGood && c.type.id === 'teacher') tip += 600;
+  const up = allGood ? befriend(c.type, 1) : 0;
+  if (up) { G.met = `${c.type.name}: ${LEVELS[up]}`; toast(`${G.met}이 됐어요`, 2.4); }
   G.stats.gold += golds;
   G.stats.served++; G.stats.fish += picks.length; G.stats.earned += pay; G.stats.tips += tip;
   c.st = 'out'; c.happy = allGood; c.bag = true; G.spots[c.spot] = null;
@@ -391,6 +516,13 @@ function serve(c) {
   if (G.combo >= 2) sfx('combo');
 }
 function giveUp(c) {
+  // 어묵 국물은 떠나려는 손님을 한 번만 붙잡는다
+  if (G.cups > 0 && !c.cup && !G.closing) {
+    G.cups--; c.cup = true; c.pat = c.patMax * 0.4;
+    floats.push({ t: `국물 한 컵! (${G.cups}컵 남음)`, x: c.x, y: BASE - 190, life: 1.5, max: 1.5, col: '#ffe08a' });
+    sfx('pour');
+    return;
+  }
   if (G.combo >= 2 && !G.closing) toast(`콤보 ${G.combo}에서 끊겼어요`, 1.6);
   G.combo = 0;
   c.st = 'out'; c.happy = false; G.spots[c.spot] = null; G.stats.left++;
@@ -405,7 +537,11 @@ function endDay() {
   G.stats.stars = total >= G.goal * 2 ? 3 : total >= G.goal * 1.5 ? 2 : total >= G.goal ? 1 : 0;
   G.stats.bonus = [0, 0, 500, 1500][G.stats.stars];
   S.money += total + G.stats.bonus;
+  const t = S.total;
+  t.days++; t.stars += G.stats.stars; t.fish += G.stats.fish; t.gold += G.stats.gold; t.served += G.stats.served;
+  t.earned += total + G.stats.bonus; t.combo = Math.max(t.combo, G.stats.maxCombo);
   S.day = G.day + 1;
+  S.weather = rollWeather(S.day, G.weather);
   hasSave = true;
   writeSave();
   if (typeof markGameCompleted === 'function') markGameCompleted('golmok-bungeoppang');
@@ -415,8 +551,10 @@ function endDay() {
 
 /* ---------- update ---------- */
 function update(dt) {
+  const storm = weatherNow() === 'blizzard';
   for (const f of flakes) {
-    f.y += f.v * dt; f.x += Math.sin(T * 0.8 + f.ph) * 8 * dt;
+    f.y += f.v * (storm ? 2.4 : 1) * dt; f.x += (Math.sin(T * 0.8 + f.ph) * 8 + (storm ? 46 : 0)) * dt;
+    if (f.x > W + 4) f.x = -4;
     if (f.y > 342) { f.y = 44; f.x = rand(0, W); }
   }
   for (let i = parts.length - 1; i >= 0; i--) {
@@ -452,7 +590,12 @@ function update(dt) {
       }
     });
 
-    const rush = G.t >= G.rushA && G.t < G.rushB;
+    if (G.weather === 'cold' && !S.rack) for (const it of G.tray) {
+      it.age += dt;
+      if (it.age > COLD_T && !it.cold) { it.cold = true; it.gold = false; }
+    }
+
+    const rush = G.place.rush.some(([a, b]) => G.t >= G.len * a && G.t < G.len * b);
     if (rush && !G.rushOn) { G.rushOn = true; toast('퇴근길 러시! 손님이 몰려와요', 2.4); sfx('rush'); G.next = Math.min(G.next, 0.6); }
     else if (!rush && G.rushOn) { G.rushOn = false; toast('러시가 지나갔어요. 한숨 돌려요', 1.8); }
     if (!G.closing) {
@@ -463,7 +606,7 @@ function update(dt) {
       G.next -= dt;
       if (G.next <= 0 && G.t < G.len - 6) {
         spawn();
-        G.next = Math.max(2.4, (rand(4.8, 7.6) - Math.min(G.day - 1, 4) * 0.4 - (S.lights ? 0.8 : 0)) * (G.rushOn ? 0.5 : 1));
+        G.next = Math.max(2.4, (rand(4.8, 7.6) - Math.min(G.day - 1, 4) * 0.4 - (S.lights ? 0.8 : 0)) * (G.rushOn ? 0.5 : 1) * G.place.gap * WEATHER[G.weather].gap);
       }
     }
 
@@ -594,7 +737,11 @@ function drawBag(x, y, s = 1) {
 }
 
 /* ---------- drawing: static background ---------- */
+let bgKey = '';
+const bgKeyNow = () => placeNow().id + (weatherNow() === 'clear' ? '-clear' : '');
 function buildBg() {
+  bgKey = bgKeyNow();
+  const place = placeNow().id, clear = weatherNow() === 'clear';
   bg.width = Math.ceil(W * K); bg.height = Math.ceil(346 * K);
   const c = bgx;
   c.setTransform(K, 0, 0, K, 0, 0);
@@ -603,7 +750,7 @@ function buildBg() {
   let g = c.createLinearGradient(0, 0, 0, 250);
   g.addColorStop(0, '#0f1430'); g.addColorStop(0.7, '#251f44'); g.addColorStop(1, '#3d2c4f');
   c.fillStyle = g; c.fillRect(0, 0, W, 346);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < (clear ? 110 : 46); i++) {
     c.fillStyle = `rgba(255,244,220,${0.25 + R() * 0.6})`;
     c.fillRect(R() * W, 60 + R() * 120, R() < 0.2 ? 2 : 1.2, R() < 0.2 ? 2 : 1.2);
   }
@@ -625,7 +772,8 @@ function buildBg() {
     x += w + 2 + R() * 6;
   }
   // mid houses with roofs
-  [[70, 190, 84, '#3a3050'], [156, 176, 92, '#352c4b'], [250, 186, 82, '#3d3352']].forEach(([hx, top, w, col]) => {
+  if (place !== 'alley') drawPlace(c, place);
+  else [[70, 190, 84, '#3a3050'], [156, 176, 92, '#352c4b'], [250, 186, 82, '#3d3352']].forEach(([hx, top, w, col]) => {
     c.fillStyle = col; c.fillRect(hx, top, w, 252 - top);
     c.fillStyle = '#2a2238';
     c.beginPath(); c.moveTo(hx - 8, top + 2); c.lineTo(hx + w / 2, top - 22); c.lineTo(hx + w + 8, top + 2); c.closePath(); c.fill();
@@ -691,8 +839,62 @@ function buildBg() {
   c.fillStyle = '#3a3346'; rr(c, 274, 136, 14, 7, 3); c.fill();
 }
 
+// 골목 끝에 보이는 건물. 담장 사이(74~326)에만 그린다
+function drawPlace(c, id) {
+  const snowCap = (x, y, w) => { c.fillStyle = '#eef1fa'; rr(c, x, y, w, 5, 2.5); c.fill(); };
+  const sign = (t, x, y, w, back, ink, px = 15) => {
+    c.fillStyle = back; rr(c, x - w / 2, y - 11, w, 22, 4); c.fill();
+    c.font = `700 ${px}px ${FB}`; c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(t, x, y + 1);
+  };
+  const glow = (x, y, r, a) => {
+    const g = c.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, `rgba(255,200,120,${a})`); g.addColorStop(1, 'rgba(255,200,120,0)');
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  if (id === 'school') {
+    c.fillStyle = '#40375c'; c.fillRect(82, 172, 236, 80);
+    c.fillStyle = '#4b4169'; c.fillRect(172, 152, 56, 100);
+    snowCap(80, 169, 94); snowCap(226, 169, 94); snowCap(169, 149, 62);
+    [94, 122, 150, 240, 268, 296].forEach((x, i) => [184, 212].forEach((y, j) => {
+      const lit = (i + j) % 3 !== 0;
+      if (lit) glow(x + 8, y + 8, 18, 0.25);
+      c.fillStyle = lit ? '#ffcf86' : '#5b5278'; c.fillRect(x, y, 17, 16);
+      c.fillStyle = '#40375c'; c.fillRect(x + 8, y, 1.5, 16);
+    }));
+    circle(c, 200, 172, 11); c.fillStyle = '#fff3d8'; c.fill();
+    c.strokeStyle = '#4a2c1e'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(200, 172); c.lineTo(200, 165); c.moveTo(200, 172); c.lineTo(205, 174); c.stroke();
+    sign('골목초등학교', 200, 200, 104, '#f1dfb8', '#5a3a28', 14);
+    c.fillStyle = '#5b5278'; c.fillRect(140, 222, 10, 32); c.fillRect(250, 222, 10, 32);
+    snowCap(137, 219, 16); snowCap(247, 219, 16);
+  } else if (id === 'market') {
+    [[80, '#c65a45'], [162, '#3f8f7a'], [244, '#d49a3a']].forEach(([x, col]) => {
+      c.fillStyle = '#3a2d40'; c.fillRect(x, 196, 76, 56);
+      glow(x + 38, 214, 40, 0.5);
+      for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#f4ead6' : col; c.fillRect(x - 2 + i * 13.4, 180, 13.4, 18); }
+      snowCap(x - 4, 176, 84);
+      c.fillStyle = '#6b4a3a'; c.fillRect(x + 4, 230, 68, 22);
+      for (let i = 0; i < 6; i++) { circle(c, x + 12 + i * 10.5, 228, 5); c.fillStyle = ['#f0a03a', '#d8574a', '#8fbf6a'][(i + x) % 3]; c.fill(); }
+    });
+    c.fillStyle = '#6d4a3a'; c.fillRect(84, 140, 6, 112); c.fillRect(310, 140, 6, 112);
+    sign('골목시장', 200, 150, 226, '#8a2f22', '#ffe3a6', 17); snowCap(86, 136, 228);
+  } else {
+    c.fillStyle = '#352e4e'; c.fillRect(82, 158, 236, 94); snowCap(80, 155, 240);
+    for (let i = 0; i < 7; i++) { c.fillStyle = i % 3 ? '#ffcf86' : '#5b5278'; c.fillRect(94 + i * 31, 166, 20, 10); }
+    glow(200, 222, 74, 0.55);
+    c.fillStyle = '#ffe2ae'; c.fillRect(150, 204, 100, 48);
+    for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#c9a77a' : '#a98a66'; c.fillRect(158 + i * 4, 212 + i * 7, 84 - i * 8, 7); }
+    c.strokeStyle = '#8fa3c4'; c.lineWidth = 3; c.strokeRect(150, 204, 100, 48);
+    sign('골목역 2번 출구', 200, 191, 134, '#2f5fa8', '#ffffff', 14); snowCap(130, 177, 140);
+    circle(c, 116, 206, 13); c.fillStyle = '#3f9a6a'; c.fill();
+    c.font = `700 15px ${FB}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2', 116, 207);
+    c.fillStyle = '#8a8697'; c.fillRect(114, 219, 4, 33);
+  }
+}
+
 /* ---------- drawing: scene ---------- */
 function drawScene() {
+  if (bgKey !== bgKeyNow()) buildBg();
   ctx.drawImage(bg, 0, 0, W, 346);
   // street lamp glow
   const flick = 0.92 + Math.sin(T * 7) * 0.03 + Math.sin(T * 13) * 0.02;
@@ -730,9 +932,14 @@ function drawScene() {
 
   // snow
   ctx.fillStyle = '#ffffff';
-  for (const f of flakes) {
+  const sky = weatherNow();
+  if (sky === 'blizzard') { ctx.globalAlpha = 0.16; ctx.fillRect(0, 0, W, 340); }
+  if (sky === 'cold') { ctx.globalAlpha = 0.12; ctx.fillStyle = '#7fb4ff'; ctx.fillRect(0, 0, W, 340); ctx.fillStyle = '#ffffff'; }
+  flakes.forEach((f, i) => {
+    if (sky === 'clear' && i % 8) return;
     ctx.globalAlpha = f.a; circle(ctx, f.x, f.y, f.r); ctx.fill();
-  }
+    if (sky === 'blizzard') { circle(ctx, (f.x + 137) % W, 44 + (f.y + 101) % 298, f.r); ctx.fill(); }
+  });
   ctx.globalAlpha = 1;
 
   // breath puffs
@@ -822,6 +1029,15 @@ function drawCustomer(c) {
     ctx.beginPath(); ctx.moveTo(-3, -104); ctx.lineTo(3, -104); ctx.stroke();
     ctx.fillStyle = '#f3ede4'; rr(ctx, -20, -40, 18, 24, 3); ctx.fill();
     ctx.fillStyle = '#c64b31'; ctx.fillRect(-17, -34, 12, 2); ctx.fillRect(-17, -29, 9, 2);
+  } else if (t === 'merchant') {
+    ctx.fillStyle = '#4a3a34';
+    ctx.beginPath(); ctx.arc(0, -106, 23, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
+    ctx.fillStyle = c.scarf;
+    ctx.beginPath(); ctx.arc(0, -110, 23, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(20, -112); ctx.lineTo(34, -118); ctx.lineTo(32, -104); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; for (let k = -1; k <= 1; k++) { circle(ctx, k * 11, -119, 2); ctx.fill(); }
+    ctx.fillStyle = '#efe4d2'; rr(ctx, -19, -58, 38, 74, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(120,90,60,.35)'; rr(ctx, -12, -34, 24, 15, 3); ctx.fill();
   } else if (t === 'kid') {
     ctx.fillStyle = '#5a3a2a';
     ctx.beginPath(); ctx.arc(0, -106, 23, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
@@ -953,20 +1169,21 @@ function drawCounter() {
   ctx.fillStyle = '#f1dfb8'; rr(ctx, 120, 344, 160, 23, 5); ctx.fill();
   ctx.strokeStyle = '#b88c58'; ctx.lineWidth = 1; rr(ctx, 120, 344, 160, 23, 5); ctx.stroke();
   text('골목붕어빵', 200, 362, `700 19px ${FD}`, '#8a2f22', 'center');
-  text('따끈따끈', 60, 361, `700 16px ${FD}`, 'rgba(241,223,184,.75)', 'center');
-  text('겨울 한정', 340, 361, `700 16px ${FD}`, 'rgba(241,223,184,.75)', 'center');
+  text(placeNow().short, 60, 361, `700 16px ${FD}`, 'rgba(241,223,184,.75)', 'center');
+  text(WEATHER[weatherNow()].name, 340, 361, `700 16px ${FD}`, 'rgba(241,223,184,.75)', 'center');
 }
 
 function drawAwning() {
   const g = ctx.createLinearGradient(0, 0, 0, 60);
-  g.addColorStop(0, '#a8372a'); g.addColorStop(1, '#c64b31');
+  const paint = AWNINGS[S.awning] || AWNINGS[0];
+  g.addColorStop(0, paint[0]); g.addColorStop(1, paint[1]);
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 50);
   for (let x = W; x > 0; x -= 40) ctx.arc(x - 20, 50, 20, 0, Math.PI);
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(80,15,10,.35)'; ctx.lineWidth = 2;
   for (let x = 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 50); ctx.stroke(); }
-  ctx.strokeStyle = '#7d2419'; ctx.lineWidth = 3;
+  ctx.strokeStyle = paint[2]; ctx.lineWidth = 3;
   ctx.beginPath(); for (let x = W; x > 0; x -= 40) ctx.arc(x - 20, 50, 20, 0, Math.PI); ctx.stroke();
   // string of bulbs
   ctx.strokeStyle = '#2a1a16'; ctx.lineWidth = 1.2;
@@ -1089,9 +1306,12 @@ function drawInterior() {
   text(`${tn} / ${TRAY_MAX}`, 222, 638, `14px ${FB}`, tn >= TRAY_MAX ? '#ffb39a' : 'rgba(246,226,192,.75)', 'right');
   if (G) G.tray.forEach((it, i) => {
     const p = trayPos(i);
-    drawFish(p.x, p.y, 42, 23, cookColor(it.look));
+    const fw = TRAY_MAX > 8 ? 36 : 42;
+    drawFish(p.x, p.y, fw, fw * 0.55, cookColor(it.look));
     badge(p.x - 2, p.y + 1, it.f, 7.5);
     if (it.gold) star4(p.x + 15, p.y - 10, 4 + Math.sin(T * 6 + i) * 1.5, '#fff3b0');
+    if (it.cold) { ctx.globalAlpha = 0.3; circle(ctx, p.x, p.y, 16); ctx.fillStyle = '#9cc8ff'; ctx.fill(); ctx.globalAlpha = 1; }
+    if (it.cold && it.q !== 'raw') text('식음', p.x, p.y + 22, `12px ${FB}`, '#a9d0ff', 'center');
     if (it.q === 'raw') text('덜 익음', p.x, p.y + 22, `12px ${FB}`, '#cfd8f5', 'center');
   });
   if (!tn) text('꺼낸 붕어빵이 여기 놓여요', 122, 700, `14px ${FB}`, 'rgba(246,226,192,.45)', 'center');
@@ -1099,27 +1319,34 @@ function drawInterior() {
   // filling bowls
   text('넣을 소', 240, 638, `700 17px ${FD}`, '#f6e2c0');
   const av = avail();
-  const bw = 150 / av.length;
+  // 네 가지가 넘으면 두 줄로 놓는다. 그릇은 작아지지만 누르는 칸은 50 이상을 지킨다
+  const two = av.length > 3, cols = two ? 3 : av.length;
+  const bw = 150 / cols, ch = two ? 52 : 104, k = two ? 0.78 : 1;
   av.forEach((f, i) => {
-    const cx = 240 + bw * i + bw / 2, cy = 682;
+    const cx = 240 + bw * (i % cols) + bw / 2, top = 648 + Math.floor(i / cols) * ch, cy = two ? top + 20 : 682;
     const sel = G ? G.sel === f : f === 'pat';
     if (sel) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const gg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+      const gg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34 * k);
       gg.addColorStop(0, 'rgba(255,200,110,.45)'); gg.addColorStop(1, 'rgba(255,200,110,0)');
       ctx.fillStyle = gg; ctx.fillRect(cx - 36, cy - 36, 72, 72);
       ctx.restore();
     }
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k);
     ctx.fillStyle = FILL[f].col;
-    ctx.beginPath(); ctx.ellipse(cx, cy - 2, 17, 9, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = FILL[f].hi; circle(ctx, cx - 6, cy - 7, 3); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -2, 17, 9, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = FILL[f].hi; circle(ctx, -6, -7, 3); ctx.fill();
     ctx.fillStyle = sel ? '#f3ede4' : '#d9d1c6';
-    ctx.beginPath(); ctx.moveTo(cx - 21, cy - 2); ctx.lineTo(cx + 21, cy - 2); ctx.quadraticCurveTo(cx + 19, cy + 18, cx, cy + 18); ctx.quadraticCurveTo(cx - 19, cy + 18, cx - 21, cy - 2); ctx.fill();
-    ctx.fillStyle = FILL[f].rim || '#5b7fa8'; ctx.fillRect(cx - 18, cy + 4, 36, 2.5);
-    text(FILL[f].name, cx, cy + 38, `700 ${sel ? 18 : 16}px ${FD}`, sel ? '#ffe3a6' : '#d8c6aa', 'center');
-    text(`${FILL[f].price}원`, cx, cy + 54, `12px ${FB}`, 'rgba(246,226,192,.6)', 'center');
-    if (sel) { ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; rr(ctx, cx - bw / 2 + 3, 652, bw - 6, 96, 10); ctx.stroke(); }
-    if (interactive) hit(cx - bw / 2, 648, bw, 104, () => { if (G.sel !== f) { G.sel = f; sfx('tick'); } });
+    ctx.beginPath(); ctx.moveTo(-21, -2); ctx.lineTo(21, -2); ctx.quadraticCurveTo(19, 18, 0, 18); ctx.quadraticCurveTo(-19, 18, -21, -2); ctx.fill();
+    ctx.fillStyle = FILL[f].rim || '#5b7fa8'; ctx.fillRect(-18, 4, 36, 2.5);
+    ctx.restore();
+    if (two) text(FILL[f].name, cx, top + 46, `700 15px ${FD}`, sel ? '#ffe3a6' : '#d8c6aa', 'center');
+    else {
+      text(FILL[f].name, cx, cy + 38, `700 ${sel ? 18 : 16}px ${FD}`, sel ? '#ffe3a6' : '#d8c6aa', 'center');
+      text(`${FILL[f].price}원`, cx, cy + 54, `12px ${FB}`, 'rgba(246,226,192,.6)', 'center');
+    }
+    if (sel) { ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; rr(ctx, cx - bw / 2 + 2, two ? top + 1 : 652, bw - 4, two ? ch - 3 : 96, 10); ctx.stroke(); }
+    if (interactive) hit(cx - bw / 2, top, bw, ch, () => { if (G.sel !== f) { G.sel = f; sfx('tick'); } });
   });
 }
 
@@ -1305,14 +1532,20 @@ function drawTitle() {
   primary = () => newDay();
   if (hasSave) {
     const armed = T - resetArm < 3;
-    button(110, y + 482, 180, 34, armed ? '한 번 더 누르면 처음부터' : '처음부터 하기', 'secondary', () => {
-      if (T - resetArm < 3) { S = Object.assign({}, DEFAULT_SAVE); hasSave = false; writeSave(); resetArm = -10; toast('처음부터 시작해요'); }
+    const fresh = newTales() ? ' ●' : '';
+    if (S.ended) {
+      button(48, y + 482, 98, 34, `단골 도감${fresh}`, 'secondary', () => openBook('title'));
+      button(151, y + 482, 98, 34, '겨울 결산', 'secondary', () => { openEnding(); sfx('tick'); });
+    } else button(50, y + 482, 142, 34, `단골 도감${fresh}`, 'secondary', () => openBook('title'));
+    const rx = S.ended ? 254 : 204, rw = S.ended ? 98 : 146;
+    button(rx, y + 482, rw, 34, armed ? '한 번 더!' : S.ended ? '처음부터' : '처음부터 하기', 'secondary', () => {
+      if (T - resetArm < 3) { S = fillSave({}); tune(); hasSave = false; writeSave(); resetArm = -10; toast('처음부터 시작해요'); }
       else resetArm = T;
     });
   } else {
     text('소리는 오른쪽 위 버튼으로 켜요', 200, y + 500, `13px ${FB}`, '#7a5a40', 'center');
   }
-  if (!COARSE) text('키보드: 1~8 틀 · Q W E 소 · A S D 손님', 200, y + 540, `12px ${FB}`, 'rgba(122,90,64,.8)', 'center');
+  if (!COARSE) text('키보드: 1~8 틀 · Q W E R T 소 · A S D 손님', 200, y + 540, `12px ${FB}`, 'rgba(122,90,64,.8)', 'center');
 }
 
 function drawSummary() {
@@ -1349,7 +1582,8 @@ function drawSummary() {
   text('오늘 번 돈', x + 40, y + 424, `700 20px ${FD}`, '#7d2419');
   text(won(total), x + w - 40, y + 426, `700 28px ${FD}`, '#7d2419', 'right');
   let note;
-  if (st.served === 0) note = '내일은 손님이 오면 바로 구워 봐요.';
+  if (G.met) note = `${G.met}! 단골 도감에 새 글이 있어요.`;
+  else if (st.served === 0) note = '내일은 손님이 오면 바로 구워 봐요.';
   else if (st.stars === 3) note = '별 세 개! 골목에서 소문난 붕어빵집이에요.';
   else if (st.left === 0) note = '한 분도 그냥 보내지 않았어요. 골목이 따뜻했어요.';
   else if (st.left > st.served) note = '빈 틀을 미리 채워 두면 덜 기다리게 해요.';
@@ -1358,24 +1592,44 @@ function drawSummary() {
   else note = '수고했어요. 내일도 골목에 불을 켜요.';
   text(note, 200, y + 468, `15px ${FB}`, '#5a3a28', 'center');
   if (st.leftover) text(`남은 붕어빵 ${st.leftover}개는 경비 아저씨께 드렸어요.`, 200, y + 490, `13px ${FB}`, '#7a5a40', 'center');
-  button(70, y + 506, 260, 50, '내일 준비하러 가기', 'primary', () => { screen = 'shop'; sfx('tick'); });
-  primary = () => { screen = 'shop'; };
+  // 겨울 마지막 날(예전 저장은 그날이 지났으면 다음 마감)에는 결과 카드를 먼저 보여 준다
+  const finale = !S.ended && G.day >= LAST_DAY;
+  const go = () => { if (finale) { S.ended = true; writeSave(); openEnding(); } else openShop(); sfx(finale ? 'gold' : 'tick'); };
+  button(70, y + 506, 260, 50, finale ? '겨울 결산 보기' : '내일 준비하러 가기', 'primary', go);
+  primary = go;
 }
 
+// 한 쪽에 네 개씩. 살 수 있는 것을 앞에 두고, 사는 도중에 순서가 바뀌지 않게 들어올 때 한 번만 정한다
+let shopIds = [], shopPage = 0;
+const SHOP_ROWS = 4;
+function openShop() {
+  shopIds = UPGRADES.map((u, i) => ({ u, k: (u.owned(S) ? 200 : u.again ? 100 : 0) + i })).sort((a, b) => a.k - b.k).map(x => x.u);
+  shopPage = 0;
+  screen = 'shop';
+}
 function drawShop() {
   ctx.fillStyle = 'rgba(12,10,22,.5)'; ctx.fillRect(0, 0, W, H);
-  const list = UPGRADES.filter(u => u.show(S));
-  const x = 22, w = 356, h = 108 + list.length * 80 + 120, y = Math.round((H - h) / 2) + 10;
+  const list = shopIds.filter(u => u.show(S));
+  const pages = Math.max(1, Math.ceil(list.length / SHOP_ROWS));
+  shopPage = clamp(shopPage, 0, pages - 1);
+  const x = 22, w = 356, h = 640, y = 72;
   paper(x, y, w, h);
-  text('내일 준비', 200, y + 58, `700 36px ${FD}`, '#7d2419', 'center');
-  text(`모은 돈 ${won(S.money)}`, 200, y + 86, `700 19px ${FD}`, '#5a3a28', 'center');
-  list.forEach((u, i) => {
-    const ry = y + 108 + i * 80;
+  text('내일 준비', x + 26, y + 54, `700 34px ${FD}`, '#7d2419');
+  text(`모은 돈 ${won(S.money)}`, x + w - 26, y + 52, `700 19px ${FD}`, '#5a3a28', 'right');
+
+  const place = placeFor(S.day), wt = WEATHER[S.weather], moved = (S.day - 1) % PLACE_DAYS === 0;
+  ctx.fillStyle = 'rgba(65,89,156,.12)'; rr(ctx, x + 18, y + 68, w - 36, 68, 12); ctx.fill();
+  text(`${moved ? '새 자리! ' : ''}${place.name} · ${wt.name}`, 200, y + 90, `700 19px ${FD}`, '#2b3f77', 'center');
+  text(place.desc, 200, y + 109, `13px ${FB}`, '#4a4a66', 'center');
+  text(wt.desc, 200, y + 127, `13px ${FB}`, '#4a4a66', 'center');
+
+  list.slice(shopPage * SHOP_ROWS, shopPage * SHOP_ROWS + SHOP_ROWS).forEach((u, i) => {
+    const ry = y + 146 + i * 78;
     const owned = u.owned(S), afford = S.money >= u.cost;
     ctx.fillStyle = owned ? 'rgba(108,191,106,.14)' : 'rgba(255,250,238,.6)'; rr(ctx, x + 18, ry, w - 36, 70, 12); ctx.fill();
     drawUpgradeIcon(u.id, x + 48, ry + 35);
     text(u.name, x + 76, ry + 27, `700 20px ${FD}`, '#4a2c1e');
-    wrapText(u.desc, x + 76, ry + 48, w - 76 - 116, 15, `13px ${FB}`, '#6a4a32');
+    wrapText(u.desc, x + 76, ry + 46, w - 76 - 116, 15, `13px ${FB}`, '#6a4a32');
     const bx = x + w - 104, by = ry + 19;
     if (owned) {
       text('준비됐어요', bx + 42, by + 21, `700 16px ${FD}`, '#3f8a3d', 'center');
@@ -1384,14 +1638,130 @@ function drawShop() {
       text(won(u.cost), bx + 42, by + 22, `700 17px ${FD}`, afford ? '#fff1d6' : '#6a4a32', 'center');
       hit(bx - 4, by - 6, 92, 44, () => {
         if (S.money < u.cost) { toast(`${won(u.cost - S.money)}이 모자라요`); sfx('nope'); return; }
-        S.money -= u.cost; u.apply(S); writeSave(); sfx('coin');
-        toast(`${u.name}: 준비 완료!`);
+        S.money -= u.cost; const said = u.apply(S); tune(); writeSave(); sfx('coin');
+        toast(said || `${u.name}: 준비 완료!`);
       });
     }
   });
-  text('사지 않아도 돈은 그대로 모여 있어요.', 200, y + 108 + list.length * 80 + 12, `13px ${FB}`, '#7a5a40', 'center');
-  button(60, y + h - 72, 280, 50, `${S.day}일째 저녁 열기`, 'primary', () => { sfx('bell'); newDay(); });
+  const py = y + 462;
+  if (pages > 1) {
+    button(x + 18, py, 84, 36, '← 앞', 'secondary', () => { if (shopPage > 0) { shopPage--; sfx('tick'); } }, shopPage > 0);
+    button(x + w - 102, py, 84, 36, '다음 →', 'secondary', () => { if (shopPage < pages - 1) { shopPage++; sfx('tick'); } }, shopPage < pages - 1);
+    text(`${shopPage + 1} / ${pages}`, 200, py + 24, `700 18px ${FD}`, '#6a4a32', 'center');
+  }
+  text('사지 않아도 돈은 그대로 모여 있어요.', 200, y + 520, `13px ${FB}`, '#7a5a40', 'center');
+  const fresh = newTales();
+  button(110, y + 532, 180, 34, `단골 도감${fresh ? ` · 새 글 ${fresh}` : ''}`, 'secondary', () => openBook('shop'));
+  button(60, y + h - 66, 280, 48, S.day === LAST_DAY && !S.ended ? '겨울 마지막 저녁 열기' : `${S.day}일째 저녁 열기`, 'primary', () => { sfx('bell'); newDay(); });
   primary = () => newDay();
+}
+
+let bookBack = 'shop', bookSel = null;
+function openBook(back) { bookBack = back; bookSel = null; screen = 'book'; sfx('tick'); }
+function drawPortrait(t, x, y, scale) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.translate(0, -BASE + 20);
+  drawCustomer({ type: t, coat: t.coats[0], scarf: t.scarf[0], seed: 1, st: 'wait', pat: levelOf(t) >= 2 ? 1 : 0.8, patMax: 1, sayT: 0, shake: 0, x: 0, bag: false });
+  ctx.restore();
+}
+function drawHearts(x, y, lv) {
+  for (let i = 0; i < 3; i++) {
+    const hx = x + i * 17;
+    ctx.fillStyle = i < lv ? '#d8574a' : 'rgba(150,110,60,.25)';
+    ctx.beginPath(); ctx.moveTo(hx, y + 5); ctx.bezierCurveTo(hx - 10, y - 2, hx - 5, y - 9, hx, y - 4); ctx.bezierCurveTo(hx + 5, y - 9, hx + 10, y - 2, hx, y + 5); ctx.fill();
+  }
+}
+function drawBook() {
+  ctx.fillStyle = 'rgba(12,10,22,.5)'; ctx.fillRect(0, 0, W, H);
+  const x = 22, w = 356, h = 640, y = 72;
+  paper(x, y, w, h);
+  if (bookSel) {
+    const t = bookSel, lv = levelOf(t), n = S.friend[t.id] || 0;
+    text(t.name, 200, y + 56, `700 34px ${FD}`, '#7d2419', 'center');
+    ctx.fillStyle = 'rgba(65,89,156,.12)'; rr(ctx, 110, y + 72, 180, 128, 14); ctx.fill();
+    ctx.save(); rr(ctx, 110, y + 72, 180, 128, 14); ctx.clip(); drawPortrait(t, 200, y + 200, t.id === 'cat' ? 1.1 : 0.78); ctx.restore();
+    drawHearts(183, y + 218, lv);
+    text(lv < 3 ? `${LEVELS[lv]} · ${t.meet[lv] - n}번 더 만족시키면 다음 글` : LEVELS[3], 200, y + 244, `14px ${FB}`, '#6a4a32', 'center');
+    t.tale.forEach((story, i) => {
+      const ry = y + 260 + i * 96, on = i < lv;
+      ctx.fillStyle = on ? 'rgba(255,250,238,.75)' : 'rgba(150,110,60,.10)'; rr(ctx, x + 18, ry, w - 36, 88, 12); ctx.fill();
+      text(LEVELS[i + 1], x + 32, ry + 22, `700 16px ${FD}`, on ? '#c64b31' : 'rgba(106,74,50,.6)');
+      wrapText(on ? story : '아직 못 들은 이야기예요', x + 32, ry + 42, w - 64, 18, `14px ${FB}`, on ? '#4a2c1e' : 'rgba(106,74,50,.6)');
+    });
+    button(60, y + h - 66, 280, 48, '도감으로', 'primary', () => { bookSel = null; sfx('tick'); });
+    primary = () => { bookSel = null; };
+    return;
+  }
+  text('단골 도감', 200, y + 56, `700 34px ${FD}`, '#7d2419', 'center');
+  text('잘 구운 붕어빵을 건넬수록 가까워져요', 200, y + 78, `13px ${FB}`, '#7a5a40', 'center');
+  TYPES.forEach((t, i) => {
+    const ry = y + 90 + i * 66, lv = levelOf(t), fresh = lv > (S.read[t.id] || 0);
+    ctx.fillStyle = 'rgba(255,250,238,.6)'; rr(ctx, x + 18, ry, w - 36, 60, 12); ctx.fill();
+    ctx.save(); rr(ctx, x + 22, ry + 2, 58, 56, 10); ctx.clip(); ctx.globalAlpha = S.friend[t.id] ? 1 : 0.35;
+    drawPortrait(t, x + 51, ry + 62, t.id === 'cat' ? 0.62 : 0.4); ctx.restore();
+    text(t.name, x + 90, ry + 26, `700 19px ${FD}`, '#4a2c1e');
+    text(lv >= 3 ? '단짝 · 팁을 30% 더 줘요' : lv === 2 ? '단골 · 더 오래 기다려 줘요' : LEVELS[lv], x + 90, ry + 46, `13px ${FB}`, '#6a4a32');
+    drawHearts(x + w - 74, ry + 22, lv);
+    if (fresh) text('새 글', x + w - 32, ry + 47, `700 14px ${FD}`, '#c64b31', 'right');
+    hit(x + 18, ry, w - 36, 60, () => { bookSel = t; S.read[t.id] = lv; writeSave(); sfx('tick'); });
+  });
+  const back = () => { if (bookBack === 'shop' && !shopIds.length) openShop(); screen = bookBack; };
+  button(60, y + h - 66, 280, 48, '돌아가기', 'primary', () => { back(); sfx('tick'); });
+  primary = back;
+}
+
+/* ---------- 겨울 마지막 날 ---------- */
+let endingBlob = null;
+function winterTitle() {
+  const t = S.total, rate = t.stars / Math.max(1, t.days * 3);
+  return rate >= 0.8 ? '전설의 붕어빵집' : rate >= 0.5 ? '골목의 명물' : rate >= 0.2 ? '따뜻한 노점' : '첫 겨울을 난 노점';
+}
+function openEnding() {
+  screen = 'ending';
+  endingBlob = null;
+  // 공유 창은 누른 직후에만 열리므로 그림을 미리 만들어 둔다
+  const c = document.createElement('canvas'), k = 2.5, main = ctx;
+  c.width = 380 * k; c.height = 560 * k;
+  ctx = c.getContext('2d');
+  ctx.setTransform(k, 0, 0, k, -10 * k, -20 * k);
+  ctx.fillStyle = '#1b1833'; ctx.fillRect(0, 0, W, H);
+  drawCard(30, 40, 340);
+  ctx = main;
+  c.toBlob(b => { endingBlob = b; }, 'image/png');
+}
+function drawCard(x, y, w) {
+  const t = S.total;
+  paper(x, y, w, 520);
+  text('골목붕어빵의 겨울', 200, y + 54, `700 32px ${FD}`, '#7d2419', 'center');
+  drawFish(200, y + 100, 92, 50, cookColor(1.0));
+  text(winterTitle(), 200, y + 160, `700 30px ${FD}`, '#4a2c1e', 'center');
+  text(S.since > 1 ? `${S.since}일째부터 적은 ${t.days}일의 기록` : `${t.days}일 동안의 기록`, 200, y + 182, `13px ${FB}`, '#7a5a40', 'center');
+  [['판 붕어빵', `${t.fish.toLocaleString('ko-KR')}개`], ['황금 붕어빵', `${t.gold.toLocaleString('ko-KR')}개`], ['다녀간 손님', `${t.served.toLocaleString('ko-KR')}명`],
+    ['최고 콤보', `${t.combo}연속`], ['모은 별', `${t.stars} / ${t.days * 3}`], ['번 돈', won(t.earned)]].forEach(([a, b], i) => {
+    const ry = y + 214 + i * 28;
+    text(a, x + 36, ry, `15px ${FB}`, '#5a3a28');
+    text(b, x + w - 36, ry, `700 20px ${FD}`, '#4a2c1e', 'right');
+    ctx.fillStyle = 'rgba(150,110,60,.2)'; ctx.fillRect(x + 36, ry + 9, w - 72, 1);
+  });
+  const best = TYPES.slice().sort((a, b) => levelOf(b) - levelOf(a) || (S.friend[b.id] || 0) - (S.friend[a.id] || 0)).slice(0, 3);
+  text('가장 친해진 단골', 200, y + 392, `700 17px ${FD}`, '#7d2419', 'center');
+  best.forEach((p, i) => {
+    const cx = 200 + (i - 1) * 100;
+    drawPortrait(p, cx, y + 452, p.id === 'cat' ? 0.62 : 0.44);
+    drawHearts(cx - 17, y + 478, levelOf(p));
+    text(p.name, cx, y + 499, `700 14px ${FD}`, '#5a3a28', 'center');
+  });
+}
+function drawEnding() {
+  ctx.fillStyle = 'rgba(12,10,22,.6)'; ctx.fillRect(0, 0, W, H);
+  drawCard(30, 72, 340);
+  button(50, 606, 300, 46, '결과 카드 저장하기', 'primary', () => {
+    if (!endingBlob) return;
+    saveToGallery(endingBlob, 'golmok-bungeoppang.png').then(res => { if (res === 'downloaded') toast('결과 카드를 저장했어요'); });
+  });
+  hits[hits.length - 1].click = true;   // 공유 창은 손을 뗀 뒤(click)에만 열 수 있다
+  ctx.fillStyle = '#efdcb6'; rr(ctx, 50, 664, 300, 44, 22); ctx.fill();
+  button(50, 664, 300, 44, '겨울은 계속! 장사 이어 하기', 'secondary', () => { openShop(); sfx('tick'); });
+  primary = () => openShop();
 }
 
 function wrapText(t, x, y, maxW, lh, font, color) {
@@ -1412,6 +1782,31 @@ function drawUpgradeIcon(id, x, y) {
   } else if (id === 'goguma') {
     ctx.fillStyle = '#8a4f96'; ctx.beginPath(); ctx.ellipse(x, y, 18, 11, -0.4, 0, 7); ctx.fill();
     ctx.fillStyle = '#f0b04a'; ctx.beginPath(); ctx.ellipse(x + 8, y - 4, 7, 6, -0.4, 0, 7); ctx.fill();
+  } else if (id === 'choco' || id === 'cheese') {
+    drawFish(x, y, 42, 23, cookColor(0.95)); badge(x, y + 1, id, 9);
+  } else if (id === 'grip') {
+    ctx.strokeStyle = '#6d6a78'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 16, y + 12); ctx.quadraticCurveTo(x, y - 6, x + 16, y - 10); ctx.moveTo(x - 12, y + 15); ctx.quadraticCurveTo(x + 4, y + 6, x + 17, y - 2); ctx.stroke();
+    star4(x + 14, y - 14, 5, '#f5c542');
+  } else if (id === 'broth') {
+    ctx.fillStyle = '#f3ede4'; ctx.beginPath(); ctx.moveTo(x - 13, y - 8); ctx.lineTo(x + 13, y - 8); ctx.lineTo(x + 9, y + 14); ctx.lineTo(x - 9, y + 14); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#b88c58'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#d9a441'; ctx.beginPath(); ctx.ellipse(x, y - 8, 13, 4, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#8a5a36'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y - 8); ctx.lineTo(x + 9, y - 22); ctx.stroke();
+    ctx.fillStyle = '#e8c98a'; rr(ctx, x + 3, y - 22, 10, 8, 3); ctx.fill();
+  } else if (id === 'rack') {
+    ctx.fillStyle = '#4a3426'; rr(ctx, x - 20, y - 11, 40, 24, 4); ctx.fill();
+    ctx.fillStyle = '#ff9a4a'; ctx.fillRect(x - 16, y + 8, 32, 2.5);
+    for (let i = 0; i < 2; i++) drawFish(x - 9 + i * 18, y - 1, 16, 9, cookColor(0.95), { detail: false });
+  } else if (id === 'iron') {
+    ctx.fillStyle = '#232228'; rr(ctx, x - 20, y - 14, 40, 28, 6); ctx.fill();
+    ctx.strokeStyle = '#6d6a78'; ctx.lineWidth = 3; rr(ctx, x - 20, y - 14, 40, 28, 6); ctx.stroke();
+    drawFish(x, y, 28, 15, '#4a484f', { detail: false });
+  } else if (id === 'gift') {
+    drawBag(x, y + 2, 1.3); ctx.save(); drawHearts(x + 12, y - 14, 1); ctx.restore();
+  } else if (id === 'awning') {
+    const next = AWNINGS[(S.awning + 1) % AWNINGS.length];
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#fff1d6' : next[1]; ctx.fillRect(x - 20 + i * 10, y - 12, 10, 16); ctx.beginPath(); ctx.arc(x - 15 + i * 10, y + 4, 5, 0, Math.PI); ctx.fill(); }
   } else if (id === 'stove') {
     ctx.fillStyle = '#5b5563'; rr(ctx, x - 12, y - 10, 24, 26, 4); ctx.fill();
     ctx.fillStyle = '#ff9a4a'; ctx.fillRect(x - 9, y - 14, 18, 4);
@@ -1434,6 +1829,8 @@ function draw() {
   if (screen === 'title') drawTitle();
   else if (screen === 'summary') drawSummary();
   else if (screen === 'shop') drawShop();
+  else if (screen === 'book') drawBook();
+  else if (screen === 'ending') drawEnding();
   if (screen !== 'play' && toastMsg) drawFxToastOnly();
 }
 function drawFxToastOnly() {
@@ -1447,16 +1844,23 @@ function drawFxToastOnly() {
 }
 
 /* ---------- input ---------- */
-cv.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  cv.focus({ preventScroll: true });
+function press(e, onClick) {
   const r = cv.getBoundingClientRect();
   const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
   for (let i = hits.length - 1; i >= 0; i--) {
     const h = hits[i];
-    if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { h.fn(x, y); draw(); return; }
+    if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) {
+      if (!!h.click === onClick) { h.fn(x, y); draw(); }
+      return;
+    }
   }
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  cv.focus({ preventScroll: true });
+  press(e, false);
 });
+cv.addEventListener('click', e => press(e, true));
 cv.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1468,7 +1872,7 @@ window.addEventListener('keydown', e => {
   }
   const n = parseInt(k, 10);
   if (n >= 1 && n <= G.slots.length) { tapSlot(n - 1); e.preventDefault(); return; }
-  const fi = 'qwe'.indexOf(k);
+  const fi = 'qwert'.indexOf(k);
   if (fi >= 0) { const av = avail(); if (av[fi]) { G.sel = av[fi]; sfx('tick'); } return; }
   const ci = 'asd'.indexOf(k);
   if (ci >= 0 && G.spots[ci]) serve(G.spots[ci]);
@@ -1557,9 +1961,10 @@ function frame(now) {
 }
 
 function start(data) {
-  const fromHot = data && data.save && typeof data.save.day === 'number' ? Object.assign({}, DEFAULT_SAVE, data.save) : null;
+  const fromHot = data && data.save && typeof data.save.day === 'number' ? fillSave(data.save) : null;
   const saved = fromHot || loadSave();
   if (saved) { S = saved; hasSave = saved.day > 1 || saved.money > 0; }
+  tune();
   resize();
   window.addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
@@ -1567,7 +1972,8 @@ function start(data) {
     Promise.all([
       document.fonts.load(`700 20px "Gaegu"`, '골목붕어빵'),
       document.fonts.load(`16px "Gowun Dodum"`, '반죽 붓기'),
-    ]).catch(() => {});
+      document.fonts.load(`700 15px "Gowun Dodum"`, '골목초등학교'),
+    ]).then(buildBg).catch(() => {});
   }
   requestAnimationFrame(frame);
 }
