@@ -5,415 +5,767 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>메뉴 추천 - 미니게임 천국</title>
-    <meta name="description" content="오늘 뭐 먹을지 고민될 때">
+    <meta name="description" content="한 번 눌러 오늘 메뉴 고르기. 여럿이면 후보를 하나씩 지워 가며 1분 안에 정하기">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
     <style>
-        .filter-section {
+        :root {
+            --accent: #c2410c;
+            --accent-soft: #ffedd5;
+            --accent-ink: #9a3412;
+        }
+
+        .game-container { max-width: 560px; }
+        [hidden] { display: none !important; }
+        button { font-family: inherit; }
+        button:focus-visible, a:focus-visible { outline: 3px solid var(--focus, #a5b4fc); outline-offset: 2px; }
+
+        .tabs {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1.5rem;
-            margin-bottom: 2rem;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            padding: 4px;
+            margin-bottom: 0.8rem;
+            border-radius: var(--r-pill);
+            background: var(--surface-2);
+            border: 1px solid var(--line);
         }
 
-        .filter-group {
-            background: var(--bg-secondary);
-            padding: 1.5rem;
-            border-radius: 12px;
-            border: 1px solid var(--border-color);
+        .tabs button {
+            min-height: 44px;
+            border: 0;
+            border-radius: var(--r-pill);
+            background: none;
+            color: var(--text-2);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
         }
 
-        .filter-title {
-            font-size: 1.1rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-            color: var(--text-primary);
-        }
+        .tabs button[aria-selected=true] { background: var(--surface); color: var(--accent-ink); box-shadow: var(--shadow-sm); }
 
-        .filter-options {
+        .dish {
             display: flex;
             flex-direction: column;
-            gap: 0.75rem;
+            align-items: center;
+            justify-content: center;
+            min-height: 330px;
+            padding: 1.25rem 1rem;
+            margin-bottom: 0.8rem;
+            border-radius: var(--r-lg);
+            background: linear-gradient(180deg, #fff7ed, var(--surface));
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow-sm);
+            text-align: center;
         }
 
-        .filter-option {
+        .plate {
+            display: grid;
+            place-items: center;
+            width: 128px;
+            height: 128px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fff 58%, #fde8d3 59%, #fde8d3 66%, #fff 67%);
+            box-shadow: 0 8px 22px rgba(154, 52, 18, 0.16);
+            font-size: 3.6rem;
+            line-height: 1;
+        }
+
+        .name { margin-top: 0.8rem; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); word-break: keep-all; }
+        .desc { margin-top: 0.3rem; color: var(--text-2); line-height: 1.5; word-break: keep-all; }
+        .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 0.6rem; }
+        .meta span { padding: 3px 10px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: 0.85rem; font-weight: 700; }
+
+        .rolling .plate { animation: roll 0.16s linear infinite alternate; }
+        .landed .plate, .landed .name { animation: land 0.35s ease; }
+        @keyframes roll { from { transform: translateY(-5px) rotate(-3deg); } to { transform: translateY(5px) rotate(3deg); } }
+        @keyframes land { 0% { transform: scale(0.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+        .maps { display: flex; gap: 8px; width: 100%; margin-top: 1rem; }
+
+        .maps a, .btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            padding: 0 12px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 0.98rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .btn.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn.big { width: 100%; min-height: 60px; font-size: 1.25rem; }
+        .btn:disabled { opacity: 0.45; cursor: default; }
+        .row { display: flex; gap: 8px; margin-bottom: 0.6rem; }
+
+        .link {
+            display: block;
+            width: 100%;
+            min-height: 44px;
+            border: 0;
+            background: none;
+            color: var(--text-2);
+            font-size: 0.95rem;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+
+        /* ── 조건 ── */
+        .cond { margin-top: 0.4rem; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+        .cond summary {
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 8px;
+            min-height: 52px;
+            padding: 0 16px;
+            font-weight: 700;
             cursor: pointer;
-            /* 체크박스만 20px이라 조준이 필요했다. 행 전체를 누를 수 있게 높이를 준다. */
+            list-style: none;
+        }
+        .cond summary::-webkit-details-marker { display: none; }
+        .cond summary::after { content: '▾'; color: var(--muted); }
+        .cond[open] summary::after { content: '▴'; }
+        .cond-now { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 0.92rem; color: var(--text-2); }
+        .cond-count { font-weight: 600; font-size: 0.88rem; color: var(--accent-ink); white-space: nowrap; }
+        .cond-body { padding: 0 16px 14px; }
+        .cond h2 { margin: 12px 0 8px; font-size: 0.92rem; font-weight: 700; color: var(--text-2); }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chips button {
             min-height: 42px;
-            padding: 0 4px;
-            border-radius: 10px;
-        }
-
-        .filter-option:hover { background: var(--tint-1); }
-
-        .filter-option input[type="checkbox"],
-        .filter-option input[type="radio"] {
-            width: 20px;
-            height: 20px;
-            cursor: pointer;
-            accent-color: var(--accent-primary);
-        }
-
-        .filter-option label {
-            cursor: pointer;
-            padding: 11px 0;   /* 라벨을 눌러도 켜지므로 세로로 넓힌다 */
-            color: var(--text-secondary);
-            flex: 1;
-        }
-
-        .recommendation-card {
-            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-            padding: 3rem;
-            border-radius: 20px;
-            text-align: center;
-            margin: 2rem 0;
-            display: none;
-            position: relative;
-            overflow: hidden;
-            color: #fff;
-        }
-
-        .recommendation-card.show {
-            display: block;
-            animation: scaleIn 0.5s ease;
-        }
-
-        @keyframes scaleIn {
-            from { transform: scale(0.9); opacity: 0; }
-            to { transform: scale(1); opacity: 1; }
-        }
-
-        /* Roulette Animation */
-        .spinning .recommendation-icon {
-            animation: bounce 0.1s infinite alternate;
-            filter: blur(2px);
-        }
-        .spinning .recommendation-name {
-            animation: shake 0.1s infinite;
-            filter: blur(1px);
-        }
-        .spinning .recommendation-category, 
-        .spinning .recommendation-description,
-        .spinning .map-link-btn {
-            opacity: 0;
-        }
-
-        @keyframes bounce {
-            from { transform: translateY(-5px); }
-            to { transform: translateY(5px); }
-        }
-        @keyframes shake {
-            0% { transform: translateX(-2px); }
-            50% { transform: translateX(2px); }
-            100% { transform: translateX(-2px); }
-        }
-
-        .recommendation-icon {
-            font-size: 5rem;
-            margin-bottom: 1rem;
-            display: inline-block;
-        }
-
-        .recommendation-name {
-            font-size: 2.5rem;
-            font-weight: 800;
-            margin-bottom: 0.5rem;
-        }
-
-        .recommendation-category {
-            font-size: 1.2rem;
-            opacity: 0.9;
-            margin-bottom: 1rem;
-            transition: opacity 0.3s;
-        }
-
-        .recommendation-description {
-            font-size: 1.1rem;
-            opacity: 0.8;
-            line-height: 1.6;
-            transition: opacity 0.3s;
-        }
-
-        .map-link-btn {
-            display: inline-block;
-            margin-top: 1.5rem;
-            padding: 0.8rem 1.5rem;
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            text-decoration: none;
-            border-radius: 50px;
-            font-weight: 600;
-            border: 1px solid rgba(255, 255, 255, 0.4);
-            transition: all 0.2s;
-        }
-        .map-link-btn:hover {
-            background: rgba(255, 255, 255, 0.3);
-            transform: translateY(-2px);
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-        }
-
-        .controls {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-
-        .recommend-button {
-            font-size: 1.3rem;
-            padding: 1.25rem 3rem;
-            flex: 2;
-            min-width: 250px;
-        }
-
-        .random-button {
-            font-size: 1.3rem;
-            padding: 1.25rem 2rem;
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-            flex: 1;
-            min-width: 150px;
+            padding: 0 14px;
+            border-radius: var(--r-pill);
+            border: 1px solid var(--line);
+            background: var(--surface-2);
             color: var(--text);
-            border: none;
-            border-radius: 50px;
+            font-size: 0.95rem;
+            font-weight: 600;
             cursor: pointer;
-            font-weight: 800;
-            transition: all 0.2s;
         }
-        .random-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 0 15px rgba(245, 158, 11, 0.18);
-        }
+        .chips button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+        .note { font-size: 0.88rem; line-height: 1.55; color: var(--muted); }
 
+        /* ── 여럿이 ── */
+        .people { display: flex; align-items: center; gap: 18px; margin: 1rem 0 0.4rem; }
+        .people button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.5rem; font-weight: 700; cursor: pointer; }
+        .people b { min-width: 3.4em; font-size: 1.8rem; }
+
+        .turn { margin-bottom: 0.7rem; padding: 0.7rem 1rem; border-radius: var(--r-md); background: var(--accent); color: #fff; text-align: center; }
+        .turn b { display: block; font-size: 1.25rem; }
+        .turn span { font-size: 0.92rem; }
+
+        .cands { display: grid; gap: 8px; margin-bottom: 0.6rem; }
+        .cands button {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-height: 60px;
+            padding: 6px 14px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            text-align: left;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+        }
+        .cands .ico { font-size: 1.9rem; }
+        .cands .who { flex: 1; min-width: 0; }
+        .cands b { display: block; font-size: 1.1rem; }
+        .cands small { color: var(--muted); font-size: 0.85rem; }
+        .cands .x { color: var(--accent-ink); font-weight: 700; font-size: 0.9rem; }
+        .cands button:disabled { cursor: default; }
+        .cands .out { min-height: 44px; opacity: 0.5; background: var(--surface-2); }
+        .cands .out b { text-decoration: line-through; font-size: 1rem; }
+        .cands .out .ico { font-size: 1.3rem; filter: grayscale(1); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .rolling .plate, .landed .plate, .landed .name { animation: none; }
+        }
     </style>
     <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
 </head>
 
 <body>
     <div class="game-container">
-        <div class="game-header">
-            <a href="../index.html" class="back-button">← 메인으로</a>
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
             <h1 class="game-title">🍽️ 메뉴 추천</h1>
-            <p class="game-description">오늘 뭐 먹을지 고민될 때! 운명에 맡겨보세요.</p>
+        </header>
+
+        <div class="tabs" role="tablist" aria-label="고르는 방법">
+            <button type="button" role="tab" id="tab-solo" aria-controls="solo" aria-selected="true">바로 고르기</button>
+            <button type="button" role="tab" id="tab-group" aria-controls="group" aria-selected="false">여럿이 고르기</button>
         </div>
 
-        <div class="game-board">
-            <div class="filter-section">
-                <div class="filter-group">
-                    <div class="filter-title">🍜 종류</div>
-                    <div class="filter-options" style="display: grid; grid-template-columns: 1fr 1fr;">
-                        <div class="filter-option"><input type="checkbox" id="korean" value="korean" checked><label for="korean">한식</label></div>
-                        <div class="filter-option"><input type="checkbox" id="chinese" value="chinese" checked><label for="chinese">중식</label></div>
-                        <div class="filter-option"><input type="checkbox" id="japanese" value="japanese" checked><label for="japanese">일식</label></div>
-                        <div class="filter-option"><input type="checkbox" id="western" value="western" checked><label for="western">양식</label></div>
-                        <div class="filter-option"><input type="checkbox" id="asian" value="asian" checked><label for="asian">아시안</label></div>
-                        <div class="filter-option"><input type="checkbox" id="snack" value="snack" checked><label for="snack">분식</label></div>
-                        <div class="filter-option"><input type="checkbox" id="dessert" value="dessert"><label for="dessert">카페/디저트</label></div>
+        <main>
+            <!-- 바로 고르기 -->
+            <section id="solo" role="tabpanel" aria-labelledby="tab-solo">
+                <div class="dish" id="solo-stage" aria-live="polite">
+                    <div class="plate" id="solo-icon">🍽️</div>
+                    <div class="name" id="solo-name">오늘 뭐 먹지?</div>
+                    <div class="meta" id="solo-meta" hidden></div>
+                    <p class="desc" id="solo-desc"></p>
+                    <div class="maps" id="solo-maps" hidden></div>
+                </div>
+                <button type="button" class="btn main big" id="solo-go">골라 줘 🎲</button>
+                <div id="solo-after" hidden>
+                    <div class="row">
+                        <button type="button" class="btn" id="solo-again">🎲 다른 거</button>
+                        <button type="button" class="btn main" id="solo-ok">이걸로 정했어</button>
+                    </div>
+                    <button type="button" class="link" id="solo-ate">요즘 먹었어요. 빼고 다시 골라 줘</button>
+                </div>
+                <div id="solo-done" hidden>
+                    <div class="row">
+                        <button type="button" class="btn" id="solo-copy">📋 단톡방에 알리기</button>
+                        <button type="button" class="btn" id="solo-new">다시 고르기</button>
+                    </div>
+                    <p class="note" id="solo-note" style="text-align:center"></p>
+                </div>
+            </section>
+
+            <!-- 여럿이 고르기 -->
+            <section id="group" role="tabpanel" aria-labelledby="tab-group" hidden>
+                <div id="g-setup">
+                    <div class="dish">
+                        <div class="plate">🙅</div>
+                        <div class="name" style="font-size:1.5rem">싫은 것부터 지우기</div>
+                        <p class="desc" id="g-explain"></p>
+                        <div class="people">
+                            <button type="button" id="g-minus" aria-label="한 명 줄이기">−</button>
+                            <b id="g-count" aria-live="polite">4명</b>
+                            <button type="button" id="g-plus" aria-label="한 명 늘리기">+</button>
+                        </div>
+                    </div>
+                    <button type="button" class="btn main big" id="g-start">후보 뽑기 🎲</button>
+                </div>
+                <div id="g-play" hidden>
+                    <div class="turn" aria-live="polite"><b id="g-turn"></b><span id="g-hint"></span></div>
+                    <div class="cands" id="g-cands"></div>
+                    <div class="row">
+                        <button type="button" class="btn" id="g-undo">↩︎ 되돌리기</button>
+                        <button type="button" class="btn" id="g-reroll">🎲 후보 새로 뽑기</button>
                     </div>
                 </div>
-
-                <div class="filter-group">
-                    <div class="filter-title">💰 가격대</div>
-                    <div class="filter-options">
-                        <div class="filter-option"><input type="radio" name="price" id="price-low" value="low"><label for="price-low">가성비 (~1만)</label></div>
-                        <div class="filter-option"><input type="radio" name="price" id="price-mid" value="mid"><label for="price-mid">보통 (1~2만)</label></div>
-                        <div class="filter-option"><input type="radio" name="price" id="price-high" value="high"><label for="price-high">플렉스 (2만~)</label></div>
-                        <div class="filter-option"><input type="radio" name="price" id="price-any" value="any" checked><label for="price-any">상관없음</label></div>
+                <div id="g-end" hidden>
+                    <div class="dish landed" aria-live="polite">
+                        <div class="plate" id="g-icon"></div>
+                        <div class="name" id="g-name"></div>
+                        <div class="meta" id="g-meta"></div>
+                        <p class="desc" id="g-desc"></p>
+                        <div class="maps" id="g-maps"></div>
                     </div>
-                </div>
-
-                <div class="filter-group">
-                    <div class="filter-title">🌤️ 날씨 / 상황</div>
-                    <div class="filter-options">
-                        <div class="filter-option"><input type="radio" name="weather" id="weather-any" value="any" checked><label for="weather-any">상관없음</label></div>
-                        <div class="filter-option"><input type="radio" name="weather" id="weather-rainy" value="rainy"><label for="weather-rainy">비오는 날</label></div>
-                        <div class="filter-option"><input type="radio" name="weather" id="weather-cold" value="cold"><label for="weather-cold">추운 날 (국물)</label></div>
-                        <div class="filter-option"><input type="radio" name="weather" id="weather-hot" value="hot"><label for="weather-hot">더운 날 (시원한거)</label></div>
+                    <div class="row">
+                        <button type="button" class="btn main" id="g-copy">📋 단톡방에 알리기</button>
+                        <button type="button" class="btn" id="g-new">처음부터</button>
                     </div>
+                    <button type="button" class="link" id="g-back">마지막에 지운 것 되돌리기</button>
+                    <p class="note" id="g-note" style="text-align:center"></p>
                 </div>
+            </section>
 
-                <div class="filter-group">
-                    <div class="filter-title">🌶️ 맵기</div>
-                    <div class="filter-options">
-                        <div class="filter-option"><input type="radio" name="spicy" id="spicy-no" value="no"><label for="spicy-no">안 매운 것</label></div>
-                        <div class="filter-option"><input type="radio" name="spicy" id="spicy-hot" value="hot"><label for="spicy-hot">매운 것</label></div>
-                        <div class="filter-option"><input type="radio" name="spicy" id="spicy-any" value="any" checked><label for="spicy-any">상관없음</label></div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="recommendation-card" id="recommendation-card">
-                <div class="recommendation-icon" id="rec-icon">❓</div>
-                <div class="recommendation-name" id="rec-name">준비 중</div>
-                <div class="recommendation-category" id="rec-category">-</div>
-                <div class="recommendation-description" id="rec-description">아래 버튼을 눌러 메뉴를 추천받으세요!</div>
-                <a href="#" id="map-link" class="map-link-btn" target="_blank" style="display:none;">📍 카카오맵 주변 맛집 찾기</a>
-            </div>
-
-            <div class="controls">
-                <button class="button recommend-button" onclick="startRoulette(false)">선택 조건으로 추천! 🎲</button>
-                <button class="button random-button" onclick="startRoulette(true)">진짜 아무거나 🌪️</button>
-            </div>
-        </div>
+            <details class="cond" id="cond">
+                <summary>조건 <span class="cond-now" id="cond-now"></span><span class="cond-count" id="cond-count"></span></summary>
+                <div class="cond-body" id="cond-body"></div>
+            </details>
+        </main>
     </div>
 
     <script>
-        const menuDatabase = [
-            // Korean
-            { name: '김치찌개', icon: '🍲', category: 'korean', price: 'low', spicy: 'hot', weather: ['cold', 'rainy'], desc: '한국인의 소울푸드!' },
-            { name: '된장찌개', icon: '🍲', category: 'korean', price: 'low', spicy: 'no', weather: ['cold'], desc: '구수한 맛의 정석' },
-            { name: '삼겹살', icon: '🥓', category: 'korean', price: 'mid', spicy: 'no', weather: [], desc: '기름칠 하고 싶은 날엔 삼겹살!' },
-            { name: '불고기', icon: '🥩', category: 'korean', price: 'mid', spicy: 'no', weather: [], desc: '달콤한 한식의 대표' },
-            { name: '비빔밥', icon: '🍚', category: 'korean', price: 'low', spicy: 'no', weather: [], desc: '건강하고 든든한 한 그릇' },
-            { name: '냉면', icon: '🍜', category: 'korean', price: 'mid', spicy: 'no', weather: ['hot'], desc: '무더위를 날려줄 시원한 냉면' },
-            { name: '갈비탕', icon: '🍖', category: 'korean', price: 'high', spicy: 'no', weather: ['cold'], desc: '몸보신이 필요할 때 최고' },
-            { name: '국밥', icon: '🥘', category: 'korean', price: 'low', spicy: 'no', weather: ['cold', 'rainy'], desc: '뜨끈하고 든든한 국물' },
-            { name: '파전/막걸리', icon: '🥞', category: 'korean', price: 'mid', spicy: 'no', weather: ['rainy'], desc: '비 오는 날 진리의 조합' },
+        // ── 메뉴 ──
+        // 이름|그림|종류|한 사람 값(1: ~1만, 2: 1~2만, 3: 2만~)|상황(혼 혼밥, 배 배달, 회 회식)|날씨(비 추 더)|들어 있는 것(매 해 날 고 면)|한마디
+        const MENUS = `
+김치찌개|🍲|한식|1|혼배|비추|매고|밥 한 공기로는 모자라요
+된장찌개|🍲|한식|1|혼배|추||구수한 집밥이 그리운 날
+순두부찌개|🍲|한식|1|혼배|비추|매해|보글보글 끓는 채로 한 숟갈
+부대찌개|🥘|한식|2|배회|비추|매고면|라면 사리는 꼭 넣기
+청국장|🍲|한식|1|혼|추||냄새는 잠깐, 든든함은 오래
+육개장|🍲|한식|1|혼배|비추|매고|얼큰한 국물에 밥 말기
+갈비탕|🍖|한식|2|혼배|추|고|맑은 국물에 큼직한 갈비
+설렁탕|🥣|한식|2|혼배|추|고면|깍두기 국물 한 숟갈까지
+돼지국밥|🥣|한식|1|혼배|비추|고|부추 듬뿍, 새우젓 조금
+순대국|🥣|한식|1|혼배|비추|고|들깨 한 숟갈이면 완성
+뼈해장국|🥣|한식|1|혼배|비추|매고|살 발라 먹는 재미
+콩나물국밥|🥣|한식|1|혼배|비추||속이 편안해지는 한 그릇
+삼계탕|🐔|한식|2|혼배회|추더|고|더위에도 추위에도 보양식
+감자탕|🥘|한식|2|배회|비추|매고|마무리는 볶음밥
+비빔밥|🍚|한식|1|혼배|||나물까지 싹싹 비벼서
+돌솥비빔밥|🍚|한식|1|혼|추||바닥 누룽지가 진짜예요
+제육볶음|🥘|한식|1|혼배||매고|상추에 싸서 한입 가득
+불고기|🥩|한식|2|혼배회||고|달큰한 국물에 밥 비비기
+오징어볶음|🦑|한식|1|혼배||매해|밥 도둑이 여기 있었네
+낙지볶음|🐙|한식|2|배회||매해|콩나물 넣고 쓱쓱
+쌈밥|🥬|한식|2|혼회||고|채소 한 바구니 먹는 날
+보리밥|🍚|한식|1|혼|더||열무김치 넣고 슥슥
+생선구이|🐟|한식|2|혼||해|겉은 바삭, 속은 촉촉
+고등어조림|🐟|한식|1|혼배|추|매해|푹 익은 무가 주인공
+아귀찜|🐟|한식|2|배회||매해|콩나물이 더 맛있는 찜
+갈치조림|🐟|한식|3|회||매해|두툼한 살을 발라서
+닭볶음탕|🍗|한식|2|배회|비추|매고|감자는 으깨서 국물에
+찜닭|🍗|한식|2|배회||고면|당면부터 건지는 사람 손
+닭갈비|🍗|한식|2|배회||매고|볶음밥 배는 남겨 두기
+닭한마리|🐔|한식|2|회|비추|고면|칼국수까지가 한 세트
+삼겹살|🥓|한식|2|회||고|지글지글 소리부터 맛있어요
+목살구이|🥩|한식|2|회||고|두툼하게 구워 소금에 콕
+돼지갈비|🍖|한식|2|배회||고|달콤한 양념에 냉면 추가
+소고기구이|🥩|한식|3|회||고|오늘은 내가 나를 대접하는 날
+곱창구이|🍢|한식|3|배회||고|고소한 기름에 부추 한 젓가락
+닭발|🍗|한식|2|배회||매고|주먹밥은 필수예요
+족발|🍖|한식|3|배회||고|쫀득한 껍질에 막국수
+보쌈|🥬|한식|3|배회||고|김장김치랑 한 점
+육회|🥩|한식|3|배회||날고|배랑 같이 시원하게
+회|🐟|한식|3|배회||해날|초장파 대 간장파
+조개구이|🐚|한식|3|회|추|해|타닥타닥 익는 소리
+해물탕|🦐|한식|3|회|비추|매해|국물이 다 했어요
+간장게장|🦀|한식|3|배회||해날|게딱지에 밥 비비기
+냉면|🍜|한식|1|혼배회|더|면고|살얼음 동동 띄워서
+비빔냉면|🍜|한식|1|혼배|더|매면|매콤새콤하게 확 깨는 맛
+막국수|🍜|한식|1|혼배|더|면|들기름이냐 양념이냐
+콩국수|🍜|한식|1|혼|더|면|설탕파와 소금파의 만남
+칼국수|🍜|한식|1|혼배|비추|면해|김치가 맛있는 집으로
+수제비|🥣|한식|1|혼배|비추|면|비 오는 날엔 쫄깃한 수제비
+잔치국수|🍜|한식|1|혼|비추|면|후루룩, 가볍게 한 그릇
+만두전골|🥟|한식|2|배회|비추|고면|만두를 톡 터뜨려서
+샤부샤부|🍲|한식|2|회|비추|고면|채소도 고기도 살짝만
+파전|🥞|한식|2|배회|비|해|빗소리랑 잘 어울려요
+월남쌈|🥗|아시안|2|회|더|고해|싸 먹다 보면 배가 불러요
+짜장면|🍜|중식|1|혼배||면고|고민될 때는 역시
+짬뽕|🍜|중식|1|혼배|비추|매면해|얼큰한 국물에 해장까지
+볶음밥|🍳|중식|1|혼배||고|짜장 소스는 덤
+탕수육|🍖|중식|2|배회||고|부먹이든 찍먹이든
+마파두부|🌶️|중식|1|혼배||매고|밥 위에 듬뿍
+깐풍기|🍗|중식|2|배회||매고|바삭하고 새콤 매콤
+유린기|🍗|중식|2|배회||고|양상추랑 같이 아삭
+마라탕|🌶️|중식|2|혼배|비추|매고면|재료 고르다 그릇이 무거워져요
+마라샹궈|🌶️|중식|2|배회||매고해|밥을 부르는 얼얼함
+훠궈|🍲|중식|3|회|추|매고면|반반 국물로 평화롭게
+양꼬치|🍢|중식|2|회||고|빙글빙글 익어 가는 재미
+딤섬|🥟|중식|2|회||고해|조금씩 여러 가지로
+우육면|🍜|중식|2|혼|비추|고면|진한 소고기 국물 한 그릇
+중국냉면|🍜|중식|2|혼배|더|면해|땅콩 소스가 포인트
+초밥|🍣|일식|2|혼배회||해날|좋아하는 것부터 먹기
+회덮밥|🍚|일식|2|혼배|더|해날매|초장 넣고 비벼 비벼
+연어덮밥|🍣|일식|2|혼배||해날|와사비는 조금만
+라멘|🍜|일식|1|혼|비추|고면|반숙 달걀은 마지막에
+돈카츠|🍱|일식|2|혼배||고|바삭할 때 얼른
+우동|🍜|일식|1|혼배|비추|면|통통한 면발에 뜨끈한 국물
+냉모밀|🍜|일식|1|혼배|더|면|시원하게 후루룩
+일본식 카레|🍛|일식|1|혼배||고|전날 만든 것 같은 깊은 맛
+규동|🍚|일식|1|혼배||고|5분이면 한 그릇 뚝딱
+가츠동|🍱|일식|1|혼배||고|달걀 이불 덮은 돈카츠
+텐동|🍤|일식|2|혼||해|튀김 탑부터 무너뜨리기
+오코노미야키|🥞|일식|2|배회|비|해고|가쓰오부시가 춤춰요
+야키토리|🍢|일식|2|회||고|하나만 더, 하나만 더
+스키야키|🥘|일식|3|회|추|고면|달걀 물에 콕 찍어서
+장어덮밥|🍱|일식|3|혼배|더|해|기운이 필요한 날
+피자|🍕|양식|2|배회|||마지막 한 조각은 누구 거?
+파스타|🍝|양식|2|혼배||면|크림, 토마토, 오일 중에
+리소토|🍚|양식|2|혼|||천천히 먹고 싶은 날
+햄버거|🍔|양식|1|혼배||고|감자튀김은 큰 걸로
+스테이크|🥩|양식|3|회||고|축하할 일이 없어도 괜찮아요
+샌드위치|🥪|양식|1|혼배||고|손에 들고 가볍게
+브런치|🍳|양식|2|혼||고|오늘은 느긋하게
+샐러드|🥗|양식|2|혼배|더||몸이 가벼워지는 기분
+포케|🥗|양식|2|혼배|더|해날|바다랑 밭을 한 그릇에
+타코|🌮|양식|2|혼배회||매고|고수 좋아하세요?
+부리토|🌯|양식|1|혼배||고|든든하게 돌돌 말아서
+바비큐 립|🍖|양식|3|배회||고|손으로 뜯어야 제맛
+그라탱|🧀|양식|2|혼배|추||치즈가 쭉 늘어나요
+치킨|🍗|한식|2|배회||고|후라이드 반, 양념 반
+쌀국수|🍜|아시안|1|혼배|비추|고면|숙주 듬뿍, 라임 한 방울
+분짜|🥗|아시안|2|혼배|더|고면|새콤한 소스에 푹 담가서
+팟타이|🍝|아시안|2|혼배||해면|땅콩 가루 솔솔
+똠얌꿍|🍲|아시안|2|배회|비추|매해|새콤 매콤, 한번 빠지면 계속
+나시고랭|🍳|아시안|1|혼배||매해|달걀프라이가 올라가야 완성
+인도 커리와 난|🍛|아시안|2|혼배회||매고|난은 뜯어서 듬뿍 찍기
+탄두리 치킨|🍗|아시안|2|배회||매고|향신료가 솔솔
+케밥|🥙|아시안|1|혼배||고|한 손에 들고 든든하게
+반미|🥖|아시안|1|혼배||고|바삭한 바게트에 가득
+떡볶이|🌶️|분식|1|혼배||매|어묵 국물도 같이
+로제떡볶이|🍥|분식|2|배||매|부드럽게 매운 맛
+김밥|🍙|분식|1|혼배||고|꽁다리가 제일 맛있어요
+라면|🍜|분식|1|혼|비추|매면|아는 맛이 제일 무서워요
+쫄면|🍜|분식|1|혼배|더|매면|쫄깃하게 매콤새콤
+순대|🍢|분식|1|혼배||고|소금, 쌈장, 막장?
+모둠튀김|🍤|분식|1|배||해|떡볶이 국물에 푹
+어묵탕|🍢|분식|1|배회|비추|해|국물 한 컵이면 스르르
+만두|🥟|분식|1|혼배|추|고|찐만두냐 군만두냐
+오므라이스|🍳|분식|1|혼배||고|케첩으로 그림 그리기
+수제 돈까스|🍽️|분식|1|혼배||고|접시보다 큰 옛날식
+컵밥|🍚|분식|1|혼배||고|바쁜 날의 한 컵
+주먹밥|🍙|분식|1|혼배|||가볍게 하나, 아쉬우면 둘
+토스트|🥪|분식|1|혼배||고|달걀이랑 설탕 솔솔
+케이크|🍰|디저트|2|혼배|||포크 두 개 주세요
+빙수|🍧|디저트|2|배회|더||머리가 띵할 때까지
+와플|🧇|디저트|1|혼배|||아이스크림 올려서
+도넛|🍩|디저트|1|혼배|||하나만 먹기 어려워요
+크루아상|🥐|디저트|1|혼배|||부스러기도 맛있어요
+아이스크림|🍨|디저트|1|혼배|더||오늘은 두 가지 맛으로
+호떡|🥞|디저트|1|혼|추||뜨거우니까 조심조심
+붕어빵|🐟|디저트|1|혼|추||머리부터? 꼬리부터?`.trim().split('\n').map((line) => {
+            const [name, icon, cat, price, fit, sky, has, desc] = line.split('|');
+            return { name, icon, cat, price: +price, fit, sky, has, desc };
+        });
+        const PRICE = ['', '~1만 원', '1~2만 원', '2만 원~'];
 
-            // Chinese
-            { name: '짜장면', icon: '🍜', category: 'chinese', price: 'low', spicy: 'no', weather: [], desc: '언제 먹어도 맛있는 국민 메뉴' },
-            { name: '짬뽕', icon: '🍜', category: 'chinese', price: 'low', spicy: 'hot', weather: ['cold', 'rainy'], desc: '비 오고 추운 날엔 얼큰한 짬뽕' },
-            { name: '탕수육', icon: '🍖', category: 'chinese', price: 'mid', spicy: 'no', weather: [], desc: '바삭하고 달콤한 튀김' },
-            { name: '마라탕', icon: '🌶️', category: 'chinese', price: 'mid', spicy: 'hot', weather: ['cold', 'rainy'], desc: '스트레스 풀리는 얼얼한 매운맛' },
-            { name: '양꼬치', icon: '🍢', category: 'chinese', price: 'mid', spicy: 'no', weather: [], desc: '칭따오와 함께하는 꼬치구이' },
-            { name: '냉짬뽕', icon: '🍜', category: 'chinese', price: 'low', spicy: 'hot', weather: ['hot'], desc: '여름에 어울리는 매콤 시원한 맛' }, 
-
-            // Japanese
-            { name: '초밥', icon: '🍣', category: 'japanese', price: 'high', spicy: 'no', weather: [], desc: '신선하고 깔끔한 회' },
-            { name: '라멘', icon: '🍜', category: 'japanese', price: 'mid', spicy: 'no', weather: ['cold', 'rainy'], desc: '진하게 우려낸 돼지사골 국물' },
-            { name: '돈카츠', icon: '🍛', category: 'japanese', price: 'mid', spicy: 'no', weather: [], desc: '겉바속촉 일식 돈까스' },
-            { name: '우동', icon: '🍜', category: 'japanese', price: 'low', spicy: 'no', weather: ['cold', 'rainy'], desc: '뜨끈한 가쓰오부시 국물' },
-            { name: '카레', icon: '🍛', category: 'japanese', price: 'low', spicy: 'no', weather: [], desc: '부드럽고 진한 일본식 카레' },
-            { name: '냉모밀', icon: '🍜', category: 'japanese', price: 'low', spicy: 'no', weather: ['hot'], desc: '더위를 식혀주는 쯔유 국물' },
-
-            // Asian
-            { name: '쌀국수', icon: '🍜', category: 'asian', price: 'mid', spicy: 'no', weather: ['cold', 'rainy'], desc: '속이 확 풀리는 시원한 육수' },
-            { name: '팟타이', icon: '🍝', category: 'asian', price: 'mid', spicy: 'no', weather: ['hot'], desc: '단짠단짠 볶음면의 정석' },
-            { name: '나시고랭', icon: '🍳', category: 'asian', price: 'mid', spicy: 'no', weather: [], desc: '세계에서 가장 맛있는 볶음밥' },
-
-            // Western
-            { name: '피자', icon: '🍕', category: 'western', price: 'mid', spicy: 'no', weather: [], desc: '치즈 가득한 이탈리안' },
-            { name: '파스타', icon: '🍝', category: 'western', price: 'mid', spicy: 'no', weather: [], desc: '다양한 소스의 면 요리' },
-            { name: '햄버거', icon: '🍔', category: 'western', price: 'low', spicy: 'no', weather: [], desc: '빠르고 든든한 아메리칸 소울푸드' },
-            { name: '스테이크', icon: '🥩', category: 'western', price: 'high', spicy: 'no', weather: [], desc: '기념일이나 기분 내고 싶을 때!' },
-            { name: '샐러드/포케', icon: '🥗', category: 'western', price: 'mid', spicy: 'no', weather: ['hot'], desc: '가볍고 시원한 다이어트식' },
-
-            // Snack
-            { name: '떡볶이', icon: '🌶️', category: 'snack', price: 'low', spicy: 'hot', weather: [], desc: '매콤달콤 국민 간식' },
-            { name: '김밥', icon: '🍙', category: 'snack', price: 'low', spicy: 'no', weather: [], desc: '간편하고 든든한 한 끼' },
-            { name: '라면', icon: '🍜', category: 'snack', price: 'low', spicy: 'hot', weather: ['cold', 'rainy'], desc: '아는 맛이 제일 무섭다' },
-            { name: '튀김/순대', icon: '🍤', category: 'snack', price: 'low', spicy: 'no', weather: [], desc: '떡볶이의 영원한 단짝' },
-
-            // Dessert
-            { name: '케이크/커피', icon: '🍰', category: 'dessert', price: 'mid', spicy: 'no', weather: [], desc: '달콤한 디저트 타임' },
-            { name: '빙수', icon: '🍧', category: 'dessert', price: 'mid', spicy: 'no', weather: ['hot'], desc: '머리가 띵하게 시원한 맛' },
-            { name: '도넛/베이커리', icon: '🍩', category: 'dessert', price: 'low', spicy: 'no', weather: [], desc: '당 충전 100%' }
+        // ── 조건: [값, 버튼 글자] ──
+        const GROUPS = [
+            { key: 'fit', title: '어떤 자리?', items: [['혼', '혼밥'], ['배', '배달'], ['회', '회식']] },
+            { key: 'price', title: '한 사람 예산', items: [[1, '1만 원 안쪽'], [2, '2만 원 안쪽']] },
+            { key: 'sky', title: '날씨', items: [['비', '비 오는 날'], ['추', '추운 날'], ['더', '더운 날']] },
+            { key: 'cats', title: '종류 (여러 개)', many: true, items: ['한식', '중식', '일식', '양식', '아시안', '분식', '디저트'].map((c) => [c, c]) },
+            { key: 'not', title: '빼고 싶은 것 (여러 개)', many: true, items: [['매', '매운 것'], ['해', '해산물'], ['날', '날것'], ['고', '고기'], ['면', '면']] },
         ];
+        const EMPTY = { fit: '', price: 0, sky: '', cats: [], not: [] };
+        const DAY_CHOICES = [3, 7, 14];
+        const KEY = 'menu:v1';
+        const $ = (id) => document.getElementById(id);
+        const byName = new Map(MENUS.map((m) => [m.name, m]));
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        let isSpinning = false;
-
-        function startRoulette(isOverride) {
-            if (isSpinning) return;
-            
-            let filteredMenus = [];
-
-            if (isOverride) {
-                filteredMenus = menuDatabase;
-            } else {
-                const selectedCategories = Array.from(document.querySelectorAll('input[type="checkbox"]:checked'))
-                    .map(cb => cb.value);
-
-                if (selectedCategories.length === 0) {
-                    gameAlert('최소 하나의 음식 종류를 선택해주세요!');
-                    return;
-                }
-
-                const selectedPrice = document.querySelector('input[name="price"]:checked').value;
-                const selectedSpicy = document.querySelector('input[name="spicy"]:checked').value;
-                const selectedWeather = document.querySelector('input[name="weather"]:checked').value;
-
-                filteredMenus = menuDatabase.filter(menu => {
-                    const categoryMatch = selectedCategories.includes(menu.category);
-                    const priceMatch = selectedPrice === 'any' || menu.price === selectedPrice;
-                    const spicyMatch = selectedSpicy === 'any' || menu.spicy === selectedSpicy;
-                    const weatherMatch = selectedWeather === 'any' || menu.weather.includes(selectedWeather);
-
-                    return categoryMatch && priceMatch && spicyMatch && weatherMatch;
-                });
-
-                if (filteredMenus.length === 0) {
-                    gameAlert('조건에 정확히 일치하는 메뉴가 없습니다. 필터를 조금 완화해주세요! (예: 맵기나 날씨를 "상관없음"으로 변경)');
-                    return;
-                }
+        // ── 기억하기 ──
+        // eaten: { 메뉴 이름: 먹은 날 'YYYY-MM-DD' }
+        const state = { cond: { ...EMPTY }, eaten: {}, days: 3, people: 4 };
+        (function load() {
+            let raw = null;
+            try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* 깨진 저장본은 무시 */ }
+            if (!raw || typeof raw !== 'object') return;
+            for (const g of GROUPS) {
+                const ok = g.items.map((i) => i[0]), v = raw.cond?.[g.key];
+                if (g.many) state.cond[g.key] = Array.isArray(v) ? v.filter((x) => ok.includes(x)) : [];
+                else if (ok.includes(v)) state.cond[g.key] = v;
             }
-
-            const card = document.getElementById('recommendation-card');
-            card.classList.add('show');
-            card.classList.add('spinning');
-            document.getElementById('map-link').style.display = 'none';
-
-            isSpinning = true;
-            let spinTime = 0;
-            const maxSpinTime = 1500; // 1.5 seconds
-
-            const spinInterval = setInterval(() => {
-                const rand = filteredMenus[Math.floor(Math.random() * filteredMenus.length)];
-                document.getElementById('rec-icon').textContent = rand.icon;
-                document.getElementById('rec-name').textContent = rand.name;
-                
-                spinTime += 50;
-                if (spinTime >= maxSpinTime) {
-                    clearInterval(spinInterval);
-                    finalizeRecommendation(filteredMenus);
-                }
-            }, 50);
+            if (DAY_CHOICES.includes(raw.days)) state.days = raw.days;
+            if (raw.people >= 2 && raw.people <= 8) state.people = Math.round(raw.people);
+            for (const [name, day] of Object.entries(raw.eaten || {})) if (byName.has(name) && /^\d{4}-\d\d-\d\d$/.test(day)) state.eaten[name] = day;
+        })();
+        function save() {
+            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
         }
 
-        function finalizeRecommendation(availableMenus) {
-            isSpinning = false;
-            const finalMenu = availableMenus[Math.floor(Math.random() * availableMenus.length)];
-
-            document.getElementById('rec-icon').textContent = finalMenu.icon;
-            document.getElementById('rec-name').textContent = finalMenu.name;
-
-            const categoryNames = {
-                korean: '한식', chinese: '중식', japanese: '일식',
-                asian: '아시안', western: '양식', snack: '분식', dessert: '디저트/카페'
-            };
-
-            const priceNames = {
-                low: '가성비', mid: '보통', high: '플렉스'
-            };
-
-            document.getElementById('rec-category').textContent =
-                `${categoryNames[finalMenu.category]} · ${priceNames[finalMenu.price]}`;
-            document.getElementById('rec-description').textContent = finalMenu.desc;
-
-            const card = document.getElementById('recommendation-card');
-            card.classList.remove('spinning');
-
-            const mapLink = document.getElementById('map-link');
-            mapLink.href = `https://map.kakao.com/link/search/${finalMenu.name} 맛집`;
-            mapLink.style.display = 'inline-block';
+        const dayNumber = (key) => { const [y, m, d] = key.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+        function today() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         }
+        // 오늘을 포함해 며칠 더 쉬는지. 0이면 다시 나와도 된다
+        function restDays(name) {
+            const day = state.eaten[name];
+            if (!day) return 0;
+            return Math.min(state.days, Math.max(0, state.days - (dayNumber(today()) - dayNumber(day))));
+        }
+
+        // ── 후보 ──
+        function matches(m, c = state.cond) {
+            if (c.cats.length ? !c.cats.includes(m.cat) : m.cat === '디저트') return false;   // 디저트는 골랐을 때만
+            if (c.fit && !m.fit.includes(c.fit)) return false;
+            if (c.price && m.price > c.price) return false;
+            if (c.sky && !m.sky.includes(c.sky)) return false;
+            return !c.not.some((x) => m.has.includes(x));
+        }
+        const pool = () => MENUS.filter((m) => matches(m) && !restDays(m.name));
+
+        function shuffle(list) {
+            const a = [...list];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        let seen = new Set();   // 한 번 나온 메뉴는 후보를 다 돌 때까지 다시 나오지 않는다
+        function draw(exclude) {
+            const all = pool();
+            let left = all.filter((m) => !seen.has(m.name));
+            if (!left.length) { seen = new Set(); left = all.filter((m) => m !== exclude); }
+            if (!left.length) left = all;
+            const m = left[Math.floor(Math.random() * left.length)];
+            if (m) seen.add(m.name);
+            return m;
+        }
+
+        function noMenu(need = 1) {
+            const resting = MENUS.some((m) => matches(m) && restDays(m.name));
+            gameAlert(`${need > 1 ? `후보가 ${need}개 있어야 하는데 ${pool().length}개뿐이에요.` : '조건에 맞는 메뉴가 없어요.'}\n조건을 ${resting ? '줄이거나 요즘 먹은 메뉴를 되돌려' : '줄여'} 보세요.`);
+            $('cond').open = true;
+        }
+
+        // ── 결과 그리기 ──
+        function fillMeta(box, m) {
+            box.replaceChildren(...[m.cat, PRICE[m.price], ...(m.has.includes('매') ? ['매콤'] : [])].map((t) => {
+                const s = document.createElement('span');
+                s.textContent = t;
+                return s;
+            }));
+        }
+        function fillMaps(box, m) {
+            const q = encodeURIComponent(m.name);
+            box.replaceChildren(...[
+                ['📍 네이버지도', `https://map.naver.com/p/search/${encodeURIComponent('근처 ')}${q}`],
+                ['📍 카카오맵', `https://map.kakao.com/link/search/${q}`],
+            ].map(([label, href]) => {
+                const a = document.createElement('a');
+                a.textContent = label;
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.setAttribute('aria-label', `${label.slice(3)}에서 근처 ${m.name} 찾기`);
+                return a;
+            }));
+        }
+        function fillResult(prefix, m) {
+            $(`${prefix}-icon`).textContent = m.icon;
+            $(`${prefix}-name`).textContent = m.name;
+            $(`${prefix}-desc`).textContent = m.desc;
+            fillMeta($(`${prefix}-meta`), m);
+            fillMaps($(`${prefix}-maps`), m);
+        }
+        function markEaten(m) {
+            state.eaten[m.name] = today();
+            save();
+            renderCond();
+        }
+        const restNote = () => `${state.days}일 동안은 추천에서 뺄게요. 아래 조건에서 되돌릴 수 있어요.`;
+
+        // ── 바로 고르기 ──
+        let picked = null, rolling = 0;
+        function soloView(view) {   // idle | rolling | result | done
+            $('solo-go').hidden = view === 'result' || view === 'done';
+            $('solo-go').disabled = view === 'rolling';
+            $('solo-after').hidden = view !== 'result';
+            $('solo-done').hidden = view !== 'done';
+            $('solo-meta').hidden = $('solo-maps').hidden = view !== 'result' && view !== 'done';
+            $('solo-stage').classList.toggle('rolling', view === 'rolling');
+            $('solo-stage').classList.toggle('landed', view === 'result');
+            if (view === 'rolling') $('solo-desc').textContent = '두구두구…';
+            if (view === 'idle') {
+                $('solo-icon').textContent = '🍽️';
+                $('solo-name').textContent = '오늘 뭐 먹지?';
+                $('solo-desc').textContent = '버튼을 누르면 하나 골라 드려요.';
+            }
+        }
+        function soloRoll() {
+            if (rolling) return;
+            const next = draw(picked);
+            if (!next) { picked = null; soloView('idle'); noMenu(); return; }
+            const land = () => {
+                clearInterval(rolling);
+                rolling = 0;
+                picked = next;
+                fillResult('solo', next);
+                soloView('result');
+            };
+            if (calm) { land(); return; }
+            soloView('rolling');
+            const show = pool(), started = performance.now();
+            const tick = () => {
+                if (performance.now() - started > 850) { land(); return; }
+                const m = show[Math.floor(Math.random() * show.length)] || next;
+                $('solo-icon').textContent = m.icon;
+                $('solo-name').textContent = m.name;
+            };
+            rolling = setInterval(tick, 70);
+            tick();
+        }
+        $('solo-go').onclick = $('solo-again').onclick = soloRoll;
+        $('solo-ate').onclick = () => { if (rolling || !picked) return; markEaten(picked); soloRoll(); };
+        $('solo-ok').onclick = () => {
+            if (rolling || !picked) return;
+            markEaten(picked);
+            $('solo-note').textContent = restNote();
+            soloView('done');
+        };
+        $('solo-new').onclick = () => { picked = null; soloView('idle'); };
+        $('solo-copy').onclick = () => Roster.copyText(`🍽️ 오늘 메뉴는 ${picked.name} ${picked.icon}\n${picked.desc}`);
+
+        // ── 여럿이 고르기: 돌아가며 싫은 것을 지우고, 마지막에 남은 것으로 정한다 ──
+        // 모두 같은 횟수만큼 지우도록 후보 수를 (사람 수 × 바퀴 + 1)로 맞춘다
+        const candCount = (n) => n * (n === 2 ? 2 : 1) + 1;
+        let cands = [], outs = [], lockUntil = 0;
+        function groupView(view) {
+            $('g-setup').hidden = view !== 'setup';
+            $('g-play').hidden = view !== 'play';
+            $('g-end').hidden = view !== 'end';
+        }
+        function renderPeople() {
+            $('g-count').textContent = `${state.people}명`;
+            $('g-minus').disabled = state.people <= 2;
+            $('g-plus').disabled = state.people >= 8;
+            const each = state.people === 2 ? '두 번씩' : '한 명씩';
+            $('g-explain').textContent = `후보 ${candCount(state.people)}개를 놓고 ${each} 돌아가며 싫은 것을 지워요. 끝까지 남은 메뉴로 결정!`;
+        }
+        function dealCands() {
+            const need = candCount(state.people);
+            const last = new Set(cands);
+            let all = shuffle(pool());
+            if (all.length < need) { noMenu(need); return false; }
+            const fresh = all.filter((m) => !last.has(m));
+            if (fresh.length >= need) all = fresh;   // 새로 뽑을 때 방금 본 후보는 되도록 피한다
+            // 한 종류만 잔뜩 나오지 않게 종류마다 둘까지 먼저 담는다
+            const out = [], count = {};
+            for (const m of all) if (out.length < need && (count[m.cat] = (count[m.cat] || 0) + 1) <= 2) out.push(m);
+            for (const m of all) if (out.length < need && !out.includes(m)) out.push(m);
+            cands = shuffle(out);
+            outs = [];
+            return true;
+        }
+        function renderPlay() {
+            const turn = outs.length % state.people + 1, left = cands.length - outs.length - 1;
+            $('g-turn').textContent = `${turn}번째 사람 차례`;
+            $('g-hint').textContent = !outs.length ? '제일 싫은 것 하나를 눌러 지우세요' : left === 1 ? '마지막이에요! 안 먹을 쪽을 지우세요' : '폰을 받아서 싫은 것 하나를 지우세요';
+            // 지운 것은 아래로 내려 보낸다
+            const list = [...cands.filter((m) => !outs.includes(m)), ...[...outs].reverse()];
+            $('g-cands').replaceChildren(...list.map((m) => {
+                const out = outs.includes(m), b = document.createElement('button');
+                b.type = 'button';
+                b.disabled = out;
+                if (out) b.className = 'out';
+                b.innerHTML = '<span class="ico"></span><span class="who"><b></b><small></small></span><span class="x"></span>';
+                b.querySelector('.ico').textContent = m.icon;
+                b.querySelector('b').textContent = m.name;
+                b.querySelector('small').textContent = out ? '' : [m.cat, PRICE[m.price], ...(m.has.includes('매') ? ['매콤'] : [])].join(' · ');
+                b.querySelector('.x').textContent = out ? `${outs.indexOf(m) % state.people + 1}번째 사람` : '지우기';
+                b.onclick = () => strike(m);
+                return b;
+            }));
+            $('g-undo').disabled = !outs.length;
+            $('g-reroll').disabled = outs.length > 0;
+            groupView('play');
+        }
+        function strike(m) {
+            // 두 번 눌려 다음 사람 몫까지 지워지지 않게 잠깐 막는다
+            if (performance.now() < lockUntil || outs.includes(m)) return;
+            lockUntil = performance.now() + 450;
+            outs.push(m);
+            if (cands.length - outs.length > 1) { renderPlay(); return; }
+            fillResult('g', winner());
+            const before = state.eaten[winner().name];
+            markEaten(winner());
+            undoEaten = () => { if (before) state.eaten[winner().name] = before; else delete state.eaten[winner().name]; save(); renderCond(); };
+            $('g-note').textContent = restNote();
+            groupView('end');
+            window.scrollTo({ top: 0 });
+        }
+        let undoEaten = null;
+        const winner = () => cands.find((m) => !outs.includes(m));
+        $('g-minus').onclick = () => { state.people = Math.max(2, state.people - 1); save(); renderPeople(); };
+        $('g-plus').onclick = () => { state.people = Math.min(8, state.people + 1); save(); renderPeople(); };
+        $('g-start').onclick = () => { if (dealCands()) renderPlay(); };
+        $('g-reroll').onclick = () => { if (dealCands()) renderPlay(); };
+        $('g-undo').onclick = () => { outs.pop(); renderPlay(); };
+        $('g-back').onclick = () => { undoEaten(); outs.pop(); renderPlay(); };
+        $('g-new').onclick = () => { cands = []; outs = []; groupView('setup'); };
+        $('g-copy').onclick = () => {
+            const m = winner();
+            Roster.copyText(`🍽️ ${state.people}명이 정한 오늘 메뉴는 ${m.name} ${m.icon}\n탈락: ${outs.map((o) => o.name).join(', ')}`);
+        };
+
+        // ── 조건 접이식 ──
+        function condLabels() {
+            return GROUPS.flatMap((g) => g.items
+                .filter(([v]) => g.many ? state.cond[g.key].includes(v) : state.cond[g.key] === v)
+                .map(([, label]) => g.key === 'not' ? `${label} 빼기` : label));
+        }
+        function chip(label, on, act) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            if (on !== null) b.setAttribute('aria-pressed', String(on));
+            b.onclick = act;
+            return b;
+        }
+        function section(title, chips) {
+            const h = document.createElement('h2'), box = document.createElement('div');
+            h.textContent = title;
+            box.className = 'chips';
+            box.append(...chips);
+            return [h, box];
+        }
+        function renderCond() {
+            const labels = condLabels(), n = pool().length;
+            $('cond-now').textContent = labels.length ? labels.join(' · ') : '없음';
+            $('cond-count').textContent = `후보 ${n}개`;
+            const nodes = [];
+            for (const g of GROUPS) {
+                nodes.push(...section(g.title, g.items.map(([v, label]) => {
+                    const on = g.many ? state.cond[g.key].includes(v) : state.cond[g.key] === v;
+                    return chip(label, on, () => {
+                        if (g.many) state.cond[g.key] = on ? state.cond[g.key].filter((x) => x !== v) : [...state.cond[g.key], v];
+                        else state.cond[g.key] = on ? EMPTY[g.key] : v;   // 다시 누르면 풀린다
+                        changed(label);
+                    });
+                })));
+            }
+            const resting = Object.keys(state.eaten).filter(restDays).sort((a, b) => restDays(b) - restDays(a));
+            nodes.push(...section('먹은 메뉴를 며칠 뺄까요?', DAY_CHOICES.map((d) => chip(`${d}일`, state.days === d, () => { state.days = d; changed(`${d}일`); }))));
+            if (resting.length) nodes.push(...section('요즘 먹은 메뉴 (누르면 다시 나와요)', resting.map((name) => chip(`${name} ✕`, null, () => { delete state.eaten[name]; changed(); }))));
+            if (labels.length) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'link';
+                b.textContent = '조건 모두 지우기';
+                b.onclick = () => { state.cond = { ...EMPTY, cats: [], not: [] }; changed(); };
+                nodes.push(b);
+            }
+            const note = document.createElement('p');
+            note.className = 'note';
+            note.style.marginTop = '10px';
+            note.textContent = '고른 조건과 먹은 기록은 이 기기에만 남아요.';
+            nodes.push(note);
+            $('cond-body').replaceChildren(...nodes);
+        }
+        function changed(focusLabel) {
+            seen = new Set();
+            save();
+            renderCond();
+            // 다시 그려도 키보드로 누르던 자리를 잃지 않게 한다
+            const again = focusLabel && [...$('cond-body').querySelectorAll('button')].find((b) => b.textContent === focusLabel);
+            (again || $('cond').querySelector('summary')).focus({ preventScroll: true });
+        }
+
+        // ── 탭 ──
+        function openTab(name) {
+            for (const t of ['solo', 'group']) {
+                $(`tab-${t}`).setAttribute('aria-selected', String(t === name));
+                $(t).hidden = t !== name;
+            }
+        }
+        $('tab-solo').onclick = () => openTab('solo');
+        $('tab-group').onclick = () => openTab('group');
+
+        // 지난 기록 정리: 다시 나올 수 있게 된 지 오래된 것은 지운다
+        for (const [name, day] of Object.entries(state.eaten)) if (dayNumber(today()) - dayNumber(day) > 30) delete state.eaten[name];
+        soloView('idle');
+        renderPeople();
+        renderCond();
     </script>
     <script type="application/json" id="game-rules">
 {
  "title": "메뉴 추천",
- "goal": "오늘 뭐 먹을지 정해 드립니다.",
+ "goal": "오늘 뭐 먹을지 한 번에 정해 드려요.",
  "steps": [
-  "음식 종류, 가격대, 날씨/상황을 고릅니다.",
-  "추천 버튼을 누릅니다.",
-  "조건에 맞는 메뉴가 무작위로 하나 나옵니다.",
-  "마음에 안 들면 다시 뽑습니다."
+  "'골라 줘'를 누르면 메뉴가 하나 나옵니다. 마음에 안 들면 '다른 거'를 누르세요.",
+  "'이걸로 정했어'나 '요즘 먹었어요'를 누른 메뉴는 며칠 동안 추천에서 빠집니다.",
+  "'여럿이 고르기'에서는 후보를 놓고 한 명씩 폰을 넘기며 싫은 것을 하나씩 지웁니다.",
+  "끝까지 남은 메뉴가 오늘의 메뉴입니다. 지도 버튼으로 근처 가게를 찾아보세요."
  ],
  "tips": [
-  "조건을 적게 걸수록 후보가 넓어집니다."
+  "조건에서 혼밥·배달·회식, 예산, 날씨, 빼고 싶은 것을 고를 수 있고 다음에도 기억합니다.",
+  "여럿이 고를 때는 마지막 사람이 둘 중 하나를 고르게 되니, 순서는 가위바위보로 정해 보세요."
  ],
- "players": "1~30인",
+ "players": "1~8인",
  "time": "약 1분"
 }
 </script>
