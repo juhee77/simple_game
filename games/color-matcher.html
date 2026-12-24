@@ -1,107 +1,819 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>네온 색상 감각 대결 - 미니게임 천국</title>
-<meta name="description" content="목표 색을 RGB로 최대한 정확히 맞추세요">
-<link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
-<link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
-<link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);font-family:'Pretendard',sans-serif;color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
-.back{position:absolute;top:20px;left:20px;z-index:10}
-h1{font-size:2rem;margin:40px 0 10px;background:linear-gradient(135deg,#8b5cf6,#ec4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.target-box{width:200px;height:200px;border-radius:24px;margin:20px auto;border:3px solid var(--line);box-shadow:0 0 30px rgba(20, 26, 42, 0.16)}
-.sliders{width:90%;max-width:400px;display:flex;flex-direction:column;gap:15px;margin:20px 0}
-.slider-row{display:flex;align-items:center;gap:10px}
-.slider-row label{width:30px;font-weight:700;font-size:1.2rem}
-.slider-row input[type=range]{flex:1;height:8px;-webkit-appearance:none;background:var(--tint-2);border-radius:4px;outline:none}
-.slider-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;cursor:pointer}
-#r-slider::-webkit-slider-thumb{background:#ff4757}
-#g-slider::-webkit-slider-thumb{background:#2ed573}
-#b-slider::-webkit-slider-thumb{background:#1e90ff}
-.slider-row span{width:40px;text-align:right;font-weight:600}
-.guess-box{width:200px;height:200px;border-radius:24px;margin:20px auto;border:3px solid var(--line)}
-.submit-btn{background:linear-gradient(135deg,#8b5cf6,#ec4899);border:none;color:var(--text);padding:16px 60px;font-size:1.3rem;font-weight:700;border-radius:50px;cursor:pointer;margin:15px 0;transition:transform .3s}
-.submit-btn:hover{transform:scale(1.05)}
-.result{display:none;text-align:center;margin:20px 0;padding:30px;background:var(--tint-1);border-radius:20px;border:1px solid var(--line)}
-.result .score{font-size:4rem;font-weight:900}
-.result .detail{color:var(--muted);margin-top:10px}
-.compare{display:flex;gap:20px;justify-content:center;margin:20px 0}
-.compare div{text-align:center}
-.compare .box{width:100px;height:100px;border-radius:16px;margin-bottom:8px}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>네온 색상 감각 대결 - 미니게임 천국</title>
+    <meta name="description" content="목표 색을 보고, 또는 3초만 보고 외워서 똑같이 만들기. 혼자, 폰 넘기기 대결, 오늘의 색">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <style>
+        :root {
+            --accent: #a21caf;
+            --accent-soft: #fae8ff;
+            --accent-ink: #86198f;
+        }
+
+        .game-container { max-width: 560px; }
+        [hidden] { display: none !important; }
+        button { font-family: inherit; }
+        button:focus-visible, input:focus-visible { outline: 3px solid var(--focus, #a5b4fc); outline-offset: 2px; }
+
+        .tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            padding: 4px;
+            margin-bottom: 0.8rem;
+            border-radius: var(--r-pill);
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+        }
+        .tabs button {
+            min-height: 44px;
+            border: 0;
+            border-radius: var(--r-pill);
+            background: none;
+            color: var(--text-2);
+            font-size: 0.98rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .tabs button[aria-selected=true] { background: var(--surface); color: var(--accent-ink); box-shadow: var(--shadow-sm); }
+
+        .card {
+            padding: 1rem;
+            margin-bottom: 0.8rem;
+            border-radius: var(--r-lg);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow-sm);
+        }
+        .card h2 { margin: 14px 0 8px; font-size: 0.92rem; font-weight: 700; color: var(--text-2); }
+        .start-sticky { border-radius: var(--r-md); }
+        .lead { color: var(--text-2); line-height: 1.55; word-break: keep-all; }
+        .note { font-size: 0.88rem; line-height: 1.55; color: var(--muted); text-align: center; word-break: keep-all; }
+
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chips button {
+            min-height: 44px;
+            padding: 0 14px;
+            border-radius: var(--r-pill);
+            border: 1px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .chips button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+
+        .people { display: flex; align-items: center; justify-content: center; gap: 18px; }
+        .people button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.4rem; font-weight: 700; cursor: pointer; }
+        .people button:disabled { opacity: 0.4; cursor: default; }
+        .people b { min-width: 3em; font-size: 1.5rem; text-align: center; }
+        .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .names input {
+            width: 100%;
+            min-height: 44px;
+            padding: 0 12px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-family: inherit;
+        }
+
+        .btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            padding: 0 12px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn.big { width: 100%; min-height: 58px; font-size: 1.2rem; }
+        .row { display: flex; gap: 8px; margin: 0.6rem 0; }
+        .link {
+            display: block;
+            width: 100%;
+            min-height: 44px;
+            border: 0;
+            background: none;
+            color: var(--text-2);
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+
+        /* ── 진행 중 ── */
+        .status { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 0.6rem; font-weight: 700; }
+        .status span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .status span:last-child { flex: none; color: var(--text-2); }
+
+        .pass { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; text-align: center; }
+        .pass .ico { font-size: 3.4rem; line-height: 1.2; }
+        .pass b { display: block; max-width: 100%; margin: 0.6rem 0 0.4rem; font-size: 1.8rem; overflow-wrap: anywhere; }
+
+        .peek { height: 300px; border-radius: var(--r-lg); border: 1px solid var(--line); }
+        .count { margin: 0.8rem 0; text-align: center; font-size: 2.6rem; font-weight: 800; }
+        .count small { display: block; font-size: 1rem; font-weight: 600; color: var(--text-2); }
+
+        .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .pair figure { margin: 0; text-align: center; font-size: 0.9rem; font-weight: 700; color: var(--text-2); }
+        .swatch { display: grid; place-items: center; height: 138px; margin-bottom: 6px; border-radius: var(--r-md); border: 1px solid var(--line); }
+        .swatch.hid { background: repeating-linear-gradient(45deg, #e5e7eb 0 10px, #f3f4f6 10px 20px) !important; color: #4b5565; font-size: 2.4rem; font-weight: 800; }
+
+        .timer { height: 8px; margin: 0 0 0.7rem; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+        .timer i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+        .timer.low i { background: var(--bad); }
+
+        .slide { margin-top: 10px; }
+        .slide:first-child { margin-top: 0; }
+        .slide .cap { display: flex; justify-content: space-between; margin-bottom: 2px; font-size: 0.95rem; font-weight: 700; }
+        .slide .cap output { color: var(--text-2); font-variant-numeric: tabular-nums; }
+        .slide .bar { display: flex; align-items: center; gap: 10px; }
+        .slide .bar button { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 1.3rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+        .slide input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1;
+            min-width: 0;
+            height: 44px;
+            margin: 0;
+            background: none;
+            cursor: pointer;
+        }
+        .slide input[type=range]::-webkit-slider-runnable-track { height: 18px; border-radius: 9px; border: 1px solid rgba(20, 26, 42, 0.18); background: var(--track); }
+        .slide input[type=range]::-moz-range-track { height: 18px; border-radius: 9px; border: 1px solid rgba(20, 26, 42, 0.18); background: var(--track); }
+        .slide input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -7px; border-radius: 50%; border: 3px solid #141a2a; background: #fff; box-shadow: 0 2px 6px rgba(20, 26, 42, 0.35); }
+        .slide input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #141a2a; background: #fff; }
+
+        /* ── 결과 ── */
+        .split { display: grid; grid-template-columns: 1fr 1fr; border-radius: var(--r-md); border: 1px solid var(--line); overflow: hidden; }
+        .split.big { height: 150px; }
+        .caps { display: grid; grid-template-columns: 1fr 1fr; margin-top: 4px; text-align: center; font-size: 0.9rem; font-weight: 700; color: var(--text-2); }
+        .score { margin-top: 0.6rem; text-align: center; font-size: 3rem; font-weight: 800; line-height: 1.1; }
+        .score small { font-size: 1.1rem; font-weight: 700; color: var(--text-2); }
+        .hint { margin-top: 0.3rem; text-align: center; color: var(--text-2); word-break: keep-all; }
+
+        .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+        .rank li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+        .rank .no { font-weight: 800; text-align: center; }
+        .rank .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+        .rank .pts { font-weight: 800; font-variant-numeric: tabular-nums; }
+        .rank .pts small { margin-left: 4px; font-weight: 600; color: var(--muted); }
+        .rank .split { grid-column: 2 / -1; height: 46px; }
+        .minis { display: flex; gap: 5px; }
+        .rank .minis { grid-column: 2 / -1; }
+        .minis .split { flex: 1; min-width: 0; height: 34px; border-radius: 8px; }
+        .minis.tall .split { height: 56px; }
+        .marks { margin-top: 0.5rem; text-align: center; font-size: 1.5rem; letter-spacing: 0.1em; }
+    </style>
     <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
 </head>
+
 <body>
-<a href="../index.html" class="back back-button">← 메인</a>
-<h1>🎨 네온 색상 감각 대결</h1>
-<p style="color:var(--muted);margin-bottom:10px">목표 색상과 최대한 같은 색을 만드세요!</p>
-<div class="target-box" id="target"></div>
-<div class="sliders">
-<div class="slider-row"><label>R</label><input type="range" id="r-slider" min="0" max="255" value="128"><span id="r-val">128</span></div>
-<div class="slider-row"><label>G</label><input type="range" id="g-slider" min="0" max="255" value="128"><span id="g-val">128</span></div>
-<div class="slider-row"><label>B</label><input type="range" id="b-slider" min="0" max="255" value="128"><span id="b-val">128</span></div>
-</div>
-<div class="guess-box" id="guess"></div>
-<button class="submit-btn" id="submit">제출하기</button>
-<div class="result" id="result">
-<div class="compare"><div><div class="box" id="cmp-target"></div>목표</div><div><div class="box" id="cmp-guess"></div>나의 선택</div></div>
-<div class="score" id="score-text"></div>
-<div class="detail" id="detail-text"></div>
-<button class="submit-btn" onclick="newRound()">다시 도전</button>
-</div>
-<script>
-let tr,tg,tb;
-function newRound(){
-tr=Math.floor(Math.random()*256);tg=Math.floor(Math.random()*256);tb=Math.floor(Math.random()*256);
-document.getElementById('target').style.background = `rgb(${tr},${tg},${tb})`;
-document.getElementById('result').style.display='none';
-document.getElementById('submit').style.display='block';
-document.querySelectorAll('.sliders,.guess-box,.target-box,p').forEach(e=>e.style.display='');
-[document.getElementById('r-slider'),document.getElementById('g-slider'),document.getElementById('b-slider')].forEach(s=>{s.value=128});
-updateGuess();
-}
-function updateGuess(){
-const r=document.getElementById('r-slider').value,g=document.getElementById('g-slider').value,b=document.getElementById('b-slider').value;
-document.getElementById('r-val').textContent=r;document.getElementById('g-val').textContent=g;document.getElementById('b-val').textContent=b;
-document.getElementById('guess').style.background = `rgb(${r},${g},${b})`;
-}
-document.querySelectorAll('input[type=range]').forEach(s=>s.addEventListener('input',updateGuess));
-document.getElementById('submit').addEventListener('click',()=>{
-const r=+document.getElementById('r-slider').value,g=+document.getElementById('g-slider').value,b=+document.getElementById('b-slider').value;
-const diff=Math.sqrt((r-tr)**2+(g-tg)**2+(b-tb)**2);
-const maxDiff=Math.sqrt(255**2*3);
-const score=Math.round((1-diff/maxDiff)*100);
-document.getElementById('cmp-target').style.background = `rgb(${tr},${tg},${tb})`;
-document.getElementById('cmp-guess').style.background = `rgb(${r},${g},${b})`;
-document.getElementById('score-text').textContent=score+'점';
-document.getElementById('score-text').style.color=score>80?'#17723c':score>50?'#82590e':'#c01524';
-document.getElementById('detail-text').textContent=`차이: R${Math.abs(r-tr)} G${Math.abs(g-tg)} B${Math.abs(b-tb)}`;
-document.getElementById('result').style.display='block';
-document.getElementById('submit').style.display='none';
-document.querySelectorAll('.sliders,.guess-box,.target-box,p').forEach(e=>e.style.display='none');
-});
-newRound();
-</script>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">🎨 네온 색상 감각 대결</h1>
+        </header>
+
+        <main>
+            <!-- 준비 -->
+            <section id="setup">
+                <div class="tabs" role="tablist" aria-label="놀이 방법">
+                    <button type="button" role="tab" id="tab-solo" aria-controls="options">혼자</button>
+                    <button type="button" role="tab" id="tab-duel" aria-controls="options">대결</button>
+                    <button type="button" role="tab" id="tab-daily" aria-controls="options">오늘의 색</button>
+                </div>
+                <div class="card" id="options" role="tabpanel">
+                    <p class="lead" id="lead"></p>
+                    <div id="people-box">
+                        <h2>몇 명이서?</h2>
+                        <div class="people">
+                            <button type="button" id="minus" aria-label="한 명 줄이기">−</button>
+                            <b id="count" aria-live="polite"></b>
+                            <button type="button" id="plus" aria-label="한 명 늘리기">+</button>
+                        </div>
+                        <div class="names" id="names"></div>
+                        <div id="roster"></div>
+                    </div>
+                    <div id="chip-box"></div>
+                </div>
+                <div class="start-sticky"><button type="button" class="btn main big" id="start"></button></div>
+                <p class="note" id="setup-note"></p>
+            </section>
+
+            <!-- 진행 -->
+            <section id="game" hidden>
+                <div class="status" aria-live="polite"><span id="who"></span><span id="round"></span></div>
+
+                <div id="pass" hidden>
+                    <div class="card pass">
+                        <div class="ico">📱</div>
+                        <b id="pass-name"></b>
+                        <p class="lead" id="pass-text"></p>
+                    </div>
+                    <button type="button" class="btn main big" id="ready">준비됐어요</button>
+                </div>
+
+                <div id="peek" hidden>
+                    <div class="peek" id="peek-color" role="img" aria-label="외울 색"></div>
+                    <div class="count"><span id="peek-count"></span><small>색을 기억하세요</small></div>
+                </div>
+
+                <div id="play" hidden>
+                    <div class="timer" id="timer"><i id="timer-bar"></i></div>
+                    <div class="pair">
+                        <figure><div class="swatch" id="target"></div>목표 색</figure>
+                        <figure><div class="swatch" id="mine"></div>내가 만든 색</figure>
+                    </div>
+                    <div class="card" id="sliders" style="margin-top:0.7rem"></div>
+                    <button type="button" class="btn main big" id="submit">이 색으로 낼게요</button>
+                </div>
+
+                <div id="reveal" hidden>
+                    <div class="card" id="reveal-body" aria-live="polite"></div>
+                    <button type="button" class="btn main big" id="next"></button>
+                </div>
+
+                <button type="button" class="link" id="quit">그만하기</button>
+            </section>
+
+            <!-- 끝 -->
+            <section id="final" hidden>
+                <div class="card" id="final-body" aria-live="polite"></div>
+                <div class="row">
+                    <button type="button" class="btn main" id="copy">📋 결과 복사</button>
+                    <button type="button" class="btn" id="again">한 판 더</button>
+                </div>
+                <button type="button" class="link" id="home">처음으로</button>
+                <p class="note" id="final-note"></p>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // ── 색 계산 ── (여기부터 '색 계산 끝'까지는 화면 없이도 돌아간다)
+        function hslToRgb([h, s, l]) {
+            s /= 100; l /= 100;
+            const a = s * Math.min(l, 1 - l);
+            return [0, 8, 4].map((n) => {
+                const k = (n + h / 30) % 12;
+                return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+            });
+        }
+
+        // OKLab: 숫자 차이가 사람 눈에 보이는 차이와 비슷한 색 좌표
+        function toLab(rgb) {
+            const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+            const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+            const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+            const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+            return [
+                0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+                1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+            ];
+        }
+
+        // OKLab은 색조 차이를 작게 잡는 편이라 a·b를 두 배로 본다. 0.02쯤이면 눈으로 겨우 구별된다.
+        function colorGap(a, b) {
+            const p = toLab(a), q = toLab(b);
+            return Math.hypot(p[0] - q[0], 2 * (p[1] - q[1]), 2 * (p[2] - q[2]));
+        }
+        const scoreOf = (target, guess) => Math.round(100 * Math.exp(-((colorGap(target, guess) / 0.2) ** 1.5)));
+
+        // 슬라이더는 늘 이 색에서 시작한다. 목표 색은 여기서 충분히 멀리 뽑아서, 안 움직이면 16점을 넘지 못한다.
+        const START = { hsl: [210, 30, 50], rgb: hslToRgb([210, 30, 50]) };
+        const FAR_FROM_START = 0.3, FAR_FROM_LAST = 0.25;
+
+        // 글자를 씨앗으로 쓰는 난수. 오늘의 색이 누구에게나 같게 한다.
+        function seeded(text) {
+            let a = 2166136261;
+            for (const c of text) a = Math.imul(a ^ c.charCodeAt(0), 16777619);
+            return () => {
+                a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // 바로 앞 두 색과도 다르게 뽑아 비슷한 색이 잇따르지 않게 한다
+        function pickColors(count, random) {
+            const between = (a, b) => a + Math.floor(random() * (b - a + 1));
+            const list = [];
+            while (list.length < count) {
+                const c = hslToRgb([between(0, 359), between(35, 95), between(25, 80)]);
+                if (colorGap(START.rgb, c) >= FAR_FROM_START && list.slice(-2).every((o) => colorGap(o, c) >= FAR_FROM_LAST)) list.push(c);
+            }
+            return list;
+        }
+
+        function rgbToHsl(rgb) {
+            const [r, g, b] = rgb.map((v) => v / 255);
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+            if (!d) return [0, 0, l * 100];
+            const h = max === r ? (g - b) / d : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            return [(h * 60 + 360) % 360, 100 * d / (1 - Math.abs(2 * l - 1)), l * 100];
+        }
+
+        // 슬라이더 하나만 고친다면 무엇을 고쳐야 가장 가까워지는지 찾아 그것만 말해 준다
+        function hintFor(target, guess, sliders) {
+            const score = scoreOf(target, guess);
+            if (score >= 97) return '눈으로는 구별이 안 될 만큼 똑같아요!';
+            const hsl = sliders === 'hsl';
+            const [t, g] = hsl ? [rgbToHsl(target), rgbToHsl(guess)] : [target, guess];
+            const gaps = [0, 1, 2].map((i) => {
+                const fixed = g.map((v, k) => k === i ? t[k] : v);
+                return colorGap(target, hsl ? hslToRgb(fixed) : fixed);
+            });
+            const i = gaps.indexOf(Math.min(...gaps)), over = g[i] > t[i];
+            const much = score >= 90 ? '아주 조금' : score >= 65 ? '조금' : hsl ? '많이' : '훨씬';
+            if (!hsl) return `${['빨강이', '초록이', '파랑이'][i]} ${much} ${over ? '많아요' : '모자라요'}.`;
+            if (i === 0) return `색상이 ${much} 빗나갔어요.`;
+            return `목표보다 ${much} ${i === 1 ? (over ? '선명해요' : '흐려요') : (over ? '밝아요' : '어두워요')}.`;
+        }
+        const markOf = (score) => score >= 90 ? '🟩' : score >= 70 ? '🟨' : score >= 40 ? '🟧' : '🟥';
+        // ── 색 계산 끝 ──
+
+        const $ = (id) => document.getElementById(id);
+        const css = (rgb) => `rgb(${rgb.join(',')})`;
+        const sum = (list) => list.reduce((a, b) => a + b, 0);
+        const DAILY_ROUNDS = 5, SOLO_ROUNDS = 5, PEEK_MS = 3000, MAX_PEOPLE = 8;
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;   // 이름은 HTML로 해석하지 않는다
+            return node;
+        }
+
+        // ── 고른 것 기억하기 ──
+        const KEY = 'color-matcher:v1';
+        const CHOICES = {
+            how: { title: '어떻게 맞힐까요?', items: [['see', '보면서'], ['memory', '3초만 보고 외워서']] },
+            sliders: { title: '슬라이더', items: [['hsl', '색상·선명함·밝기'], ['rgb', '빨강·초록·파랑']] },
+            rounds: { title: '색 몇 개로?', items: [[3, '3개'], [5, '5개'], [10, '10개']] },
+            limit: { title: '한 사람당 시간', items: [[20, '20초'], [40, '40초'], [0, '없음']] },
+        };
+        const SHOW = { solo: ['how', 'sliders'], duel: ['how', 'rounds', 'limit', 'sliders'], daily: ['sliders'] };
+        const isColor = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => Number.isInteger(v) && v >= 0 && v <= 255);
+
+        const state = { tab: 'solo', how: 'see', sliders: 'hsl', rounds: 5, limit: 20, people: 2, names: [], daily: { date: '', guesses: [] } };
+        (function load() {
+            let raw = null;
+            try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* 깨진 저장본은 무시 */ }
+            if (!raw || typeof raw !== 'object') return;
+            if (Object.hasOwn(SHOW, raw.tab)) state.tab = raw.tab;
+            for (const key of Object.keys(CHOICES)) if (CHOICES[key].items.some(([v]) => v === raw[key])) state[key] = raw[key];
+            if (Number.isInteger(raw.people) && raw.people >= 2 && raw.people <= MAX_PEOPLE) state.people = raw.people;
+            if (Array.isArray(raw.names)) state.names = raw.names.slice(0, MAX_PEOPLE).map((n) => typeof n === 'string' ? n.slice(0, 12) : '');
+            const d = raw.daily;
+            if (typeof d?.date === 'string' && Array.isArray(d.guesses) && d.guesses.length <= DAILY_ROUNDS && d.guesses.every(isColor)) state.daily = { date: d.date, guesses: d.guesses };
+        })();
+        function save() {
+            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
+        }
+        const nameOf = (i) => (state.names[i] || '').trim() || `${i + 1}번`;
+        const bestKey = (how) => `color-matcher:best:${how}`;
+
+        // ── 준비 화면 ──
+        function dailyGuesses() { return state.daily.date === todayKey() ? state.daily.guesses : []; }
+
+        function renderSetup() {
+            for (const tab of Object.keys(SHOW)) $(`tab-${tab}`).setAttribute('aria-selected', String(state.tab === tab));
+            $('options').setAttribute('aria-labelledby', `tab-${state.tab}`);
+            $('lead').textContent = {
+                solo: `색 ${SOLO_ROUNDS}개를 똑같이 만들어 보세요. 가까울수록 100점에 가까워요.`,
+                duel: '폰을 넘기며 모두 같은 색을 만들어요. 다 내면 색을 나란히 펼쳐 비교해요.',
+                daily: `오늘은 누구에게나 같은 색 ${DAILY_ROUNDS}개. 3초만 보고 외워서 만들어요. 하루에 한 번!`,
+            }[state.tab];
+            $('people-box').hidden = state.tab !== 'duel';
+            renderPeople();
+
+            const box = $('chip-box');
+            box.textContent = '';
+            for (const key of SHOW[state.tab]) {
+                const { title, items } = CHOICES[key];
+                const chips = el('div', 'chips');
+                chips.setAttribute('role', 'group');
+                chips.setAttribute('aria-label', title);
+                for (const [value, label] of items) {
+                    const b = el('button', '', label);
+                    b.type = 'button';
+                    b.dataset.key = key;
+                    b.dataset.value = value;
+                    b.setAttribute('aria-pressed', String(state[key] === value));
+                    b.onclick = () => {
+                        state[key] = value;
+                        save();
+                        renderSetup();
+                        box.querySelector(`[data-key="${key}"][data-value="${value}"]`).focus({ preventScroll: true });
+                    };
+                    chips.append(b);
+                }
+                box.append(el('h2', '', title), chips);
+            }
+
+            const done = dailyGuesses().length;
+            $('start').textContent = state.tab !== 'daily' || !done ? '시작하기' : done < DAILY_ROUNDS ? `이어서 하기 (${done}/${DAILY_ROUNDS})` : '오늘 결과 보기';
+            const best = loadBestRecord(bestKey(state.how));
+            $('setup-note').textContent = state.tab === 'solo' && best !== null
+                ? `최고 기록(${state.how === 'see' ? '보면서' : '외워서'}) ${best}/${SOLO_ROUNDS * 100}점`
+                : state.tab === 'daily' && done === DAILY_ROUNDS ? '새 색은 내일 나와요.' : '';
+        }
+
+        function renderPeople() {
+            $('count').textContent = `${state.people}명`;
+            $('minus').disabled = state.people <= 2;
+            $('plus').disabled = state.people >= MAX_PEOPLE;
+            const box = $('names');
+            while (box.children.length > state.people) box.lastChild.remove();
+            while (box.children.length < state.people) {
+                const i = box.children.length;
+                const input = el('input');
+                input.type = 'text';
+                input.maxLength = 12;
+                input.placeholder = `${i + 1}번`;
+                input.autocomplete = 'off';
+                input.setAttribute('aria-label', `${i + 1}번 이름`);
+                input.oninput = () => { state.names[i] = input.value; save(); roster.changed(); };
+                box.append(input);
+            }
+            [...box.children].forEach((input, i) => { if (input.value !== (state.names[i] || '')) input.value = state.names[i] || ''; });
+        }
+
+        const roster = Roster.attach({
+            mount: $('roster'),
+            get: () => state.names.slice(0, state.people).map((n) => (n || '').trim()).filter(Boolean),
+            set: (names) => {
+                state.names = names.slice(0, MAX_PEOPLE).map((n) => n.slice(0, 12));
+                if (names.length) state.people = Math.max(2, state.names.length);
+                save();
+                renderPeople();
+                if (names.length > MAX_PEOPLE) gameAlert(`${MAX_PEOPLE}명까지 할 수 있어서 앞에서부터 ${MAX_PEOPLE}명만 넣었어요.`);
+            },
+            draft: false,   // 이름은 이 페이지가 스스로 기억한다
+        });
+
+        // ── 진행 ──
+        // 한 번 누른 손가락이 다음 화면의 버튼까지 누르지 않게 잠깐 막는다
+        let readyAt = 0;
+        function tap(id, fn) {
+            $(id).addEventListener('click', () => {
+                if (performance.now() < readyAt) return;
+                readyAt = performance.now() + 400;
+                fn();
+            });
+        }
+
+        let G = null;         // 지금 하는 판
+        let ticker = 0;       // 외우기·제한 시간 시계
+        let color = null;     // 슬라이더가 가리키는 값 (hsl 또는 rgb)
+        let timedOut = '';    // 시간이 다 돼서 자동으로 낸 사람
+
+        function show(part) {
+            clearInterval(ticker);
+            $('setup').hidden = part !== 'setup';
+            $('final').hidden = part !== 'final';
+            $('game').hidden = part === 'setup' || part === 'final';
+            for (const id of ['pass', 'peek', 'play', 'reveal']) $(id).hidden = part !== id;
+            quitArmed = false;
+            $('quit').textContent = '그만하기';
+            window.scrollTo(0, 0);
+        }
+
+        function begin() {
+            const mode = state.tab;
+            const date = todayKey();
+            if (mode === 'duel') roster.remember();
+            const rounds = mode === 'duel' ? state.rounds : mode === 'solo' ? SOLO_ROUNDS : DAILY_ROUNDS;
+            G = {
+                mode, date, rounds,
+                how: mode === 'daily' ? 'memory' : state.how,
+                sliders: state.sliders,
+                limit: mode === 'duel' ? state.limit : 0,
+                targets: pickColors(rounds, mode === 'daily' ? seeded(`color-matcher:${date}`) : Math.random),
+                players: Array.from({ length: mode === 'duel' ? state.people : 1 }, (_, i) => ({ name: nameOf(i), guesses: [], scores: [] })),
+                round: 0, turn: 0,
+            };
+            if (mode === 'daily') {
+                if (state.daily.date !== date) { state.daily = { date, guesses: [] }; save(); }
+                const me = G.players[0];
+                me.guesses = [...state.daily.guesses];
+                me.scores = me.guesses.map((g, i) => scoreOf(G.targets[i], g));
+                G.round = me.guesses.length;
+                if (G.round === rounds) return showFinal();
+            }
+            startTurn();
+        }
+
+        // 먼저 하는 사람을 판마다 한 칸씩 밀어서, 앞사람 것을 보는 이득이 한 사람에게 쏠리지 않게 한다
+        const current = () => G.players[(G.round + G.turn) % G.players.length];
+
+        function startTurn() {
+            $('round').textContent = `색 ${G.round + 1}/${G.rounds}`;
+            $('who').textContent = G.mode === 'duel' ? `${current().name} 차례` : G.mode === 'daily' ? '오늘의 색' : '혼자';
+            if (G.mode !== 'duel') return ready();
+            show('pass');
+            $('pass-name').textContent = current().name;
+            $('pass-text').textContent = (timedOut ? `${timedOut}: 시간이 다 돼서 만들던 색으로 냈어요. ` : '')
+                + `폰을 받고 버튼을 누르면 ${G.how === 'memory' ? '색이 3초 동안 보여요.' : '바로 시작해요.'}`;
+            timedOut = '';
+        }
+
+        function countdown(ms, onTick, onEnd) {
+            const end = performance.now() + ms;
+            const step = () => {
+                const left = end - performance.now();
+                if (left <= 0) { clearInterval(ticker); onEnd(); } else onTick(left);
+            };
+            clearInterval(ticker);
+            ticker = setInterval(step, 100);
+            step();
+        }
+
+        function ready() {
+            if (G.how !== 'memory') return play();
+            show('peek');
+            $('peek-color').style.background = css(G.targets[G.round]);
+            countdown(PEEK_MS, (left) => { $('peek-count').textContent = Math.ceil(left / 1000); }, play);
+        }
+
+        function play() {
+            show('play');
+            const hid = G.how === 'memory';
+            $('target').classList.toggle('hid', hid);
+            $('target').textContent = hid ? '?' : '';
+            $('target').style.background = hid ? '' : css(G.targets[G.round]);
+            color = [...START[G.sliders]];
+            buildSliders();
+            $('timer').hidden = !G.limit;
+            if (!G.limit) return;
+            $('timer').classList.remove('low');
+            countdown(G.limit * 1000, (left) => {
+                $('timer-bar').style.transform = `scaleX(${left / (G.limit * 1000)})`;
+                $('timer').classList.toggle('low', left < 5000);
+            }, () => { timedOut = current().name; submit(); });
+        }
+
+        const AXES = {
+            hsl: [['색상', 359, '°'], ['선명함', 100, '%'], ['밝기', 100, '%']],
+            rgb: [['빨강', 255, ''], ['초록', 255, ''], ['파랑', 255, '']],
+        };
+        const madeColor = () => G.sliders === 'hsl' ? hslToRgb(color) : [...color];
+
+        function buildSliders() {
+            const box = $('sliders');
+            box.textContent = '';
+            AXES[G.sliders].forEach(([label, max, unit], i) => {
+                const row = el('div', 'slide');
+                const cap = el('div', 'cap');
+                const out = el('output');
+                cap.append(el('span', '', label), out);
+                const bar = el('div', 'bar');
+                const input = el('input');
+                input.type = 'range';
+                input.min = 0;
+                input.max = max;
+                input.value = color[i];
+                input.setAttribute('aria-label', label);
+                const set = (v) => {
+                    // 색상은 동그라미라 끝에서 처음으로 이어진다
+                    color[i] = label === '색상' ? (v + max + 1) % (max + 1) : Math.max(0, Math.min(max, v));
+                    input.value = color[i];
+                    paint();
+                };
+                input.oninput = () => set(+input.value);
+                const step = (d, sign) => {
+                    const b = el('button', '', sign);
+                    b.type = 'button';
+                    b.setAttribute('aria-label', `${label} ${d > 0 ? '한 칸 올리기' : '한 칸 내리기'}`);
+                    b.onclick = () => set(color[i] + d);
+                    return b;
+                };
+                bar.append(step(-1, '−'), input, step(1, '+'));
+                row.append(cap, bar);
+                row.sync = () => { out.textContent = `${color[i]}${unit}`; input.style.setProperty('--track', trackOf(i)); };
+                box.append(row);
+            });
+            paint();
+        }
+
+        // 색상 띠는 늘 무지개로 둔다. 만들 색을 그대로 보여 주면 답을 고르기만 하면 되기 때문이다.
+        function trackOf(i) {
+            if (G.sliders === 'rgb') return `linear-gradient(90deg, #000, ${['#f00', '#0f0', '#00f'][i]})`;
+            const h = color[0];
+            return [
+                'linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)',
+                `linear-gradient(90deg, #808080, hsl(${h} 100% 50%))`,
+                `linear-gradient(90deg, #000, hsl(${h} 100% 50%), #fff)`,
+            ][i];
+        }
+
+        function paint() {
+            for (const row of $('sliders').children) row.sync();
+            $('mine').style.background = css(madeColor());
+        }
+
+        function submit() {
+            clearInterval(ticker);
+            const me = current(), guess = madeColor();
+            me.guesses.push(guess);
+            me.scores.push(scoreOf(G.targets[G.round], guess));
+            if (G.mode === 'daily') {
+                state.daily = { date: G.date, guesses: [...me.guesses] };
+                save();
+            }
+            G.turn++;
+            if (G.turn < G.players.length) startTurn();
+            else showReveal();
+        }
+
+        // ── 결과 ──
+        function split(target, guess, className = '') {
+            const node = el('div', `split ${className}`);
+            for (const c of [target, guess]) {
+                const half = el('div');
+                half.style.background = css(c);
+                node.append(half);
+            }
+            return node;
+        }
+
+        // 점수가 같으면 같은 등수
+        function ranked(list, value) {
+            const sorted = [...list].sort((a, b) => value(b) - value(a));
+            return sorted.map((p) => ({ p, value: value(p), no: 1 + sorted.filter((o) => value(o) > value(p)).length }));
+        }
+        const medal = (no) => ['🥇', '🥈', '🥉'][no - 1] || `${no}등`;
+
+        function showReveal() {
+            show('reveal');
+            const r = G.round, target = G.targets[r], box = $('reveal-body');
+            box.textContent = '';
+            $('who').textContent = '왼쪽이 목표 색이에요';
+            if (G.mode === 'duel') {
+                const list = el('ol', 'rank');
+                for (const { p, value, no } of ranked(G.players, (p) => p.scores[r])) {
+                    const li = el('li');
+                    const pts = el('span', 'pts', `${value}점`);
+                    if (r) pts.append(el('small', '', `합계 ${sum(p.scores)}`));
+                    li.append(el('span', 'no', medal(no)), el('span', 'who', p.name), pts, split(target, p.guesses[r]));
+                    list.append(li);
+                }
+                box.append(list);
+                if (timedOut) box.append(el('p', 'note', `${timedOut}: 시간이 다 돼서 만들던 색으로 냈어요.`));
+                timedOut = '';
+            } else {
+                const me = G.players[0];
+                const caps = el('div', 'caps');
+                caps.append(el('span', '', '목표 색'), el('span', '', '내가 만든 색'));
+                box.append(split(target, me.guesses[r], 'big'), caps, el('div', 'score', `${me.scores[r]}점`), el('p', 'hint', hintFor(target, me.guesses[r], G.sliders)));
+            }
+            $('next').textContent = r + 1 < G.rounds ? '다음 색' : '결과 보기';
+        }
+
+        function next() {
+            G.round++;
+            G.turn = 0;
+            if (G.round < G.rounds) startTurn();
+            else showFinal();
+        }
+
+        function minis(p, className = '') {
+            const node = el('div', `minis ${className}`);
+            p.guesses.forEach((g, i) => node.append(split(G.targets[i], g)));
+            return node;
+        }
+
+        function showFinal() {
+            show('final');
+            const box = $('final-body'), full = G.rounds * 100;
+            box.textContent = '';
+            $('final-note').textContent = '';
+            $('again').hidden = G.mode === 'daily';
+            if (G.mode === 'duel') {
+                const list = el('ol', 'rank');
+                const rows = ranked(G.players, (p) => sum(p.scores));
+                for (const { p, value, no } of rows) {
+                    const li = el('li');
+                    li.append(el('span', 'no', medal(no)), el('span', 'who', p.name), el('span', 'pts', `${value}점`), minis(p));
+                    list.append(li);
+                }
+                const top = rows.filter((x) => x.no === 1).map((x) => x.p.name);
+                const title = el('div', 'hint', top.length > 1 ? `${top.join(', ')} 공동 1등! 🎉` : `${top[0]} 1등! 🎉`);
+                title.style.cssText = 'margin:0 0 1rem;font-size:1.25rem;font-weight:800;color:var(--text);overflow-wrap:anywhere';
+                box.append(title, list);
+                $('final-note').textContent = `칸마다 왼쪽이 목표 색, 오른쪽이 만든 색이에요. ${full}점 만점.`;
+            } else {
+                const me = G.players[0], total = sum(me.scores);
+                const score = el('div', 'score', `${total}`);
+                score.append(el('small', '', ` / ${full}점`));
+                box.append(minis(me, 'tall'), score);
+                if (G.mode === 'daily') {
+                    box.append(el('div', 'marks', me.scores.map(markOf).join('')));
+                    $('final-note').textContent = '🟩 90점부터 · 🟨 70점부터 · 🟧 40점부터 · 🟥 그 아래. 새 색은 내일 나와요.';
+                } else {
+                    const isBest = !G.saved && saveBestRecord(bestKey(G.how), total, false);
+                    box.append(el('p', 'hint', isBest ? '새 최고 기록이에요! 🎉' : `최고 기록 ${loadBestRecord(bestKey(G.how)) ?? total}점`));
+                    $('final-note').textContent = '칸마다 왼쪽이 목표 색, 오른쪽이 만든 색이에요.';
+                }
+            }
+            G.saved = true;
+            markGameCompleted('color-matcher');
+        }
+
+        function resultText() {
+            const full = G.rounds * 100, link = location.origin + location.pathname;
+            if (G.mode === 'duel') {
+                const rows = ranked(G.players, (p) => sum(p.scores)).map(({ p, value, no }) => `${medal(no)} ${p.name} ${value}점`);
+                return [`🎨 색상 감각 대결 (${G.how === 'memory' ? '외워서' : '보면서'}, ${full}점 만점)`, ...rows].join('\n');
+            }
+            const me = G.players[0];
+            const [, m, d] = G.date.split('-').map(Number);
+            const title = G.mode === 'daily' ? `오늘의 색 ${m}월 ${d}일` : `색상 감각 (${G.how === 'memory' ? '외워서' : '보면서'})`;
+            return `🎨 ${title}\n${me.scores.map(markOf).join('')} ${sum(me.scores)}/${full}점\n${link}`;
+        }
+
+        function goSetup() {
+            G = null;
+            timedOut = '';
+            show('setup');
+            renderSetup();
+        }
+
+        // ── 버튼 ──
+        const TABS = Object.keys(SHOW);
+        TABS.forEach((tab, i) => {
+            const b = $(`tab-${tab}`);
+            b.addEventListener('click', () => { state.tab = tab; save(); renderSetup(); });
+            b.addEventListener('keydown', (e) => {
+                const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+                if (!move) return;
+                const to = $(`tab-${TABS[(i + move + TABS.length) % TABS.length]}`);
+                to.focus();
+                to.click();
+            });
+        });
+        $('minus').addEventListener('click', () => { state.people = Math.max(2, state.people - 1); save(); renderPeople(); roster.changed(); });
+        $('plus').addEventListener('click', () => { state.people = Math.min(MAX_PEOPLE, state.people + 1); save(); renderPeople(); roster.changed(); });
+        tap('start', begin);
+        tap('ready', ready);
+        tap('submit', submit);
+        tap('next', next);
+        tap('again', begin);
+        tap('home', goSetup);
+        $('copy').addEventListener('click', () => Roster.copyText(resultText()));
+
+        // 잘못 눌러 판을 날리지 않게 두 번 눌러야 그만한다
+        let quitArmed = false;
+        $('quit').addEventListener('click', () => {
+            if (quitArmed) return goSetup();
+            quitArmed = true;
+            $('quit').textContent = G.mode === 'daily' ? '한 번 더 누르면 나가요 (낸 색까지 저장돼요)' : '한 번 더 누르면 그만해요';
+        });
+
+        renderSetup();
+    </script>
+
     <script type="application/json" id="game-rules">
-{
- "title": "네온 색상 감각 대결",
- "goal": "목표 색과 최대한 똑같은 색을 만드세요.",
- "steps": [
-  "화면 위쪽에 목표 색이 나타납니다.",
-  "RGB 슬라이더를 움직여 같은 색을 만듭니다.",
-  "제출하면 정확도가 점수로 나옵니다.",
-  "여러 명이면 한 명씩 돌아가며 도전해 점수를 비교합니다."
- ],
- "tips": [
-  "목표 색을 오래 보면 눈이 적응합니다. 빠르게 판단하세요."
- ],
- "players": "1~8인",
- "time": "약 5분"
-}
-</script>
+    {
+        "title": "네온 색상 감각 대결",
+        "goal": "목표 색과 최대한 똑같은 색을 만들어 높은 점수를 받으세요.",
+        "steps": [
+            "혼자, 대결, 오늘의 색 중에 고르세요. '보면서'는 목표 색을 옆에 두고, '외워서'는 3초만 보고 만들어요.",
+            "슬라이더를 움직여 색을 만들고 '이 색으로 낼게요'를 누르세요. −와 + 단추로 한 칸씩 다듬을 수 있어요.",
+            "대결은 폰을 넘기며 모두 같은 색을 만들어요. 다 내면 목표 색과 나란히 펼쳐 등수를 보여 줘요.",
+            "오늘의 색은 하루에 한 번, 누구에게나 같은 색 5개가 나와요. 결과를 복사해 친구와 비교해 보세요."
+        ],
+        "tips": [
+            "색상을 먼저 찾고, 밝기, 선명함 순서로 맞추면 쉬워요.",
+            "외울 때는 '연한 하늘색보다 조금 진한 색'처럼 말로 기억해 보세요.",
+            "대결 중에는 앞사람이 만드는 색을 보지 않기로 해요. 먼저 하는 사람은 판마다 바뀌어요.",
+            "점수는 사람 눈에 보이는 차이로 매겨요. 슬라이더를 안 움직이면 점수가 거의 없어요."
+        ],
+        "players": "1~8인",
+        "time": "약 5분"
+    }
+    </script>
 </body>
+
 </html>
