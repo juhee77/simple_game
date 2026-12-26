@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>윷놀이 - 미니게임 천국</title>
+    <meta name="description" content="폰 하나로 하는 윷놀이. 2~4팀이 윷을 밀어 던지고, 업고 잡으며 말을 먼저 내면 이겨요. 진짜 윷이 있으면 말판으로만 쓸 수도 있어요.">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <style>
+        :root {
+            --t0: #1d4ed8;
+            --t1: #c81e1e;
+            --t2: #15803d;
+            --t3: #92400e;
+            --hanji: #f8eed8;
+            --hanji-line: #a9793f;
+            --ink: #4a3217;
+        }
+
+        .game-container { max-width: 560px; }
+
+        [hidden] { display: none !important; }
+
+        .hint, .lead, .say, .rule { word-break: keep-all; overflow-wrap: anywhere; }
+
+        /* ── 시작 화면 ── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg);
+            padding: 1.1rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .card h2 { font-size: 1.05rem; margin-bottom: 0.7rem; }
+        .card .hint { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-top: 0.5rem; }
+
+        .seg { display: flex; gap: 0.4rem; }
+
+        .seg button {
+            flex: 1;
+            min-height: 46px;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface);
+            color: var(--text);
+            font: 700 1rem var(--font);
+            cursor: pointer;
+        }
+
+        .seg button[aria-pressed="true"] {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--on-accent);
+        }
+
+        .seg + .team-list { margin-top: 0.8rem; }
+        .team-list { display: grid; gap: 0.5rem; }
+        .team-row { display: grid; grid-template-columns: 34px 1fr; gap: 0 0.6rem; align-items: center; }
+
+        .team-row input,
+        .people {
+            width: 100%;
+            padding: 0.65rem 0.8rem;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface-2);
+            color: var(--text);
+            font: 600 1rem var(--font);
+        }
+
+        .people { min-height: 92px; line-height: 1.5; resize: vertical; }
+        .team-people { grid-column: 2; font-size: 0.9rem; color: var(--text-2); padding: 0.25rem 0.2rem 0; overflow-wrap: anywhere; }
+        .mark { width: 34px; height: 34px; display: block; }
+
+        details.card > summary { font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+        details.card[open] > summary { margin-bottom: 0.7rem; }
+
+        .plain {
+            min-height: 44px;
+            padding: 0 1rem;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface);
+            color: var(--text);
+            font: 700 0.95rem var(--font);
+            cursor: pointer;
+        }
+
+        .plain:disabled { opacity: 0.45; cursor: default; }
+        #shuffle { margin-top: 0.6rem; width: 100%; }
+
+        .rule { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.55rem 0; cursor: pointer; line-height: 1.45; }
+        .rule input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--accent); }
+        .rule small { display: block; color: var(--muted); font-size: 0.88rem; }
+        .field { display: grid; gap: 0.45rem; margin-bottom: 0.8rem; font-weight: 700; }
+
+        .field select {
+            min-height: 46px;
+            padding: 0 0.8rem;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface-2);
+            color: var(--text);
+            font: 600 1rem var(--font);
+        }
+
+        /* ── 놀이 화면 ── */
+        body.playing .game-header,
+        body.playing > .rules-fab { display: none; }
+
+        body.playing { padding-block: 0.5rem calc(0.4rem + env(safe-area-inset-bottom)); }
+
+        .bar { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem; }
+        .bar .back-button { margin: 0 auto 0 0; padding: 0.55rem 0.9rem; }
+
+        .icon {
+            min-width: 44px;
+            height: 44px;
+            padding: 0 0.6rem;
+            border: 1px solid var(--line);
+            border-radius: var(--r-pill);
+            background: var(--surface);
+            color: var(--text);
+            font: 700 0.95rem var(--font);
+            cursor: pointer;
+        }
+
+        .icon[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+
+        .teams { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.35rem; margin-bottom: 0.5rem; }
+
+        .team {
+            border: 2px solid var(--line);
+            border-radius: 12px;
+            background: var(--surface);
+            padding: 0.3rem 0.4rem;
+            min-width: 0;
+        }
+
+        .team.now { border-color: var(--team); background: color-mix(in srgb, var(--team) 9%, var(--surface)); }
+        .team b { display: block; font-size: 0.92rem; color: var(--team); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .team .dots { display: flex; gap: 3px; margin-top: 3px; align-items: center; height: 13px; }
+        .dots i { flex: 0 1 12px; min-width: 0; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--team); }
+        .dots i.on { background: var(--team); }
+        .dots i.home { border: 0; aspect-ratio: auto; font: 800 13px/13px var(--font); color: var(--team); }
+        .dots strong { font-size: 0.88rem; }
+
+        .board {
+            display: block;
+            width: min(100%, max(270px, calc(100dvh - 350px)));
+            margin: 0 auto;
+            aspect-ratio: 1;
+            background: var(--hanji);
+            border: 2px solid var(--hanji-line);
+            border-radius: 18px;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .road { stroke: var(--hanji-line); stroke-width: 2.5; fill: none; }
+        .spot { fill: #fffaf0; stroke: var(--hanji-line); stroke-width: 2.5; }
+        .spot.big { fill: #f0d9ae; }
+        .spot-text { font: 800 13px var(--font); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+        .route { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 11; opacity: 0.75; pointer-events: none; }
+        .goal { cursor: pointer; }
+        .goal circle { fill: rgba(255, 255, 255, 0.55); stroke-width: 4; stroke-dasharray: 7 5; }
+        .goal.hit circle { stroke: #b91c1c; stroke-dasharray: none; }
+        .tag { pointer-events: none; }
+        .tag rect { fill: var(--ink); }
+        .tag.hit rect { fill: #b91c1c; }
+        .tag text { font: 800 13px var(--font); fill: #fff; text-anchor: middle; dominant-baseline: central; }
+
+        .token { transition: transform 0.15s linear, opacity 0.3s; }
+        .token.can { cursor: pointer; }
+        .token.can .ring { animation: ring 1.1s ease-in-out infinite; }
+        .ring { fill: none; stroke: #111827; stroke-width: 3; opacity: 0; }
+        @keyframes ring { 50% { opacity: 0.85; } }
+        .token:focus-visible, .goal:focus-visible { outline: none; }
+        .token:focus-visible .ring, .goal:focus-visible circle { opacity: 1; stroke: #111827; animation: none; }
+
+        .panel {
+            margin-top: 0.5rem;
+            padding: 0.55rem;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg);
+        }
+
+        .say { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+        .say p { flex: 1; min-width: 0; line-height: 1.35; font-size: 0.98rem; overflow-wrap: anywhere; }
+        .say p b { color: var(--team); }
+        .say .who { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .say p small { display: block; color: var(--text-2); font-size: 0.88rem; }
+
+        .mat {
+            position: relative;
+            height: 92px;
+            margin: 0.4rem 0;
+            border-radius: 14px;
+            background: repeating-linear-gradient(90deg, #d9bd84 0 9px, #cfae70 9px 18px);
+            border: 2px solid #a9793f;
+            overflow: hidden;
+            perspective: 700px;
+            touch-action: none;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .stick { position: absolute; top: 8px; width: 21px; height: 72px; margin-left: -10px; transform-style: preserve-3d; }
+        .face { position: absolute; inset: 0; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 800 13px/1.35 var(--font); }
+        .face.flat { background: #fff3d6; border: 2px solid #8a5a24; color: #b91c1c; }
+        .face.round { background: linear-gradient(90deg, #5b3413, #9a622b 45%, #5b3413); border: 2px solid #3d220b; color: #ffe9c2; transform: rotateY(180deg); }
+
+        .shout {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .shout span { padding: 0.25rem 1rem; border-radius: var(--r-pill); background: rgba(30, 18, 6, 0.86); color: #fff; font: 800 1.35rem var(--font); }
+
+        .acts { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+        .acts button {
+            flex: 1 1 0;
+            min-height: 50px;
+            padding: 0 0.4rem;
+            border: 2px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface);
+            color: var(--text);
+            font: 800 1.02rem var(--font);
+            cursor: pointer;
+        }
+
+        .acts button:disabled { opacity: 0.4; cursor: default; }
+        .acts .main { background: var(--team); border-color: var(--team); color: #fff; }
+        .acts .chip { flex: 0 1 auto; min-width: 58px; }
+        .acts .chip[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--surface); }
+        .acts.pick button { flex-basis: 21%; }
+        .acts small { display: block; font-size: 0.82rem; font-weight: 600; line-height: 1.1; }
+
+        /* ── 끝 화면 ── */
+        .sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--scrim); overflow-y: auto; }
+        .sheet-box { width: 100%; max-width: 420px; max-height: 92dvh; overflow-y: auto; background: var(--surface); border-radius: var(--r-lg); padding: 1.3rem; }
+        .sheet-box h2 { text-align: center; font-size: 1.5rem; overflow-wrap: anywhere; }
+        .sheet-box .lead { text-align: center; color: var(--text-2); margin: 0.35rem 0 1rem; line-height: 1.5; overflow-wrap: anywhere; }
+        .rank { display: grid; grid-template-columns: 2.1rem 30px 1fr; gap: 0.1rem 0.6rem; align-items: center; padding: 0.65rem 0; border-top: 1px solid var(--line); }
+        .rank .mark { width: 28px; height: 28px; }
+        .rank b { overflow-wrap: anywhere; }
+        .rank small { grid-column: 3; color: var(--text-2); font-size: 0.9rem; line-height: 1.45; }
+        .sheet-acts { display: grid; gap: 0.5rem; margin-top: 1rem; }
+        .sheet-acts .button { width: 100%; }
+
+        @media (min-width: 900px) {
+            body.playing .game-container { max-width: 1020px; }
+            .play { display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) 380px; gap: 0 1.2rem; align-items: start; }
+            .play .bar { grid-column: 1 / -1; }
+            .play .board { grid-column: 1; grid-row: 2 / span 2; width: min(100%, calc(100dvh - 150px)); }
+            .play .teams { grid-column: 2; grid-auto-flow: row; }
+            .play .panel { grid-column: 2; }
+            .mat { height: 150px; }
+            body.playing { padding-block: 1.2rem; }
+            .stick { top: 37px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .token { transition: none; }
+            .token.can .ring { animation: none; opacity: 0.85; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">윷놀이</h1>
+            <p class="game-description">폰 하나로 하는 팀 대항전. 윷도 말판도 여기 다 있어요</p>
+        </header>
+
+        <main id="setup">
+            <section class="card">
+                <h2>몇 팀이에요?</h2>
+                <div class="seg" id="teamCount" role="group" aria-label="팀 수"></div>
+                <div class="team-list" id="teamList"></div>
+            </section>
+
+            <details class="card" id="peopleCard">
+                <summary>사람 이름 넣고 팀 나누기</summary>
+                <textarea class="people" id="people" aria-label="사람 이름" placeholder="이름을 줄바꿈이나 쉼표로 적어 주세요"></textarea>
+                <button type="button" class="plain" id="shuffle">🔀 섞어서 다시 나누기</button>
+                <p class="hint">안 적어도 할 수 있어요. 적으면 팀 안에서 누가 던질 차례인지 알려 줘요.</p>
+            </details>
+
+            <section class="card">
+                <h2>윷은 어떻게 던져요?</h2>
+                <div class="seg" id="manual" role="group" aria-label="윷 던지는 방법"></div>
+                <p class="hint" id="manualHint"></p>
+            </section>
+
+            <details class="card" id="rulesCard">
+                <summary>우리 집 규칙</summary>
+                <div class="field"><span>팀마다 말 몇 개?</span><div class="seg" id="pieces" role="group" aria-label="말 개수"></div></div>
+                <label class="field">먼저 할 팀<select id="first"></select></label>
+                <label class="rule"><input type="checkbox" id="backdo"><span>백도<small>표시된 윷가락 하나만 뒤집히면 한 칸 뒤로 가요</small></span></label>
+                <label class="rule"><input type="checkbox" id="nak"><span>낙<small>윷가락이 멍석 밖으로 나가면 무효. 세게 밀어 던질수록 잘 나와요</small></span></label>
+                <label class="rule"><input type="checkbox" id="yutCatch"><span>윷·모로 잡아도 한 번 더<small>끄면 도·개·걸·백도로 잡았을 때만 더 던져요</small></span></label>
+            </details>
+
+            <div class="start-sticky"><button type="button" class="button" id="start" style="width:100%">시작하기</button></div>
+        </main>
+
+        <main class="play" id="play" hidden>
+            <div class="bar">
+                <a href="../index.html" class="back-button">← 메인</a>
+                <button type="button" class="icon" id="shake" aria-pressed="false" hidden>📳 흔들기</button>
+                <button type="button" class="icon" id="sound" aria-label="소리">🔊</button>
+                <button type="button" class="icon" id="help" aria-label="게임 규칙 보기">?</button>
+                <button type="button" class="icon" id="reset">새 판</button>
+            </div>
+            <div class="teams" id="teams"></div>
+            <svg class="board" id="board" viewBox="0 0 360 360" role="group" aria-label="윷판"></svg>
+            <section class="panel" id="panel">
+                <div class="say"><p id="say" aria-live="polite"></p><button type="button" class="plain" id="undo">↩ 무르기</button></div>
+                <div class="mat" id="mat"></div>
+                <div class="acts" id="acts"></div>
+            </section>
+        </main>
+    </div>
+
+    <script type="application/json" id="game-rules">
+{
+ "title": "윷놀이",
+ "players": "2~4팀",
+ "time": "20분",
+ "goal": "우리 팀 말을 모두 한 바퀴 돌려 먼저 나면 이깁니다.",
+ "steps": [
+  "차례가 되면 멍석을 위로 밀거나 버튼을 눌러 윷을 던집니다. 도 1칸, 개 2칸, 걸 3칸, 윷 4칸, 모 5칸입니다.",
+  "반짝이는 말이나 점선 동그라미를 누르면 말이 움직입니다. 새 말은 아래 버튼으로 올립니다.",
+  "윷이나 모가 나오면 한 번 더 던집니다. 나온 것은 원하는 순서로 써도 됩니다.",
+  "상대 말이 있는 자리에 멈추면 잡습니다. 잡힌 말은 처음으로 돌아가고, 잡은 팀은 한 번 더 던집니다.",
+  "우리 말이 있는 자리에 멈추면 업습니다. 업은 말은 함께 움직이고, 잡힐 때도 함께 잡힙니다.",
+  "모서리 두 곳이나 가운데에 딱 멈추면 다음부터 지름길로 갑니다.",
+  "출발 자리를 지나쳐야 말이 납니다. 딱 멈추면 한 칸 더 가야 합니다."
+ ],
+ "tips": [
+  "진짜 윷이 있으면 '진짜 윷으로'를 골라 나온 결과만 눌러 주세요. 폰은 말판이 됩니다.",
+  "백도는 온 길로 한 칸 돌아갑니다. 판에 말이 없을 때 백도만 나오면 그냥 넘어갑니다.",
+  "잘못 옮겼으면 다음 윷을 던지기 전에 무르기를 누르세요.",
+  "새로고침하거나 나갔다 와도 하던 판이 이어집니다."
+ ]
+}
+    </script>
+
+    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
+    <script>
+        // ── 윷놀이 규칙 ──
+        // 말판 자리 번호: 0 대기, 1~20 바깥길(5 모, 10 뒷모, 15 찌모, 20 참먹이), 99 난 말
+        //   모에서 꺾은 길  5 → 21 → 22 → 23(방) → 24 → 25 → 15
+        //   뒷모에서 꺾은 길 10 → 26 → 27 → 23(방) → 28 → 29 → 20
+        const HOME = 20, CENTER = 23, DONE = 99;
+        // 윷가락 하나의 납작한 면이 위로 올 확률. 오창혁(2010)의 추정치(둥근 면 0.46)를 쓴다
+        const FLAT_UP = 0.54;
+        const YUT_NAMES = { '-1': '백도', 0: '낙', 1: '도', 2: '개', 3: '걸', 4: '윷', 5: '모' };
+
+        // 다음 칸. first는 멈춰 있다가 떼는 첫 걸음(꺾는 자리에서만 뜻이 있다), prev는 바로 앞에 지나온 칸
+        function nextNode(at, first, prev) {
+            if (at === HOME) return DONE;
+            if (at === 5 && first) return 21;
+            if (at === 10 && first) return 26;
+            if (at === CENTER) return !first && prev === 22 ? 24 : 28;
+            if (at === 25) return 15;
+            if (at === 29) return HOME;
+            if (at === 27) return CENTER;
+            return at + 1;
+        }
+
+        // 지나온 기록이 없을 때 한 칸 뒤
+        const BACK = { 1: HOME, 15: 14, 20: 19, 21: 5, 23: 22, 26: 10, 28: CENTER };
+        const backNode = (at) => BACK[at] ?? at - 1;
+
+        // 말 하나를 val칸 옮겼을 때의 길과 도착 자리. 못 옮기면 null
+        function walk(piece, val) {
+            if (piece.at === DONE) return null;
+            if (val === -1) {
+                if (piece.at === 0) return null;
+                const trail = [...piece.trail];
+                const to = trail.length ? trail.pop() : backNode(piece.at);
+                return { to, trail, path: [to] };
+            }
+            let at = piece.at, prev = null;
+            const trail = [...piece.trail], path = [];
+            for (let i = 0; i < val && at !== DONE; i++) {
+                const next = nextNode(at, i === 0, prev);
+                if (at !== 0) trail.push(at);
+                prev = at;
+                at = next;
+                path.push(at);
+            }
+            return { to: at, trail: at === DONE ? [] : trail, path };
+        }
+
+        function newGame(cfg, teams, first = 0) {
+            return {
+                v: 1,
+                cfg: { pieces: 4, backdo: true, nak: false, yutCatch: true, manual: false, ...cfg },
+                teams: teams.map((t) => ({
+                    name: t.name,
+                    members: [...(t.members || [])],
+                    pieces: Array.from({ length: cfg.pieces || 4 }, () => ({ at: 0, trail: [] })),
+                    turn: 0, rank: 0,
+                    caught: 0, lost: 0, big: 0, naks: 0, throws: 0,
+                    catchBy: {},
+                })),
+                cur: first, throws: 1, pending: [], round: 1, over: false,
+            };
+        }
+
+        // 윷가락 넷을 따로따로 던진다. 0번이 표시가 있는 백도 가락
+        function rollSticks(rng = Math.random) {
+            return Array.from({ length: 4 }, () => rng() < FLAT_UP);
+        }
+
+        function sticksValue(flat, backdo) {
+            const n = flat.filter(Boolean).length;
+            if (n === 0) return 5;
+            if (n === 1 && flat[0] && backdo) return -1;
+            return n;
+        }
+
+        const thrower = (team) => team.members.length ? team.members[team.turn % team.members.length] : '';
+        const alive = (s) => s.teams.filter((t) => !t.rank);
+
+        // 지금 할 수 있는 모든 수. 업은 말은 한 덩어리로 움직인다
+        function legalMoves(s) {
+            const team = s.teams[s.cur];
+            const moves = [];
+            if (s.over || team.rank) return moves;
+            for (const val of [...new Set(s.pending)]) {
+                const seen = new Set();
+                team.pieces.forEach((p, i) => {
+                    if (p.at === DONE || seen.has(p.at)) return;
+                    seen.add(p.at);
+                    const w = walk(p, val);
+                    if (!w) return;
+                    const pieces = p.at === 0 ? [i] : team.pieces.flatMap((q, j) => q.at === p.at ? [j] : []);
+                    const landed = w.to !== DONE;
+                    const joins = landed ? team.pieces.flatMap((q, j) => q.at === w.to && !pieces.includes(j) ? [j] : []) : [];
+                    let catches = null;
+                    if (landed) s.teams.forEach((t, k) => {
+                        if (k === s.cur) return;
+                        const hit = t.pieces.flatMap((q, j) => q.at === w.to ? [j] : []);
+                        if (hit.length) catches = { team: k, pieces: hit };
+                    });
+                    moves.push({ val, from: p.at, to: w.to, path: w.path, trail: w.trail, pieces, joins, catches });
+                });
+            }
+            return moves;
+        }
+
+        function nextTurn(s) {
+            s.teams[s.cur].turn++;
+            s.pending = [];
+            s.throws = 1;
+            if (s.over) return;
+            do {
+                s.cur = (s.cur + 1) % s.teams.length;
+                if (s.cur === 0) s.round++;
+            } while (s.teams[s.cur].rank);
+        }
+
+        // 던질 것도 옮길 것도 없으면 차례를 넘긴다. 무엇 때문에 넘어갔는지 돌려준다
+        function settle(s) {
+            if (s.throws > 0) return null;
+            if (legalMoves(s).length) return null;
+            const stuck = s.pending.length > 0;   // 판에 말이 없는데 백도가 남은 경우
+            nextTurn(s);
+            return stuck ? 'stuck' : 'next';
+        }
+
+        function applyThrow(s, val) {
+            const team = s.teams[s.cur];
+            s.throws--;
+            team.throws++;
+            if (val === 0) team.naks++;
+            else s.pending.push(val);
+            if (val >= 4) { s.throws++; team.big++; }
+            return settle(s);
+        }
+
+        function applyMove(s, m) {
+            const team = s.teams[s.cur];
+            s.pending.splice(s.pending.indexOf(m.val), 1);
+            for (const i of [...m.pieces, ...m.joins]) {
+                team.pieces[i] = { at: m.to, trail: [...m.trail] };   // 업힌 말은 함께 온 길을 따른다
+            }
+            if (m.catches) {
+                const foe = s.teams[m.catches.team];
+                for (const i of m.catches.pieces) foe.pieces[i] = { at: 0, trail: [] };
+                foe.lost += m.catches.pieces.length;
+                team.caught += m.catches.pieces.length;
+                const who = thrower(team);
+                if (who) team.catchBy[who] = (team.catchBy[who] || 0) + m.catches.pieces.length;
+                if (s.cfg.yutCatch || m.val < 4) s.throws++;
+            }
+            if (team.pieces.every((p) => p.at === DONE)) {
+                team.rank = s.teams.length - alive(s).length + 1;
+                const left = alive(s);
+                if (left.length === 1) { left[0].rank = s.teams.length; s.over = true; }
+                nextTurn(s);
+                return 'home';
+            }
+            return settle(s);
+        }
+
+        // 1등이 나온 뒤 여기서 끝낼 때: 남은 팀은 난 말이 많은 순, 같으면 남은 길이 짧은 순
+        function closeOut(s) {
+            const left = (t) => t.pieces.reduce((sum, p) => sum + (p.at === DONE ? 0 : walk({ at: p.at, trail: [] }, 40).path.length), 0);
+            const home = (t) => t.pieces.filter((p) => p.at === DONE).length;
+            let rank = s.teams.length - alive(s).length;
+            alive(s).sort((a, b) => home(b) - home(a) || left(a) - left(b)).forEach((t) => { t.rank = ++rank; });
+            s.over = true;
+        }
+
+        // 저장본이 규칙에 맞는 판인지 본다. 하나라도 이상하면 버린다
+        function validGame(s) {
+            const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+            const node = (n) => int(n, 0, 29) || n === DONE;
+            if (!s || s.v !== 1 || !s.cfg || !Array.isArray(s.teams) || !int(s.teams.length, 2, 4)) return false;
+            if (!int(s.cfg.pieces, 2, 4) || !int(s.cur, 0, s.teams.length - 1) || !int(s.throws, 0, 99) || !int(s.round, 1, 1e6)) return false;
+            if (!Array.isArray(s.pending) || !s.pending.every((v) => int(v, -1, 5) && v !== 0)) return false;
+            const owner = new Map();
+            for (const [k, t] of s.teams.entries()) {
+                if (!t || typeof t.name !== 'string' || !Array.isArray(t.members) || !t.members.every((m) => typeof m === 'string')) return false;
+                if (!int(t.turn, 0, 1e6) || !int(t.rank, 0, 4) || !t.catchBy || typeof t.catchBy !== 'object') return false;
+                if (![t.caught, t.lost, t.big, t.naks, t.throws].every((n) => int(n, 0, 1e6))) return false;
+                if (!Array.isArray(t.pieces) || t.pieces.length !== s.cfg.pieces) return false;
+                for (const p of t.pieces) {
+                    if (!p || !node(p.at) || !Array.isArray(p.trail) || !p.trail.every((n) => int(n, 1, 29))) return false;
+                    if (p.at === 0 || p.at === DONE) continue;
+                    if (owner.has(p.at) && owner.get(p.at) !== k) return false;
+                    owner.set(p.at, k);
+                }
+            }
+            return s.over === true || (!s.teams[s.cur].rank && (s.throws > 0 || legalMoves(s).length > 0));
+        }
+        // ── 윷놀이 규칙 끝 ──
+
+        const $ = (id) => document.getElementById(id);
+        const SAVE_KEY = 'yutnori:v1', CFG_KEY = 'yutnori:cfg', MUTE_KEY = 'yutnori:mute';
+        const TEAM_NAMES = ['청팀', '홍팀', '녹팀', '황팀'];
+        const SVG = 'http://www.w3.org/2000/svg';
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function put(key, value) {
+            try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장 못 해도 놀이는 된다 */ }
+        }
+        function take(key) {
+            try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+        }
+        function el(tag, cls, text) {
+            const node = document.createElement(tag);
+            if (cls) node.className = cls;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+        function svg(tag, attrs = {}, parent) {
+            const node = document.createElementNS(SVG, tag);
+            for (const k in attrs) node.setAttribute(k, attrs[k]);
+            if (parent) parent.appendChild(node);
+            return node;
+        }
+
+        // 이름 뒤에 붙는 조사. 한글이 아니면 둘 다 적는다
+        function josa(word, withFinal, without) {
+            const code = word.charCodeAt(word.length - 1) - 0xac00;
+            if (!(code >= 0 && code < 11172)) return `${word}${withFinal}(${without})`;
+            return word + (code % 28 ? withFinal : without);
+        }
+
+        // ── 말 모양: 색을 구별하기 어려워도 알아보게 팀마다 무늬가 다르다 ──
+        const SHAPES = [
+            (g) => svg('circle', { r: 6, fill: '#fff' }, g),
+            (g) => svg('rect', { x: -6, y: -6, width: 12, height: 12, rx: 1.5, fill: '#fff' }, g),
+            (g) => svg('path', { d: 'M0-8L7.5 5.5H-7.5Z', fill: '#fff' }, g),
+            (g) => svg('path', { d: 'M0-8.5L2.4-2.8 8.4-2.4 3.8 1.6 5.2 7.6 0 4.3-5.2 7.6-3.8 1.6-8.4-2.4-2.4-2.8Z', fill: '#fff' }, g),
+        ];
+        const color = (k) => `var(--t${k})`;
+        function drawPiece(g, k) {
+            svg('circle', { r: 16.5, fill: color(k), stroke: '#fff', 'stroke-width': 2.5 }, g);
+            SHAPES[k](g);
+        }
+        function teamMark(k) {
+            const s = svg('svg', { viewBox: '-19 -19 38 38', class: 'mark', 'aria-hidden': 'true' });
+            drawPiece(s, k);
+            return s;
+        }
+
+        // ── 소리 ──
+        let audio = null, muted = take(MUTE_KEY) === true;
+        function wakeAudio() {
+            if (muted) return;
+            try {
+                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state === 'suspended') audio.resume();
+            } catch { audio = null; }
+        }
+        function beep(freq, at = 0, len = 0.12, type = 'sine', gain = 0.2) {
+            if (muted || !audio) return;
+            const t = audio.currentTime + at, o = audio.createOscillator(), v = audio.createGain();
+            o.type = type;
+            o.frequency.value = freq;
+            v.gain.setValueAtTime(gain, t);
+            v.gain.exponentialRampToValueAtTime(0.001, t + len);
+            o.connect(v).connect(audio.destination);
+            o.start(t);
+            o.stop(t + len);
+        }
+        // 나무끼리 부딪히는 짧은 소리
+        function clack(at = 0, gain = 0.3) {
+            const f = 850 + Math.random() * 500;
+            beep(f, at, 0.07, 'triangle', gain);
+            beep(f * 2.7, at, 0.03, 'square', gain * 0.25);
+        }
+        const tune = (notes, gap = 0.11) => notes.forEach((f, i) => beep(f, i * gap, 0.22, 'triangle', 0.22));
+        function buzz(pattern) {
+            if ('vibrate' in navigator) try { navigator.vibrate(pattern); } catch { /* 진동이 없는 기기 */ }
+        }
+
+        // ── 시작 화면 ──
+        const cfg = { teams: 2, names: [...TEAM_NAMES], pieces: 4, backdo: true, nak: false, yutCatch: true, manual: false, first: -1 };
+        {
+            const old = take(CFG_KEY);
+            if (old && typeof old === 'object') {
+                if ([2, 3, 4].includes(old.teams)) cfg.teams = old.teams;
+                if ([2, 3, 4].includes(old.pieces)) cfg.pieces = old.pieces;
+                for (const k of ['backdo', 'nak', 'yutCatch', 'manual']) if (typeof old[k] === 'boolean') cfg[k] = old[k];
+                if (Array.isArray(old.names)) old.names.slice(0, 4).forEach((n, i) => { if (typeof n === 'string') cfg.names[i] = n.slice(0, 10); });
+                if (Number.isInteger(old.first) && old.first >= -1 && old.first < cfg.teams) cfg.first = old.first;
+            }
+        }
+        const people = () => Roster.parse($('people').value).slice(0, 40);
+        const membersOf = (k) => people().filter((_, i) => i % cfg.teams === k);
+        const nameOf = (k) => cfg.names[k].trim() || TEAM_NAMES[k];
+
+        // 한 명씩 겨루면 '청팀' 대신 그 사람 이름을 쓴다
+        function teamName(k) {
+            const mine = membersOf(k);
+            return people().length === cfg.teams && nameOf(k) === TEAM_NAMES[k] ? mine[0] : nameOf(k);
+        }
+
+        function seg(id, options, key) {
+            $(id).replaceChildren(...options.map(([value, label]) => {
+                const b = el('button', '', label);
+                b.type = 'button';
+                b.setAttribute('aria-pressed', String(cfg[key] === value));
+                b.onclick = () => {
+                    cfg[key] = value;
+                    if (cfg.first >= cfg.teams) cfg.first = -1;
+                    saveCfg();
+                    drawSetup();
+                    [...$(id).children][options.findIndex(([v]) => v === value)].focus();
+                };
+                return b;
+            }));
+        }
+        const saveCfg = () => put(CFG_KEY, cfg);
+
+        function drawMembers() {
+            [...$('teamList').children].forEach((row, k) => {
+                row.querySelector('.team-people').textContent = membersOf(k).join(', ');
+            });
+            $('shuffle').disabled = people().length < 2;
+            drawFirst();
+        }
+        function drawFirst() {
+            $('first').replaceChildren(new Option('무작위', '-1'), ...Array.from({ length: cfg.teams }, (_, k) => new Option(teamName(k), k)));
+            $('first').value = String(cfg.first);
+        }
+        function drawSetup() {
+            seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']], 'teams');
+            seg('pieces', [[2, '2개'], [3, '3개'], [4, '4개']], 'pieces');
+            seg('manual', [[false, '폰으로'], [true, '진짜 윷으로']], 'manual');
+            $('manualHint').textContent = cfg.manual ? '윷은 직접 던지고, 나온 결과만 눌러 주세요. 폰은 말판이 돼요.' : '화면을 위로 밀거나 버튼을 누르면 윷이 굴러가요.';
+            $('teamList').replaceChildren(...Array.from({ length: cfg.teams }, (_, k) => {
+                const row = el('div', 'team-row');
+                const input = el('input');
+                input.maxLength = 10;
+                input.value = cfg.names[k];
+                input.placeholder = TEAM_NAMES[k];
+                input.setAttribute('aria-label', `${k + 1}번째 팀 이름`);
+                input.oninput = () => { cfg.names[k] = input.value; saveCfg(); drawFirst(); };
+                row.append(teamMark(k), input, el('div', 'team-people'));
+                return row;
+            }));
+            for (const k of ['backdo', 'nak', 'yutCatch']) $(k).checked = cfg[k];
+            drawMembers();
+        }
+        for (const k of ['backdo', 'nak', 'yutCatch']) $(k).onchange = () => { cfg[k] = $(k).checked; saveCfg(); };
+        $('first').onchange = () => { cfg.first = Number($('first').value); saveCfg(); };
+        const roster = Roster.attach({ input: $('people') });
+        $('people').addEventListener('input', drawMembers);
+        $('shuffle').onclick = () => {
+            const list = people();
+            for (let i = list.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [list[i], list[j]] = [list[j], list[i]];
+            }
+            $('people').value = list.join('\n');
+            $('people').dispatchEvent(new Event('input', { bubbles: true }));
+        };
+
+        // ── 놀이 상태 ──
+        let s = null;
+        let busy = false, picked = null, note = '';
+        let undo = [];          // 다음 윷을 던지기 전까지의 이동. 진짜 윷일 때는 누른 결과도 담는다
+        let run = 0;            // 새 판을 열면 앞 판의 움직임을 멈추게 한다
+        const save = () => put(SAVE_KEY, s);
+
+        function show(playing) {
+            document.body.classList.toggle('playing', playing);
+            $('play').hidden = !playing;
+            $('setup').hidden = playing;
+            scrollTo(0, 0);
+        }
+
+        function begin(first = cfg.first) {
+            run++;
+            wakeAudio();
+            const teams = Array.from({ length: cfg.teams }, (_, k) => ({ name: teamName(k), members: membersOf(k) }));
+            const { pieces, backdo, nak, yutCatch, manual } = cfg;
+            s = newGame({ pieces, backdo, nak, yutCatch, manual }, teams, first < 0 ? Math.floor(Math.random() * cfg.teams) : first);
+            if (people().length) roster.remember();
+            enter(`${s.teams[s.cur].name}부터 시작해요`);
+            save();
+        }
+        function enter(message) {
+            undo = [];
+            busy = false;
+            picked = null;
+            note = message;
+            $('shake').hidden = s.cfg.manual || !('DeviceMotionEvent' in window) || !matchMedia('(pointer: coarse)').matches;
+            $('mat').hidden = s.cfg.manual;
+            restSticks([true, false, true, false]);
+            shout('');
+            show(true);
+            draw();
+        }
+        $('start').onclick = () => begin();
+
+        // ── 말판 그리기 ──
+        const LO = 36, HI = 324, STEP = (HI - LO) / 5;
+        function spot(n) {
+            if (n === DONE) return [HI, HI];
+            if (n === 0 || n === HOME) return [HI, HI];
+            if (n <= 5) return [HI, HI - n * STEP];
+            if (n <= 10) return [HI - (n - 5) * STEP, LO];
+            if (n <= 15) return [LO, LO + (n - 10) * STEP];
+            if (n < 20) return [LO + (n - 15) * STEP, HI];
+            const t = n <= 25 ? n - 20 : n <= 27 ? n - 25 : n - 24;   // 꺾은 길은 6등분
+            const d = (HI - LO) * t / 6;
+            return n <= 25 ? [HI - d, LO + d] : [LO + d, LO + d];
+        }
+        const board = $('board');
+        svg('path', { class: 'road', d: `M${LO} ${LO}H${HI}V${HI}H${LO}ZL${HI} ${HI}M${HI} ${LO}L${LO} ${HI}` }, board);
+        for (let n = 1; n <= 29; n++) {
+            const [x, y] = spot(n), big = [5, 10, 15, HOME, CENTER].includes(n);
+            svg('circle', { class: big ? 'spot big' : 'spot', cx: x, cy: y, r: big ? 22 : 13 }, board);
+            const text = { 5: '↙', 10: '↘', 23: '↘', 20: '출발' }[n];
+            if (text) svg('text', { class: 'spot-text', x, y, ...(n === HOME ? {} : { style: 'font-size:20px' }) }, board).textContent = text;
+        }
+        const layer = svg('g', {}, board);
+
+        function pressable(g, label, act) {
+            g.setAttribute('role', 'button');
+            g.setAttribute('tabindex', '0');
+            g.setAttribute('aria-label', label);
+            g.addEventListener('click', act);
+            g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
+        }
+
+        // 한 자리에 모인 말을 한 덩어리로 그린다
+        function drawToken(k, at, count) {
+            const [x, y] = spot(at);
+            const g = svg('g', { class: 'token', 'data-team': k, 'data-at': at }, layer);
+            g.style.transform = `translate(${x}px, ${y}px)`;
+            svg('circle', { r: 25, fill: 'transparent' }, g);
+            svg('circle', { r: 21, class: 'ring' }, g);
+            for (let i = Math.min(count, 4) - 1; i > 0; i--) svg('circle', { r: 16.5, cy: -i * 4, fill: color(k), stroke: '#fff', 'stroke-width': 1.5 }, g);
+            drawPiece(g, k);
+            if (count > 1) {
+                svg('circle', { cx: 15, cy: 13, r: 10, fill: '#111827', stroke: '#fff', 'stroke-width': 1.5 }, g);
+                svg('text', { x: 15, y: 13.5, style: 'font:800 14px var(--font);fill:#fff;text-anchor:middle;dominant-baseline:central' }, g).textContent = count;
+            }
+            return g;
+        }
+
+        function drawBoard(moves) {
+            layer.replaceChildren();
+            const team = s.cur;
+            // 갈 길과 도착 자리
+            for (const m of moves) {
+                const pts = [m.from || HOME, ...m.path].map((n) => spot(n).join(' '));
+                svg('path', { class: 'route', stroke: color(team), d: 'M' + pts.join('L') }, layer);
+            }
+            const goals = Map.groupBy ? Map.groupBy(moves, (m) => m.to) : moves.reduce((map, m) => map.set(m.to, [...(map.get(m.to) || []), m]), new Map());
+            for (const [to, list] of goals) {
+                const [x, y] = spot(to), hit = list[0].catches;
+                const g = svg('g', { class: hit ? 'goal hit' : 'goal', transform: `translate(${x} ${y})` }, layer);
+                svg('circle', { r: 25, stroke: color(team) }, g);
+                pressable(g, goalLabel(list[0]), () => list.length === 1 ? doMove(list[0]) : tell('그 자리로 갈 말을 눌러 주세요'));
+            }
+            // 말
+            s.teams.forEach((t, k) => {
+                const at = new Map();
+                t.pieces.forEach((p) => { if (p.at && p.at !== DONE) at.set(p.at, (at.get(p.at) || 0) + 1); });
+                for (const [n, count] of at) {
+                    const g = drawToken(k, n, count);
+                    const mine = k === team && moves.find((m) => m.from === n);
+                    const onto = moves.filter((m) => m.to === n);
+                    if (mine) {
+                        g.classList.add('can');
+                        pressable(g, `${count > 1 ? `업은 말 ${count}개` : '이 말'} ${YUT_NAMES[mine.val]}만큼 옮기기`, () => doMove(mine));
+                    } else if (onto.length) {
+                        g.classList.add('can');
+                        g.addEventListener('click', () => onto.length === 1 ? doMove(onto[0]) : tell('그 자리로 갈 말을 눌러 주세요'));
+                    }
+                }
+            });
+            // 도착하면 생기는 일
+            for (const [to, list] of goals) {
+                const text = goalTag(list[0]);
+                if (!text) continue;
+                const [x, y] = spot(to), w = text.length * 13 + 14;
+                const cx = Math.min(360 - w / 2 - 3, Math.max(w / 2 + 3, x));
+                const g = svg('g', { class: list[0].catches ? 'tag hit' : 'tag', transform: `translate(${cx} ${y < 60 ? y + 34 : y - 33})` }, layer);
+                svg('rect', { x: -w / 2, y: -10.5, width: w, height: 21, rx: 10.5 }, g);
+                svg('text', { y: 0.5 }, g).textContent = text;
+            }
+        }
+        const goalTag = (m) => m.catches ? '잡기!' : m.to === DONE ? '나기!' : m.joins.length ? '업기' : '';
+        const goalLabel = (m) => `도착할 자리${goalTag(m) ? `, ${goalTag(m)}` : ''}`;
+
+        // ── 윷가락 ──
+        const mat = $('mat');
+        const sticks = Array.from({ length: 4 }, (_, i) => {
+            const node = el('div', 'stick');
+            node.style.left = `${17 + i * 22}%`;
+            const flat = el('div', 'face flat', i === 0 ? '백' : '');
+            const round = el('div', 'face round');
+            for (let j = 0; j < 3; j++) round.append(el('span', '', '✕'));
+            node.append(flat, round);
+            mat.append(node);
+            return node;
+        });
+        const shoutBox = el('div', 'shout');
+        mat.append(shoutBox);
+        function shout(text) {
+            shoutBox.replaceChildren(...(text ? [el('span', '', text)] : []));
+        }
+        const pose = (x, y, z, turn, scale = 1) => `translate(${x}px, ${y}px) rotateZ(${z}deg) rotateY(${turn}deg) scale(${scale})`;
+        function restSticks(flat, out = -1) {
+            sticks.forEach((node, i) => {
+                node.getAnimations?.().forEach((a) => a.cancel());
+                const z = (Math.random() - 0.5) * 60, x = (Math.random() - 0.5) * 14;
+                node.dataset.z = z;
+                node.style.transform = pose(x, i === out ? -96 : (Math.random() - 0.5) * 12, z, flat[i] ? 0 : 180);
+                node.dataset.flat = flat[i];
+            });
+        }
+        async function rollAnimation(flat, out, power) {
+            restSticks(flat, out);
+            const time = calm ? 1 : 850 + power * 350;
+            sticks.forEach((node, i) => {
+                const z = Number(node.dataset.z), face = flat[i] ? 0 : 180, spin = (i % 2 ? 1 : -1) * (180 + power * 260);
+                const turns = 360 * (3 + Math.round(power * 2));
+                node.animate?.([
+                    { transform: pose(0, 130, z - spin, face - turns), offset: 0, easing: 'cubic-bezier(.2,.7,.4,1)' },
+                    { transform: pose((i - 1.5) * -8, -34 - power * 26, z - spin * 0.35, face - turns * 0.4, 1.3), offset: 0.45, easing: 'cubic-bezier(.5,0,.8,.5)' },
+                    { transform: pose((i - 1.5) * 4, 8, z + 8, face, 1), offset: 0.82 },
+                    { transform: node.style.transform, offset: 1 },
+                ], { duration: time, delay: calm ? 0 : i * 35, fill: 'backwards' });
+                clack((time * 0.82 + i * 45) / 1000);
+            });
+            await sleep(time + 130);
+            buzz(25);
+        }
+
+        // ── 던지기 ──
+        const COUNT = { '-1': '한 칸 뒤로', 1: '한 칸', 2: '두 칸', 3: '세 칸', 4: '네 칸', 5: '다섯 칸' };
+        const CHEER = { '-1': '백도!', 0: '낙!', 1: '도', 2: '개', 3: '걸', 4: '윷이요!', 5: '모요!' };
+
+        function afterThrow(result, val, name) {
+            if (val === 0) return result ? `낙! ${name} 차례가 넘어갔어요` : '낙! 이번에 던진 것만 무효예요';
+            if (result === 'stuck') return `백도인데 뒤로 갈 말이 없어요. ${josa(name, '은', '는')} 쉬어요`;
+            return val >= 4 ? `${YUT_NAMES[val]}! 한 번 더 던져요` : '';
+        }
+
+        async function throwYut(power = 0.4) {
+            if (busy || !s || s.over || s.cfg.manual || s.throws < 1 || document.querySelector('.sheet, .rules-overlay:not([hidden])')) return;
+            busy = true;
+            const my = run;
+            wakeAudio();
+            undo = [];
+            const flat = rollSticks();
+            const nak = s.cfg.nak && Math.random() < 0.04 + 0.25 * Math.max(0, power - 0.5) * 2;
+            const val = nak ? 0 : sticksValue(flat, s.cfg.backdo);
+            const name = s.teams[s.cur].name;
+            const result = applyThrow(s, val);
+            save();   // 굴러가는 동안 새로고침해도 나온 결과는 그대로다
+            shout('');
+            $('acts').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+            $('undo').disabled = true;
+            await rollAnimation(flat, nak ? Math.floor(Math.random() * 4) : -1, power);
+            if (my !== run) return;
+            shout(CHEER[val]);
+            if (val >= 4) tune([523, 659, 784]);
+            if (val === 0 || result) { beep(200, 0, 0.3, 'triangle'); await sleep(calm ? 300 : 900); }
+            if (my !== run) return;
+            busy = false;
+            note = afterThrow(result, val, name);
+            picked = null;
+            draw();
+        }
+
+        function enterResult(val) {
+            if (busy) return;
+            wakeAudio();
+            clack();
+            remember();
+            const name = s.teams[s.cur].name;
+            const result = applyThrow(s, val);
+            note = afterThrow(result, val, name);
+            picked = null;
+            save();
+            draw();
+        }
+        function remember() {
+            undo.push({ state: JSON.stringify(s), note });
+            if (undo.length > 30) undo.shift();
+        }
+
+        // 위로 밀어 던지기. 살짝 눌러도 던져진다
+        let grab = null;
+        mat.addEventListener('pointerdown', (e) => { grab = { y: e.clientY, t: e.timeStamp }; try { mat.setPointerCapture(e.pointerId); } catch { /* 없어도 된다 */ } });
+        mat.addEventListener('pointercancel', () => { grab = null; });
+        mat.addEventListener('pointerup', (e) => {
+            if (!grab) return;
+            const up = grab.y - e.clientY, speed = up / Math.max(16, e.timeStamp - grab.t);   // px/ms
+            grab = null;
+            if (up > -15) throwYut(up < 15 ? 0.3 : Math.min(1, Math.max(0.2, speed / 2.2)));
+        });
+
+        // 흔들어 던지기. 폰을 건네다 잘못 던지지 않게, 켠 사람만 쓰고 두 번 연달아 흔들어야 한다
+        let shaking = false, lastJolt = -Infinity, lastThrow = -Infinity;
+        function onMotion(e) {
+            const a = e.accelerationIncludingGravity;
+            if (!a || a.x === null || busy || !s || s.throws < 1) return;
+            const force = Math.abs(Math.hypot(a.x, a.y, a.z) - 9.8);
+            const now = performance.now();
+            if (force < 13 || now - lastThrow < 2500 || now - lastJolt < 120) return;
+            if (now - lastJolt < 700) { lastThrow = now; lastJolt = -Infinity; throwYut(Math.min(1, force / 30)); }
+            else lastJolt = now;
+        }
+        $('shake').onclick = async () => {
+            if (!shaking && typeof DeviceMotionEvent.requestPermission === 'function') {
+                const ok = await DeviceMotionEvent.requestPermission().catch(() => 'denied');
+                if (ok !== 'granted') { gameAlert('흔들기를 쓰려면 동작 센서를 허용해야 해요. 버튼이나 밀기로도 던질 수 있어요.'); return; }
+            }
+            shaking = !shaking;
+            window[shaking ? 'addEventListener' : 'removeEventListener']('devicemotion', onMotion);
+            $('shake').setAttribute('aria-pressed', String(shaking));
+            tell(shaking ? '폰을 두 번 세게 흔들면 던져요' : '흔들기를 껐어요');
+        };
+
+        // ── 옮기기 ──
+        async function doMove(m) {
+            if (busy) return;
+            busy = true;
+            const my = run;
+            wakeAudio();
+            remember();
+            const k = s.cur, mine = s.teams[k].name;
+            const foe = m.catches && { team: m.catches.team, name: s.teams[m.catches.team].name, n: m.catches.pieces.length };
+            const total = m.pieces.length + m.joins.length;
+            const result = applyMove(s, m);
+            save();
+
+            // 갈 길만 지우고 말은 한 칸씩 걷는다
+            layer.querySelectorAll('.route, .goal, .tag').forEach((n) => n.remove());
+            layer.querySelectorAll('.can').forEach((n) => n.classList.remove('can'));
+            $('acts').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+            const token = layer.querySelector(`.token[data-team="${k}"][data-at="${m.from}"]`) || drawToken(k, HOME, 1);
+            layer.appendChild(token);
+            token.getBoundingClientRect();   // 새로 만든 말도 첫 칸부터 움직이게 자리를 먼저 잡는다
+            for (const n of m.path) {
+                if (n === DONE) token.style.opacity = '0';
+                else { const [x, y] = spot(n); token.style.transform = `translate(${x}px, ${y}px)`; }
+                clack(0, 0.16);
+                await sleep(calm ? 40 : 170);
+                if (my !== run) return;
+            }
+            const again = result === null && s.throws > 0;
+            if (foe) {
+                const caught = layer.querySelector(`.token[data-team="${foe.team}"][data-at="${m.to}"]`);
+                if (caught) { caught.style.transform = `translate(${HI}px, ${HI + 60}px)`; caught.style.opacity = '0'; }
+                tune([392, 523, 784], 0.08);
+                buzz([40, 40, 80]);
+                note = `${josa(mine, '이', '가')} ${foe.name} 말${foe.n > 1 ? ` ${foe.n}개` : ''}을 잡았어요!${again ? ' 한 번 더!' : ''}`;
+                await sleep(calm ? 100 : 380);
+            } else if (m.to === DONE) {
+                tune([659, 784, 1047]);
+                note = `${mine} 말${m.pieces.length > 1 ? ` ${m.pieces.length}개` : ''}이 났어요!`;
+            } else if (m.joins.length) {
+                note = `${josa(mine, '이', '가')} 말 ${total}개를 업었어요`;
+            } else note = '';
+            if (my !== run) return;
+            if (result === 'stuck') note = `${note ? `${note} ` : ''}남은 백도는 쓸 말이 없어 버렸어요`;
+            busy = false;
+            picked = null;
+            draw();
+            if (result === 'home') finish(k);
+        }
+
+        $('undo').onclick = () => {
+            if (busy || !undo.length) return;
+            const back = undo.pop();
+            s = JSON.parse(back.state);
+            note = '한 수 물렀어요';
+            picked = null;
+            save();
+            draw();
+        };
+
+        // ── 화면 ──
+        function tell(text) { note = text; drawSay(); }
+
+        function drawSay() {
+            const team = s.teams[s.cur], who = thrower(team);
+            const line = el('span', 'who');
+            line.append(el('b', '', team.name), who && who !== team.name ? ` · ${who}` : '');
+            const todo = s.over ? '놀이가 끝났어요'
+                : s.throws > 0 ? (s.cfg.manual ? '윷을 던지고 나온 것을 눌러 주세요' : '던질 차례예요')
+                    : s.pending.length > 1 ? '쓸 것을 고르고 말을 눌러 주세요' : '움직일 말을 눌러 주세요';
+            $('say').replaceChildren(line, el('small', '', note || todo));
+        }
+
+        function draw() {
+            const team = s.teams[s.cur];
+            $('panel').style.setProperty('--team', color(s.cur));
+            $('teams').replaceChildren(...s.teams.map((t, k) => {
+                const box = el('div', k === s.cur && !s.over ? 'team now' : 'team');
+                box.style.setProperty('--team', color(k));
+                const out = t.pieces.filter((p) => p.at === DONE).length, on = t.pieces.filter((p) => p.at && p.at !== DONE).length;
+                const dots = el('div', 'dots');
+                dots.setAttribute('role', 'img');
+                dots.setAttribute('aria-label', t.rank ? `${t.rank}등` : `난 말 ${out}개, 판 위 ${on}개, 대기 ${t.pieces.length - out - on}개`);
+                if (t.rank) dots.append(el('strong', '', `${t.rank}등`));
+                else t.pieces.forEach((_, i) => dots.append(el('i', i < out ? 'home' : i < out + on ? 'on' : '', i < out ? '★' : '')));
+                box.append(el('b', '', `${['●', '■', '▲', '★'][k]} ${t.name}`), dots);
+                return box;
+            }));
+
+            const moving = !s.over && s.throws === 0;
+            const all = moving ? legalMoves(s) : [];
+            if (!all.some((m) => m.val === picked)) picked = all.length ? all[0].val : null;
+            const moves = all.filter((m) => m.val === picked);
+            drawBoard(moves);
+            drawSay();
+            $('undo').disabled = !undo.length;
+
+            const acts = [];
+            const button = (cls, text, act, sub) => {
+                const b = el('button', cls, text);
+                b.type = 'button';
+                if (sub) b.append(el('small', '', sub));
+                b.onclick = act;
+                acts.push(b);
+                return b;
+            };
+            const picking = s.cfg.manual && s.throws > 0 && !s.over;
+            $('acts').classList.toggle('pick', picking);
+            if (picking) {
+                for (const v of [1, 2, 3, 4, 5, ...(s.cfg.backdo ? [-1] : []), ...(s.cfg.nak ? [0] : [])]) button('', YUT_NAMES[v], () => enterResult(v));
+            }
+            if (!s.over && (moving || !picking)) {
+                for (const v of [...new Set(s.pending)]) {
+                    const n = s.pending.filter((x) => x === v).length;
+                    const chip = button('chip', YUT_NAMES[v] + (n > 1 ? ` ×${n}` : ''), () => { picked = v; draw(); });
+                    chip.disabled = !moving || !all.some((m) => m.val === v);
+                    chip.setAttribute('aria-pressed', String(moving && v === picked));
+                    chip.setAttribute('aria-label', `${YUT_NAMES[v]}, ${COUNT[v]}`);
+                }
+            }
+            if (!s.over && !s.cfg.manual && s.throws > 0) button('main', '윷 던지기', () => throwYut(), s.throws > 1 ? `${s.throws}번 남음` : '');
+            const fresh = moves.find((m) => m.from === 0);
+            if (fresh) button('main', '새 말 올리기', () => doMove(fresh), `${team.pieces.filter((p) => p.at === 0).length}개 남음`);
+            if (s.over) button('main', '결과 보기', () => finish());
+            $('acts').replaceChildren(...acts);
+        }
+
+        // ── 끝 ──
+        function openSheet(build) {
+            document.querySelector('.sheet')?.remove();
+            const sheet = el('div', 'sheet'), box = el('div', 'sheet-box');
+            sheet.setAttribute('role', 'dialog');
+            sheet.setAttribute('aria-modal', 'true');
+            sheet.append(box);
+            const acts = el('div', 'sheet-acts');
+            const add = (label, act, second) => {
+                const b = el('button', second ? 'button button-secondary' : 'button', label);
+                b.type = 'button';
+                b.onclick = () => { if (act() !== false) sheet.remove(); };
+                acts.append(b);
+            };
+            build(box, add);
+            box.append(acts);
+            document.body.append(sheet);
+            acts.querySelector('button')?.focus();
+        }
+
+        // 가장 많이 잡은 사람. 이름을 넣고 했을 때만 나온다
+        function hunters() {
+            const all = s.teams.flatMap((t) => Object.entries(t.catchBy).map(([name, n]) => ({ name, n })));
+            const top = Math.max(0, ...all.map((x) => x.n));
+            return top ? { n: top, names: all.filter((x) => x.n === top).map((x) => x.name) } : null;
+        }
+        const ranked = () => s.teams.map((t, k) => ({ t, k })).sort((a, b) => a.t.rank - b.t.rank);
+        const teamLine = (t) => `잡은 말 ${t.caught}개 · 잡힌 말 ${t.lost}개 · 윷·모 ${t.big}번${s.cfg.nak ? ` · 낙 ${t.naks}번` : ''}`;
+
+        function finish(k) {
+            if (!s.over) {
+                openSheet((box, add) => {
+                    const t = s.teams[k];
+                    box.append(el('h2', '', `🎉 ${t.name} ${t.rank}등!`), el('p', 'lead', `아직 ${alive(s).length}팀이 남았어요. 순위를 끝까지 가릴까요?`));
+                    add('끝까지 하기', () => {});
+                    add('여기서 끝내기', () => { closeOut(s); save(); draw(); finish(); return false; }, true);
+                });
+                return;
+            }
+            tune([523, 659, 784, 1047], 0.14);
+            const list = ranked(), best = hunters();
+            openSheet((box, add) => {
+                box.append(el('h2', '', `🎉 ${list[0].t.name} 승리!`));
+                box.append(el('p', 'lead', best ? `오늘의 사냥꾼은 ${best.names.join(', ')} (${best.n}개 잡음)` : `${s.round}바퀴 만에 끝났어요`));
+                for (const { t, k: i } of list) {
+                    const row = el('div', 'rank');
+                    row.append(el('strong', '', `${t.rank}등`), teamMark(i), el('b', '', t.name), el('small', '', teamLine(t)));
+                    box.append(row);
+                }
+                const last = list.at(-1).k;
+                add(`한 판 더 (${list.at(-1).t.name}부터)`, () => { rematch(last); });
+                add('결과 복사하기', () => { Roster.copyText(resultText()); return false; }, true);
+                if (undo.length) add('마지막 이동 무르기', () => { $('undo').disabled = false; $('undo').click(); }, true);
+                add('팀·규칙 바꾸기', toSetup, true);
+            });
+        }
+        function resultText() {
+            const best = hunters();
+            return ['🎲 윷놀이 결과', ...ranked().map(({ t }) => `${t.rank}등 ${t.name} (${teamLine(t)})`), ...(best ? [`🏹 오늘의 사냥꾼: ${best.names.join(', ')} ${best.n}개`] : [])].join('\n');
+        }
+        // 같은 팀·같은 규칙으로 다시. 새로고침한 뒤에도 되도록 판에 적힌 것을 쓴다
+        function rematch(first) {
+            run++;
+            s = newGame(s.cfg, s.teams, first);
+            enter(`${s.teams[first].name}부터 시작해요`);
+            save();
+        }
+        function toSetup() {
+            run++;
+            busy = false;
+            s = null;
+            try { localStorage.removeItem(SAVE_KEY); } catch { /* 무시 */ }
+            drawSetup();
+            show(false);
+        }
+
+        $('reset').onclick = () => openSheet((box, add) => {
+            box.append(el('h2', '', '새 판을 할까요?'), el('p', 'lead', '지금 하던 판은 사라져요.'));
+            add('계속하기', () => {});
+            add('새 판 하기', toSetup, true);
+        });
+        $('help').onclick = () => document.querySelector('.rules-fab')?.click();
+        const drawSound = () => { $('sound').textContent = muted ? '🔇' : '🔊'; $('sound').setAttribute('aria-pressed', String(!muted)); };
+        $('sound').onclick = () => { muted = !muted; put(MUTE_KEY, muted); drawSound(); wakeAudio(); clack(); };
+
+        // ── 첫 화면 ──
+        drawSound();
+        drawSetup();
+        {
+            const old = take(SAVE_KEY);
+            let ok = false;
+            try { ok = validGame(old) && !old.over; } catch { /* 깨진 저장본 */ }
+            if (ok) { s = old; enter('하던 판을 이어서 해요'); }
+        }
+    </script>
+</body>
+
+</html>
