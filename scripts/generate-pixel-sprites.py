@@ -3,6 +3,7 @@
 
 Outputs:
   - assets/sprites/chrono-lock/     (22 sprites, 16x16 scaled 4x -> 64x64)
+  - assets/sprites/solitary-memory/ (34 sprites, 16x16 / 24x24 / 32x24 scaled 4x)
 """
 import os
 import struct
@@ -10,6 +11,7 @@ import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CHRONO_DIR = os.path.join(ROOT, 'assets', 'sprites', 'chrono-lock')
+SOLITARY_DIR = os.path.join(ROOT, 'assets', 'sprites', 'solitary-memory')
 
 SCALE = 4
 
@@ -568,7 +570,480 @@ def generate_chrono_sprites():
     return count
 
 
+# ==============================================================================
+# SOLITARY MEMORY SPRITES (34 PNGs: Room Objects + Inventory Items)
+# ==============================================================================
+def generate_solitary_sprites():
+    count = 0
+
+    # --- Zone 1: The Ward ---
+    # 1. obj-bed.png (32x24)
+    c = Canvas(32, 24)
+    # legs & metal frame
+    c.rect(2, 16, 2, 6, '#64748b')
+    c.rect(28, 16, 2, 6, '#64748b')
+    c.rect(2, 7, 2, 10, '#94a3b8')   # headboard
+    c.rect(28, 11, 2, 6, '#94a3b8')  # footboard
+    c.rect(3, 15, 26, 3, '#475569')  # rail
+    # mattress & sheets
+    c.rect(4, 10, 24, 5, '#e2e8f0')
+    c.hline(4, 10, 24, '#f8fafc')
+    c.hline(4, 14, 24, '#94a3b8')
+    # pillow
+    c.rect(5, 7, 6, 4, '#f8fafc')
+    c.hline(5, 10, 6, '#cbd5e1')
+    # teal blanket
+    c.rect(12, 9, 16, 6, '#0284c7')
+    c.hline(12, 9, 16, '#38bdf8')
+    c.hline(12, 12, 16, '#0369a1')
+    c.rect(12, 9, 2, 6, '#e2e8f0')  # folded cuff
+    # subtle tucked diary corner under bed!
+    c.rect(15, 19, 5, 3, '#b45309')
+    c.hline(16, 19, 3, '#fbbf24')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-bed.png')); count += 1
+
+    # 2. obj-clock.png (24x24) — digital wall clock frozen at 12:04 with peeking driver
+    c = Canvas(24, 24)
+    c.rect(2, 6, 20, 11, '#27344d')
+    c.rect(3, 7, 18, 9, '#0f172a')
+    c.hline(2, 6, 20, '#64748b')
+    # red digital LED "12:04" (tiny 3x5 digits)
+    # 1
+    c.vline(5, 9, 5, '#f43f5e')
+    # 2
+    c.hline(7, 9, 3, '#f43f5e'); c.set(9, 10, '#f43f5e'); c.hline(7, 11, 3, '#f43f5e'); c.set(7, 12, '#f43f5e'); c.hline(7, 13, 3, '#f43f5e')
+    # :
+    c.set(11, 10, '#fb7185'); c.set(11, 12, '#fb7185')
+    # 0
+    c.hline(13, 9, 3, '#f43f5e'); c.vline(13, 9, 5, '#f43f5e'); c.vline(15, 9, 5, '#f43f5e'); c.hline(13, 13, 3, '#f43f5e')
+    # 4
+    c.vline(17, 9, 3, '#f43f5e'); c.hline(17, 11, 3, '#f43f5e'); c.vline(19, 9, 5, '#f43f5e')
+    # peeking screwdriver tip from behind loose bottom-right corner
+    c.line(18, 17, 20, 21, '#fbbf24')
+    c.set(20, 21, '#e2e8f0')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-clock.png')); count += 1
+
+    # 3. obj-vent-closed.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(3, 5, 18, 14, '#3d4f70')
+    c.rect(5, 7, 14, 10, '#1b2436')
+    for sy in (8, 11, 14):
+        c.hline(6, sy, 12, '#64748b')
+        c.hline(6, sy + 1, 12, '#0f172a')
+    # corner screws
+    for sx, sy in [(4, 6), (19, 6), (4, 17), (19, 17)]:
+        c.set(sx, sy, '#fbbf24')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-vent-closed.png')); count += 1
+
+    # 4. obj-vent-open.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(3, 5, 18, 14, '#3d4f70')
+    c.rect(5, 7, 14, 10, '#070a12')
+    # dangling opened louver cover
+    c.rect(5, 17, 14, 4, '#64748b')
+    c.hline(6, 18, 12, '#94a3b8')
+    # faint cyan sparkle inside
+    c.set(11, 11, '#38bdf8')
+    c.set(12, 12, '#bae6fd')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-vent-open.png')); count += 1
+
+    # 5. obj-iv-stand.png (24x24)
+    c = Canvas(24, 24)
+    # pole
+    c.vline(11, 3, 17, '#94a3b8')
+    c.vline(12, 3, 17, '#e2e8f0')
+    # top hook
+    c.hline(8, 3, 8, '#cbd5e1')
+    c.set(8, 4, '#cbd5e1')
+    c.set(15, 4, '#cbd5e1')
+    # fluid bag
+    c.rect(7, 5, 4, 6, '#7dd3fc')
+    c.rect(7, 8, 4, 3, '#38bdf8')
+    c.set(8, 6, '#e0f2fe')
+    # tube
+    c.line(9, 11, 14, 15, '#94a3b8')
+    # base legs & wheels
+    c.hline(6, 20, 12, '#64748b')
+    c.set(6, 21, '#334155'); c.set(17, 21, '#334155'); c.set(11, 21, '#334155')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-iv-stand.png')); count += 1
+
+    # 6. obj-whiteboard.png (32x24)
+    c = Canvas(32, 24)
+    c.rect(2, 3, 28, 16, '#475569')
+    c.rect(4, 5, 24, 12, '#e2e8f0')
+    c.hline(4, 5, 24, '#f8fafc')
+    # scribbled notes & red mark
+    c.hline(6, 7, 10, '#64748b')
+    c.hline(6, 9, 14, '#94a3b8')
+    c.hline(6, 12, 7, '#64748b')
+    c.rect(20, 7, 5, 4, '#cbd5e1')
+    c.set(22, 8, '#f43f5e')
+    # tray & markers
+    c.rect(3, 19, 26, 2, '#64748b')
+    c.hline(7, 18, 4, '#38bdf8')
+    c.hline(13, 18, 4, '#f43f5e')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-whiteboard.png')); count += 1
+
+    # 7. obj-whiteboard-uv.png (32x24) — glowing purple UV formula revealed!
+    c = Canvas(32, 24)
+    c.rect(2, 2, 28, 17, '#3b2e5a')
+    c.rect(4, 4, 24, 13, '#1e1633')
+    c.hline(4, 4, 24, '#4c1d95')
+    # bright UV glow writing "H+5" (row 5..9)
+    # H (x=6..8)
+    c.vline(6, 5, 5, '#e879f9'); c.hline(6, 7, 3, '#e879f9'); c.vline(8, 5, 5, '#e879f9')
+    # + (x=10..12)
+    c.hline(10, 7, 3, '#a855f7'); c.vline(11, 6, 3, '#a855f7')
+    # 5 (x=14..16)
+    c.hline(14, 5, 3, '#fde047'); c.set(14, 6, '#fde047'); c.hline(14, 7, 3, '#fde047'); c.set(16, 8, '#fde047'); c.hline(14, 9, 3, '#fde047')
+    # bottom line "M×8" (row 11..15)
+    # M (x=6..10)
+    c.vline(6, 11, 5, '#e879f9'); c.set(7, 12, '#e879f9'); c.set(8, 13, '#e879f9'); c.set(9, 12, '#e879f9'); c.vline(10, 11, 5, '#e879f9')
+    # x (x=12..14)
+    c.set(12, 12, '#a855f7'); c.set(14, 12, '#a855f7'); c.set(13, 13, '#a855f7'); c.set(12, 14, '#a855f7'); c.set(14, 14, '#a855f7')
+    # 8 (x=16..18)
+    c.hline(16, 11, 3, '#fde047'); c.set(16, 12, '#fde047'); c.set(18, 12, '#fde047')
+    c.hline(16, 13, 3, '#fde047'); c.set(16, 14, '#fde047'); c.set(18, 14, '#fde047')
+    c.hline(16, 15, 3, '#fde047')
+    # glowing UV sparkle accents
+    c.set(22, 7, '#c084fc'); c.set(23, 8, '#e879f9'); c.set(24, 10, '#a855f7'); c.set(21, 13, '#e879f9')
+    c.rect(3, 19, 26, 2, '#64748b')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-whiteboard-uv.png')); count += 1
+
+    # 8. obj-door-locked.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 2, 16, 20, '#3d4f70')
+    c.rect(6, 4, 12, 18, '#27344d')
+    # reinforced glass window
+    c.rect(8, 6, 8, 5, '#0f172a')
+    c.line(9, 7, 11, 9, '#38bdf8')
+    # keypad with red LED
+    c.rect(14, 13, 3, 4, '#1b2436')
+    c.set(15, 13, '#f43f5e')
+    c.set(15, 15, '#94a3b8')
+    # hazard stripe at bottom
+    for hx in range(6, 18, 4):
+        c.rect(hx, 19, 2, 2, '#fbbf24')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-door-locked.png')); count += 1
+
+    # 9. obj-door-open.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 2, 16, 20, '#3d4f70')
+    c.rect(6, 4, 12, 18, '#0c1b29')
+    # bright corridor glow inside
+    c.rect(8, 6, 8, 16, '#153e59')
+    c.rect(10, 8, 4, 14, '#38bdf8')
+    # green unlocked LED
+    c.rect(15, 12, 2, 2, '#4ade80')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-door-open.png')); count += 1
+
+    # --- Zone 2: Data Center ---
+    # 10. obj-server-off.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 2, 16, 20, '#27344d')
+    c.hline(4, 2, 16, '#3d4f70')
+    for sy in (4, 8, 12, 16):
+        c.rect(6, sy, 12, 3, '#1b2436')
+        c.hline(7, sy + 1, 7, '#334155')
+        c.set(16, sy + 1, '#f43f5e')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-server-off.png')); count += 1
+
+    # 11. obj-server-on.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 2, 16, 20, '#27344d')
+    c.hline(4, 2, 16, '#64748b')
+    for idx, sy in enumerate((4, 8, 12, 16)):
+        c.rect(6, sy, 12, 3, '#1b2436')
+        c.hline(7, sy + 1, 7, '#38bdf8' if idx % 2 == 0 else '#4ade80')
+        c.set(16, sy + 1, '#4ade80')
+    # peeking keycard slot
+    c.rect(8, 19, 6, 2, '#fbbf24')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-server-on.png')); count += 1
+
+    # 12. obj-terminal-off.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 4, 16, 11, '#3d4f70')
+    c.rect(6, 6, 12, 7, '#0f172a')
+    c.set(7, 7, '#334155')
+    # stand & keyboard
+    c.rect(10, 15, 4, 3, '#27344d')
+    c.rect(3, 18, 18, 3, '#475569')
+    c.hline(5, 19, 14, '#64748b')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-terminal-off.png')); count += 1
+
+    # 13. obj-terminal-on.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 4, 16, 11, '#3d4f70')
+    c.rect(6, 6, 12, 7, '#0b2538')
+    # 4 signal color blocks on screen
+    c.rect(7, 7, 4, 2, '#38bdf8')
+    c.rect(12, 7, 5, 2, '#4ade80')
+    c.rect(7, 10, 4, 2, '#fbbf24')
+    c.rect(12, 10, 5, 2, '#f43f5e')
+    c.rect(10, 15, 4, 3, '#27344d')
+    c.rect(3, 18, 18, 3, '#64748b')
+    c.hline(5, 19, 14, '#38bdf8')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-terminal-on.png')); count += 1
+
+    # 14. obj-toolbox-closed.png (24x24)
+    c = Canvas(24, 24)
+    c.hline(9, 7, 6, '#94a3b8')
+    c.vline(9, 7, 3, '#94a3b8'); c.vline(14, 7, 3, '#94a3b8')
+    c.rect(3, 10, 18, 10, '#be123c')
+    c.hline(3, 10, 18, '#fb7185')
+    c.hline(3, 14, 18, '#881337')
+    c.rect(10, 13, 4, 3, '#fbbf24')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-toolbox-closed.png')); count += 1
+
+    # 15. obj-toolbox-open.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(3, 5, 18, 6, '#881337')
+    c.rect(4, 6, 16, 4, '#4c0519')
+    c.rect(3, 11, 18, 9, '#be123c')
+    c.hline(3, 11, 18, '#fb7185')
+    # tools peeking inside
+    c.vline(7, 8, 4, '#94a3b8')
+    c.rect(12, 8, 4, 4, '#fbbf24')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-toolbox-open.png')); count += 1
+
+    # 16. obj-cable-box.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 3, 16, 18, '#475569')
+    c.rect(6, 5, 12, 14, '#1e293b')
+    # warning lightning bolt
+    c.line(13, 7, 10, 11, '#fbbf24')
+    c.hline(10, 11, 4, '#fbbf24')
+    c.line(13, 11, 10, 16, '#fbbf24')
+    # red spark/broken wire
+    c.set(8, 16, '#f43f5e'); c.set(16, 8, '#f43f5e')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-cable-box.png')); count += 1
+
+    # 17. obj-cable-box-fixed.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(4, 3, 16, 18, '#475569')
+    c.rect(6, 5, 12, 14, '#0f291e')
+    c.line(13, 7, 10, 11, '#4ade80')
+    c.hline(10, 11, 4, '#4ade80')
+    c.line(13, 11, 10, 16, '#4ade80')
+    c.rect(15, 6, 2, 2, '#4ade80')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-cable-box-fixed.png')); count += 1
+
+    # 18. obj-core-door-locked.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(3, 2, 18, 20, '#334155')
+    c.rect(5, 4, 14, 18, '#1e293b')
+    # heavy center split seam + vault wheel
+    c.vline(12, 4, 18, INK)
+    c.circle(12, 12, 4, '#64748b', fill=False)
+    c.set(12, 12, '#f43f5e')
+    # card reader
+    c.rect(16, 13, 2, 4, '#0f172a')
+    c.set(17, 13, '#f43f5e')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-core-door-locked.png')); count += 1
+
+    # 19. obj-core-door-open.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(3, 2, 18, 20, '#334155')
+    c.rect(5, 4, 14, 18, '#1a102b')
+    c.rect(7, 5, 10, 17, '#4c1d95')
+    c.rect(9, 7, 6, 15, '#a855f7')
+    c.rect(16, 13, 2, 2, '#4ade80')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-core-door-open.png')); count += 1
+
+    # --- Zone 3: Core Chamber ---
+    # 20. obj-core-idle.png (32x24)
+    c = Canvas(32, 24)
+    # pedestal
+    c.rect(6, 17, 20, 5, '#3d4f70')
+    c.hline(6, 17, 20, '#64748b')
+    # glass housing
+    c.rect(10, 4, 12, 13, '#1e293b')
+    c.circle(16, 10, 4, '#a855f7')
+    c.circle(16, 10, 2, '#e879f9')
+    # 3 dim memory sockets on pedestal
+    for sx in (10, 15, 20):
+        c.rect(sx, 19, 2, 2, '#1b2436')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-core-idle.png')); count += 1
+
+    # 21. obj-core-synced.png (32x24)
+    c = Canvas(32, 24)
+    c.rect(6, 17, 20, 5, '#3d4f70')
+    c.hline(6, 17, 20, '#bae6fd')
+    c.rect(10, 4, 12, 13, '#0f2f47')
+    c.circle(16, 10, 5, '#38bdf8')
+    c.circle(16, 10, 3, '#bae6fd')
+    c.circle(16, 10, 1, '#ffffff')
+    # rays
+    for rx, ry in [(8, 6), (23, 6), (8, 14), (23, 14)]:
+        c.set(rx, ry, '#fde047')
+    # 3 glowing sockets
+    for sx, sc in [(10, '#fbbf24'), (15, '#38bdf8'), (20, '#4ade80')]:
+        c.rect(sx, 19, 2, 2, sc)
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-core-synced.png')); count += 1
+
+    # 22. obj-oscilloscope.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(2, 5, 20, 14, '#3d4f70')
+    c.rect(4, 7, 11, 10, '#052e16')
+    # sine wave pixels
+    wave = [(4, 12), (5, 10), (6, 9), (7, 10), (8, 12), (9, 14), (10, 15), (11, 14), (12, 12), (13, 10), (14, 9)]
+    for wx, wy in wave:
+        c.set(wx, wy, '#4ade80')
+    # knobs
+    c.rect(17, 8, 3, 3, '#94a3b8'); c.set(18, 9, '#fbbf24')
+    c.rect(17, 13, 3, 3, '#94a3b8'); c.set(18, 14, '#38bdf8')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-oscilloscope.png')); count += 1
+
+    # 23. obj-capsule.png (24x24) — cryo stasis pod #077
+    c = Canvas(24, 24)
+    c.rect(6, 2, 12, 3, '#475569')
+    c.rect(6, 19, 12, 3, '#475569')
+    c.rect(7, 5, 10, 14, '#0c4a6e')
+    c.vline(8, 6, 12, '#7dd3fc')  # glass reflection
+    # silhouette inside
+    c.circle(12, 9, 2, '#38bdf8')
+    c.rect(10, 11, 4, 6, '#0284c7')
+    # bubbles
+    c.set(14, 7, '#bae6fd'); c.set(15, 13, '#bae6fd')
+    c.set(12, 20, '#fbbf24')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-capsule.png')); count += 1
+
+    # 24. obj-escape-hatch.png (24x24)
+    c = Canvas(24, 24)
+    c.rect(3, 3, 18, 18, '#3d4f70')
+    c.rect(5, 5, 14, 14, '#15803d')
+    c.rect(7, 7, 10, 10, '#4ade80')
+    c.rect(9, 9, 6, 6, '#dcfce7')
+    # upward arrow
+    c.line(12, 8, 9, 11, '#14532d'); c.line(12, 8, 15, 11, '#14532d'); c.vline(12, 9, 6, '#14532d')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'obj-escape-hatch.png')); count += 1
+
+    # --- Inventory Items (16x16 -> 64x64) ---
+    # 25. item-diary.png
+    from_grid([
+        '................',
+        '..KKKKKKKKKKK...',
+        '..KBBBBBBBBBBK..',
+        '..KBPppppppPBK..',
+        '..KBPxxxxxxPBK..',
+        '..KBPppppppPBK..',
+        '..KBPxxRxxxPBK..',
+        '..KBPppppppPBK..',
+        '..KBPxxxxxxPBK..',
+        '..KBPppppppPBK..',
+        '..KBPxxxxxxPBK..',
+        '..KBBpPPPPPpBK..',
+        '...KKKKKKKKKK...',
+        '................',
+        '................',
+        '................',
+    ], {'K': INK, 'B': '#b45309', 'P': '#f5e6c8', 'p': '#e2cfa8', 'x': '#785a3c', 'R': '#f43f5e'},
+        os.path.join(SOLITARY_DIR, 'item-diary.png')); count += 1
+
+    # 26. item-uv.png (UV flashlight)
+    c = Canvas(16, 16)
+    c.rect(2, 6, 8, 4, '#475569')
+    c.hline(2, 6, 8, '#94a3b8')
+    c.rect(10, 5, 3, 6, '#64748b')
+    c.rect(13, 6, 2, 4, '#e879f9')
+    c.set(14, 5, '#a855f7'); c.set(14, 10, '#a855f7')
+    c.set(5, 7, '#a855f7')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'item-uv.png')); count += 1
+
+    # 27. item-pole.png (IV steel pole)
+    c = Canvas(16, 16)
+    c.line(3, 13, 12, 3, '#94a3b8')
+    c.line(4, 13, 13, 3, '#e2e8f0')
+    c.hline(10, 2, 4, '#cbd5e1')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'item-pole.png')); count += 1
+
+    # 28. item-driver.png (flathead screwdriver)
+    c = Canvas(16, 16)
+    c.rect(3, 9, 4, 4, '#f59e0b')
+    c.set(4, 10, '#fde047')
+    c.line(7, 9, 12, 4, '#e2e8f0')
+    c.set(13, 3, '#94a3b8')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'item-driver.png')); count += 1
+
+    # 29. item-long-driver.png (combined long reach driver)
+    c = Canvas(16, 16)
+    c.line(2, 13, 10, 5, '#94a3b8')
+    c.line(3, 13, 11, 5, '#e2e8f0')
+    # glowing yellow tape binding & tip
+    c.rect(7, 7, 3, 3, '#f59e0b')
+    c.set(8, 8, '#fde047')
+    c.line(11, 4, 13, 2, '#38bdf8')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'item-long-driver.png')); count += 1
+
+    # 30. item-card.png (security keycard)
+    c = Canvas(16, 16)
+    c.rect(2, 4, 12, 8, '#e2e8f0')
+    c.hline(2, 4, 12, '#38bdf8')
+    c.hline(2, 5, 12, '#0284c7')
+    c.rect(4, 8, 3, 2, '#fbbf24')
+    c.hline(9, 8, 3, '#64748b')
+    c.hline(9, 10, 2, '#94a3b8')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'item-card.png')); count += 1
+
+    # 31. item-fuse.png (glowing glass fuse)
+    c = Canvas(16, 16)
+    c.rect(2, 6, 3, 4, '#cbd5e1')
+    c.rect(11, 6, 3, 4, '#cbd5e1')
+    c.rect(5, 6, 6, 4, '#1e293b')
+    c.hline(5, 8, 6, '#fbbf24')
+    c.set(7, 7, '#fde047'); c.set(8, 7, '#fde047')
+    c.outline(INK)
+    c.save(os.path.join(SOLITARY_DIR, 'item-fuse.png')); count += 1
+
+    # 32-34. item-chip1..3.png (glowing memory chips in amber / cyan / green)
+    for idx, (body, hi) in enumerate([('#d97706', '#fde047'), ('#0284c7', '#7dd3fc'), ('#15803d', '#86efac')], 1):
+        c = Canvas(16, 16)
+        # pins
+        for px in (5, 7, 9, 11):
+            c.set(px, 2, '#cbd5e1'); c.set(px, 13, '#cbd5e1')
+        for py in (5, 7, 9, 11):
+            c.set(2, py, '#cbd5e1'); c.set(13, py, '#cbd5e1')
+        c.rect(4, 4, 8, 8, '#1e293b')
+        c.rect(5, 5, 6, 6, body)
+        c.rect(6, 6, 4, 4, hi)
+        c.outline(INK)
+        c.save(os.path.join(SOLITARY_DIR, f'item-chip{idx}.png')); count += 1
+
+    return count
+
 
 if __name__ == '__main__':
     n1 = generate_chrono_sprites()
+    n2 = generate_solitary_sprites()
     print(f'Generated {n1} chrono-lock sprites in {CHRONO_DIR}')
+    print(f'Generated {n2} solitary-memory sprites in {SOLITARY_DIR}')
+    print(f'Total: {n1 + n2} PNG sprites')
