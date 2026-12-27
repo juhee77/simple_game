@@ -1,107 +1,1275 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>빙고 넘버 마스터 - 미니게임 천국</title>
-<meta name="description" content="번호를 뽑고 빙고판을 채우세요">
-<link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
-<link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
-<link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}body{background:var(--bg);font-family:'Pretendard',sans-serif;color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
-.back{position:absolute;top:20px;left:20px;z-index:10}
-h1{font-size:1.8rem;margin:40px 0 10px;background:linear-gradient(135deg,#d86718,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.tabs{display:flex;gap:10px;margin:15px 0}
-.tab{padding:10px 24px;border-radius:30px;cursor:pointer;font-weight:600;border:2px solid var(--line);background:none;color:var(--muted);transition:all .3s}
-.tab.active{background:linear-gradient(135deg,#f97316,#ef4444);color:var(--text);border-color:transparent}
-.panel{display:none;width:90%;max-width:500px}
-.panel.active{display:block}
-.called-num{font-size:6rem;font-weight:900;text-align:center;text-shadow:0 0 40px rgba(249, 115, 22, 0.23);margin:20px 0}
-.called-list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:15px 0}
-.called-tag{padding:6px 14px;border-radius:20px;font-size:.85rem;font-weight:600}
-.called-tag.active{background:rgba(249,115,22,.3);color:#9d4a11}
-.called-tag.used{background:var(--tint-1);color:var(--muted)}
-.btn{background:linear-gradient(135deg,#f97316,#ef4444);border:none;color:var(--text);padding:16px 50px;font-size:1.3rem;font-weight:700;border-radius:50px;cursor:pointer;margin:15px;display:block;margin-left:auto;margin-right:auto}
-.bingo-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:20px 0}
-.bingo-cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:var(--tint-1);border:2px solid var(--line);border-radius:12px;font-size:1.4rem;font-weight:700;cursor:pointer;transition:all .3s}
-.bingo-cell.marked{background:linear-gradient(135deg,rgba(249,115,22,.4),rgba(239,68,68,.4));border-color:#f97316}
-.bingo-cell.free{background:rgba(249,115,22,.2);border-color:#f97316;color:#9d4a11}
-.bingo-count{text-align:center;font-size:1.5rem;font-weight:800;color:#9d4a11;margin:10px 0}
-</style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>모임 빙고 - 미니게임 천국</title>
+    <meta name="description" content="링크 하나로 모두에게 다른 빙고판을 나눠 주는 모임 빙고. 숫자, 단어, 사람 찾기 빙고를 하고 판 번호로 진짜 빙고인지 확인해요.">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --hot: #c2410c;
+            --hot-deep: #7c2d12;
+            --hot-soft: #fff1e6;
+        }
+
+        .game-container { max-width: 560px; }
+
+        [hidden] { display: none !important; }
+
+        .hint, .say, .check, .note { word-break: keep-all; overflow-wrap: anywhere; }
+
+        /* ── 만들기 화면 ── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg);
+            padding: 1.1rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .card h2 { font-size: 1.05rem; margin-bottom: 0.7rem; }
+        .card h3 { font-size: 0.95rem; margin: 1rem 0 0.45rem; }
+        .hint { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-top: 0.5rem; }
+        .hint.bad { color: var(--bad); font-weight: 700; }
+
+        .seg { display: flex; gap: 0.4rem; }
+
+        .seg button, .chips button {
+            min-height: 46px;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface);
+            color: var(--text);
+            font: 700 1rem/1.25 var(--font);
+            cursor: pointer;
+        }
+
+        .seg button { flex: 1; min-width: 0; padding: 0 0.2rem; }
+        .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .chips button { padding: 0 0.9rem; font-size: 0.95rem; }
+
+        .seg button[aria-pressed="true"], .chips button[aria-pressed="true"] {
+            background: var(--hot);
+            border-color: var(--hot);
+            color: #fff;
+        }
+
+        .text {
+            width: 100%;
+            padding: 0.65rem 0.8rem;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface-2);
+            color: var(--text);
+            font: 600 1rem/1.5 var(--font);
+        }
+
+        textarea.text { min-height: 150px; resize: vertical; }
+
+        .check { display: flex; gap: 0.7rem; align-items: center; min-height: 44px; margin-top: 0.8rem; cursor: pointer; font-weight: 600; }
+        .check input { width: 22px; height: 22px; flex: none; accent-color: var(--hot); }
+
+        .plain {
+            min-height: 46px;
+            padding: 0 1rem;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--r-md);
+            background: var(--surface);
+            color: var(--text);
+            font: 700 0.95rem var(--font);
+            cursor: pointer;
+        }
+
+        .go {
+            min-height: 54px;
+            width: 100%;
+            padding: 0 1rem;
+            border: 0;
+            border-radius: var(--r-md);
+            background: var(--hot);
+            color: #fff;
+            font: 800 1.12rem var(--font);
+            cursor: pointer;
+        }
+
+        .go:disabled, .plain:disabled { opacity: 0.45; cursor: default; }
+        .wide { width: 100%; }
+        .resume { display: grid; gap: 0.5rem; }
+        .resume .plain { text-align: left; min-height: 52px; overflow-wrap: anywhere; }
+        .resume small { display: block; font-weight: 500; color: var(--muted); }
+
+        button:focus-visible, .text:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+        /* ── 놀이 화면 ── */
+        body.playing .game-header, body.playing > .rules-fab { display: none; }
+        body.playing { padding-block: 0.6rem calc(1rem + env(safe-area-inset-bottom)); }
+
+        .bar { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.6rem; }
+        .bar .back-button { margin: 0 auto 0 0; padding: 0.55rem 0.9rem; white-space: nowrap; }
+
+        .icon {
+            min-width: 44px;
+            height: 44px;
+            padding: 0 0.7rem;
+            border: 1px solid var(--line);
+            border-radius: var(--r-pill);
+            background: var(--surface);
+            color: var(--text);
+            font: 700 0.95rem var(--font);
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .tabs { margin-bottom: 0.6rem; }
+        .title { font-size: 1.15rem; line-height: 1.35; overflow-wrap: anywhere; }
+        .sub { color: var(--text-2); font-size: 0.92rem; line-height: 1.45; word-break: keep-all; }
+
+        .ball {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 190px;
+            margin-top: 0.6rem;
+            padding: 0.6rem;
+            border: 0;
+            border-radius: var(--r-lg);
+            container-type: inline-size;
+            font-family: var(--font);
+            cursor: pointer;
+        }
+
+        .ball b { line-height: 1.1; font-weight: 900; color: #ffd9a8; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+        .ball.pop b { animation: pop 0.35s ease-out; }
+        @keyframes pop { from { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.08); } }
+        .ball small { margin-top: 0.4rem; font-size: 0.92rem; color: var(--text-2); }
+
+        .last { display: flex; align-items: center; gap: 0.35rem; min-height: 44px; margin: 0.4rem 0; }
+        .last ol { flex: 1; min-width: 0; height: 34px; display: flex; flex-wrap: wrap; gap: 0.6rem 0.35rem; list-style: none; overflow: hidden; }
+        .last li { flex: none; padding: 0.3rem 0.65rem; border-radius: var(--r-pill); background: var(--surface-3); font-weight: 700; font-size: 0.95rem; }
+
+        .timer { height: 5px; margin: 0.5rem 0 0; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+        .timer i { display: block; height: 100%; background: var(--hot); transform-origin: left; }
+        .timer i.run { animation: shrink linear forwards; }
+        @keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+        .auto { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+        .auto > span { flex: none; font-weight: 700; font-size: 0.95rem; }
+        .auto .seg { flex: 1; }
+        .auto .seg button { min-height: 44px; font-size: 0.95rem; }
+        .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.6rem; }
+        .two .plain { padding: 0 0.3rem; }
+        .ball.short { height: 130px; }
+
+        .pool { display: flex; flex-wrap: wrap; gap: 5px; list-style: none; }
+        .pool.num { display: grid; grid-template-columns: repeat(10, 1fr); }
+        .pool > * { border-radius: 9px; font: 700 0.95rem/1.2 var(--font); display: flex; align-items: center; justify-content: center; text-align: center; border: 1px solid transparent; }
+        .pool.num > * { aspect-ratio: 1; }
+        .pool.word > * { padding: 0.45rem 0.65rem; }
+        .pool > .off { background: var(--surface-2); color: var(--muted); border-color: var(--line); }
+        .pool > .on { background: var(--hot); color: #fff; }
+        .pool > .now { background: var(--hot-deep); box-shadow: 0 0 0 3px #fdba74; }
+        .pool > button { cursor: pointer; min-height: 44px; color: var(--text); }
+        .pool.num.pick { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); }
+        .pool > button.off { background: var(--surface); color: var(--text); border-color: var(--line-strong); }
+
+        .wins { list-style: none; display: grid; }
+        .wins li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+        .wins li:first-child { border-top: 0; }
+        .wins span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+        .wins small { display: block; color: var(--text-2); }
+        .wins button { width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 1rem; cursor: pointer; }
+
+        /* 빙고판 */
+        .board { display: grid; gap: 5px; container-type: inline-size; }
+
+        .cell {
+            position: relative;
+            aspect-ratio: 1;
+            min-width: 0;
+            padding: 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--line-strong);
+            border-radius: 12px;
+            background: var(--surface);
+            color: var(--text);
+            font: 800 1rem/1.16 var(--font);
+            text-align: center;
+            word-break: keep-all;
+            overflow-wrap: anywhere;
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .cell span { text-wrap: balance; }
+        /* 이름을 적은 작은 칸은 두 줄까지만. 누르면 다 보인다 */
+        .cell.tight span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+        button.cell { cursor: pointer; }
+        .cell.on { background: var(--hot); border-color: var(--hot); color: #fff; }
+        .cell.line { background: var(--hot-deep); border-color: #fdba74; }
+        .cell.free { background: var(--hot-soft); border-color: var(--hot); color: var(--hot-deep); }
+        .cell.free.line { background: var(--hot-deep); color: #fff; border-color: #fdba74; }
+        .cell em { max-width: 100%; margin-top: 2px; padding: 1px 5px; border-radius: 6px; background: #fff; color: var(--hot-deep); font-style: normal; font-size: max(12px, 3.6cqw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+
+        .calling { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.4rem 0.4rem 0.9rem; margin-bottom: 0.6rem; background: var(--hot-soft); border-radius: var(--r-md); color: var(--hot-deep); }
+        .calling b { flex: 1; min-width: 0; font-size: 1.25rem; overflow-wrap: anywhere; line-height: 1.25; }
+
+        .mine-head { display: flex; align-items: flex-end; gap: 0.6rem; margin-bottom: 0.6rem; }
+        .mine-head > div { flex: 1; min-width: 0; }
+        .card-no { flex: none; text-align: right; font-size: 0.85rem; color: var(--text-2); }
+        .card-no b { display: block; font-size: 1.2rem; color: var(--text); font-variant-numeric: tabular-nums; }
+        .tally { margin: 0.7rem 0 0; }
+
+        /* ── 창 ── */
+        .sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; background: var(--scrim); overflow-y: auto; }
+        .sheet-box { width: 100%; max-width: 430px; max-height: 94dvh; overflow-y: auto; background: var(--surface); border-radius: var(--r-lg); padding: 1.2rem; }
+        .sheet-box h2 { font-size: 1.3rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+        .sheet-box p { line-height: 1.5; color: var(--text-2); word-break: keep-all; overflow-wrap: anywhere; }
+        .stack { display: grid; gap: 0.5rem; margin-top: 0.9rem; }
+        .qr { width: 220px; height: 220px; margin: 0.8rem auto 0; padding: 10px; background: #fff; box-sizing: content-box; }
+        .qr img, .qr canvas { width: 100%; height: 100%; }
+        .digits { text-align: center; font-size: 1.7rem; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+        .verdict { margin: 0.8rem 0; padding: 0.8rem; border-radius: var(--r-md); font-weight: 700; }
+        .sheet-box .verdict.yes { background: var(--ok-soft); color: var(--ok); }
+        .sheet-box .verdict.no { background: var(--bad-soft); color: var(--bad); }
+        .sheet-box .verdict.see { background: var(--accent-soft); color: var(--accent-ink); }
+        .verdict small { display: block; font-weight: 500; font-size: 0.92rem; margin-top: 0.2rem; }
+        .shout { text-align: center; }
+        .shout strong { display: block; margin: 0.3rem 0; font-size: 3rem; font-weight: 900; color: var(--hot); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+        @media (max-width: 360px) {
+            .icon { padding: 0 0.5rem; }
+            .shout strong { font-size: 2.5rem; }
+        }
+
+        @media (min-width: 900px) {
+            body.hosting .game-container { max-width: 1120px; }
+            body.hosting #hostView { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+            body.hosting #hostView .ball { height: clamp(190px, calc(100dvh - 450px), 460px); }
+            body.hosting .pool > * { font-size: 1.15rem; }
+            body.hosting #mineView { max-width: 560px; margin: 0 auto; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ball.pop b { animation: none; }
+        }
+    </style>
 </head>
+
 <body>
-<a href="../index.html" class="back back-button">← 메인</a>
-<h1>🎱 빙고 넘버 마스터</h1>
-<div class="tabs">
-<button class="tab active" onclick="switchTab('host')">호스트 (번호 뽑기)</button>
-<button class="tab" onclick="switchTab('player')">플레이어 (빙고판)</button>
-</div>
-<div class="panel active" id="host-panel">
-<div class="called-num" id="called-num">?</div>
-<button class="btn" id="draw-btn" onclick="drawNumber()">번호 뽑기!</button>
-<p style="text-align:center;color:var(--muted);margin:10px 0">뽑힌 번호 목록</p>
-<div class="called-list" id="called-list"></div>
-</div>
-<div class="panel" id="player-panel">
-<div class="bingo-count">빙고: <span id="bingo-count">0</span>줄</div>
-<div class="bingo-grid" id="bingo-grid"></div>
-<button class="btn" onclick="generateBoard()" style="background:var(--tint-2); color: var(--text)">새 빙고판</button>
-</div>
-<script>
-// sort(()=>Math.random()-.5)는 균등 분포가 아니므로 Fisher-Yates로 섞는다
-function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-let calledNumbers=[],board=[],marked=Array(25).fill(false);marked[12]=true;
-function switchTab(t){document.querySelectorAll('.tab').forEach((el,i)=>{el.classList.toggle('active',i===(t==='host'?0:1))});document.querySelectorAll('.panel').forEach((el,i)=>{el.classList.toggle('active',i===(t==='host'?0:1))})}
-function drawNumber(){
-if(calledNumbers.length>=75)return;
-let n;do{n=Math.floor(Math.random()*75)+1}while(calledNumbers.includes(n));
-calledNumbers.push(n);
-document.getElementById('called-num').textContent=n;
-document.getElementById('called-num').style.animation='none';void document.getElementById('called-num').offsetWidth;document.getElementById('called-num').style.animation='';
-renderCalled();
-}
-function renderCalled(){
-document.getElementById('called-list').innerHTML=calledNumbers.map(n=>`<span class="called-tag active">${n}</span>`).join('');
-}
-function generateBoard(){
-const nums=[];for(let i=1;i<=75;i++)nums.push(i);
-board=shuffleArray(nums).slice(0,25);board[12]=0;
-marked=Array(25).fill(false);marked[12]=true;
-renderBoard();
-}
-function renderBoard(){
-const grid=document.getElementById('bingo-grid');
-grid.innerHTML=board.map((n,i)=>{
-if(i===12)return`<div class="bingo-cell free">FREE</div>`;
-return`<div class="bingo-cell ${marked[i]?'marked':''}" onclick="toggleCell(${i})">${n}</div>`;
-}).join('');
-countBingo();
-}
-function toggleCell(i){marked[i]=!marked[i];renderBoard()}
-function countBingo(){
-const lines=[[0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],[0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],[0,6,12,18,24],[4,8,12,16,20]];
-let cnt=0;lines.forEach(l=>{if(l.every(i=>marked[i]))cnt++});
-document.getElementById('bingo-count').textContent=cnt;
-}
-generateBoard();
-</script>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">모임 빙고</h1>
+            <p class="game-description">링크 하나로 모두에게 다른 빙고판을 나눠 줘요</p>
+        </header>
+
+        <main id="setup" hidden>
+            <section class="card resume" id="resume" hidden></section>
+
+            <section class="card">
+                <h2>어떤 빙고를 할까요?</h2>
+                <div class="seg" id="type" role="group" aria-label="빙고 종류"></div>
+                <p class="hint" id="typeHint"></p>
+            </section>
+
+            <section class="card" id="rangeCard">
+                <h2>숫자는 몇까지?</h2>
+                <div class="seg" id="range" role="group" aria-label="숫자 범위"></div>
+            </section>
+
+            <section class="card" id="wordCard">
+                <h2>주제와 내용</h2>
+                <div class="chips" id="presets" role="group" aria-label="바로 쓰는 주제"></div>
+                <h3><label for="title">주제</label></h3>
+                <input class="text" id="title" maxlength="20" placeholder="예: 우리 팀 이름 빙고" autocomplete="off">
+                <h3><label for="words" id="wordsLabel">단어</label></h3>
+                <textarea class="text" id="words" placeholder="줄바꿈이나 쉼표로 나눠 적어 주세요"></textarea>
+                <p class="hint" id="wordsHint" aria-live="polite"></p>
+            </section>
+
+            <section class="card">
+                <h2>판 크기</h2>
+                <div class="seg" id="size" role="group" aria-label="판 크기"></div>
+                <label class="check" id="freeRow"><input type="checkbox" id="free">가운데는 무료 칸</label>
+                <h3>몇 줄이면 빙고예요?</h3>
+                <div class="seg" id="goal" role="group" aria-label="빙고 줄 수"></div>
+                <p class="hint" id="usual"></p>
+                <div id="callerBox">
+                    <h3>누가 불러요?</h3>
+                    <div class="seg" id="caller" role="group" aria-label="부르는 방법"></div>
+                    <p class="hint" id="callerHint"></p>
+                </div>
+            </section>
+
+            <div class="start-sticky"><button type="button" class="go" id="start">판 만들기</button></div>
+        </main>
+
+        <main id="play" hidden>
+            <div class="bar">
+                <a href="../index.html" class="back-button">← 메인</a>
+                <button type="button" class="icon" id="sound" aria-label="소리">🔊</button>
+                <button type="button" class="icon" id="help" aria-label="게임 규칙 보기">?</button>
+                <button type="button" class="icon" id="next">다음 판</button>
+            </div>
+            <div class="seg tabs" id="tabs" role="group" aria-label="화면 고르기"></div>
+            <div id="hostView" hidden></div>
+            <div id="mineView" hidden></div>
+        </main>
+    </div>
+
     <script type="application/json" id="game-rules">
 {
- "title": "빙고 넘버 마스터",
- "goal": "뽑힌 번호로 빙고판의 한 줄을 먼저 완성하세요.",
+ "title": "모임 빙고",
+ "players": "2~30명",
+ "time": "10~20분",
+ "goal": "부른 것을 내 판에서 찾아 표시하고, 정한 줄 수를 먼저 채우면 빙고입니다.",
  "steps": [
-  "게임을 시작하면 5x5 빙고판이 무작위로 만들어집니다(가운데는 무료 칸).",
-  "진행자가 번호 뽑기를 누르면 1~75 중 하나가 공개됩니다.",
-  "내 판에 그 번호가 있으면 칸을 눌러 표시합니다.",
-  "가로·세로·대각선 중 한 줄을 먼저 완성하면 빙고입니다."
+  "한 사람이 진행자가 되어 숫자, 단어, 사람 찾기 중 하나를 고르고 판을 만듭니다.",
+  "단톡방에 링크를 보내거나 QR을 보여 줍니다. 링크를 열면 저마다 다른 판을 받습니다.",
+  "진행자가 하나씩 뽑으면 폰이 크게 보여 주고 읽어 줍니다. 내 판에 있으면 눌러서 표시합니다.",
+  "정한 줄 수를 채우면 빙고를 외치고 판 번호 여섯 자리를 불러 줍니다.",
+  "진행자가 '빙고 확인'에 판 번호를 넣으면 진짜 빙고인지 바로 나옵니다."
  ],
  "tips": [
-  "여러 명이 각자 기기로 열면 각자 다른 판을 받습니다."
- ],
- "players": "2~30인",
- "time": "약 10분"
+  "사람 찾기 빙고는 돌아다니며 칸에 맞는 사람을 찾아 이름을 적습니다. 한 사람은 한 칸에만 적어야 더 재미있습니다.",
+  "돌아가며 부르기를 고르면 차례인 사람이 부른 것을 진행자가 목록에서 누릅니다.",
+  "다음 판도 같은 링크로 합니다. 모두 '다음 판'을 눌러 새 판을 받으세요.",
+  "새로고침하거나 나갔다 와도 판과 표시가 그대로 이어집니다."
+ ]
 }
-</script>
+    </script>
+
+    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script>
+        // 바로 쓰는 주제. 링크에는 key만 담기므로 이미 있는 주제의 단어를 고치거나 순서를 바꾸면
+        // 전에 나눠 준 판이 달라진다. 바꾸고 싶으면 key를 새로 지을 것.
+        const words = (text) => text.trim().split(/\s*[,\n]\s*/);
+        const PRESETS = [
+            { key: 'yearend1', type: 'w', title: '연말·새해', items: words(`건배, 떡국, 세뱃돈, 제야의 종, 해돋이, 새해 다짐, 케이크, 선물 교환, 단체 사진, 노래방, 2차, 막차
+                대리운전, 숙취, 송년회, 신년회, 달력, 다이어리, 첫눈, 눈사람, 붕어빵, 군고구마, 귤, 핫초코
+                목도리, 장갑, 패딩, 캐럴, 트리, 산타, 카운트다운, 불꽃놀이, 복권, 연말정산, 보너스, 작심삼일`) },
+            { key: 'seol1', type: 'w', title: '설날', items: words(`세배, 세뱃돈, 떡국, 만두, 한복, 윷놀이, 연날리기, 제기차기, 귀성길, 휴게소, 고속도로, 차례상
+                전, 잡채, 식혜, 수정과, 한과, 약과, 갈비찜, 나물, 곶감, 밤, 대추, 큰집
+                할머니, 할아버지, 사촌, 조카, 덕담, 복주머니, 까치, 널뛰기, 팽이치기, 용돈, 기차표, 낮잠`) },
+            { key: 'trip1', type: 'w', title: '국내 여행지', items: words(`서울, 강릉, 속초, 춘천, 양양, 평창, 인천, 수원, 가평, 파주, 대전, 공주
+                부여, 태안, 단양, 충주, 전주, 군산, 여수, 순천, 목포, 담양, 부산, 대구
+                경주, 포항, 안동, 통영, 거제, 남해, 울산, 진주, 제주, 울릉도, 독도, 보령`) },
+            { key: 'food1', type: 'w', title: '회식 메뉴', items: words(`삼겹살, 치킨, 피자, 족발, 보쌈, 곱창, 회, 초밥, 떡볶이, 순대, 김밥, 라면
+                짜장면, 짬뽕, 탕수육, 마라탕, 양꼬치, 훠궈, 쌀국수, 파스타, 스테이크, 햄버거, 돈가스, 카레
+                냉면, 칼국수, 만두, 국밥, 감자탕, 부대찌개, 닭갈비, 아귀찜, 조개구이, 빈대떡, 비빔밥, 제육볶음`) },
+            { key: 'find-yearend1', type: 'f', title: '송년회·신년회', items: words(`올해 이사했다, 여행을 세 번 넘게 갔다, 새 취미가 생겼다, 올해 직장을 옮겼다, 운동을 꾸준히 했다, 자격증을 땄다
+                첫 해외여행을 했다, 다이어트에 성공했다, 책을 열 권 읽었다, 콘서트에 갔다, 머리를 확 바꿨다, 휴대폰을 바꿨다
+                휴대폰 액정을 깼다, 요리가 늘었다, 해돋이를 봤다, 캠핑을 갔다, 밤새 놀아 봤다, 막차를 놓쳤다
+                지갑을 잃어버렸다, 감기에 걸렸다, 드라마를 정주행했다, 야구장에 갔다, 바다에 들어갔다, 스키를 탔다
+                복권에 당첨됐다, 새해 다짐을 지켰다, 새 친구를 사귀었다, 김장을 했다, 등산을 했다, 시험을 봤다
+                일기를 썼다, 식물을 키웠다, 봉사활동을 했다, 가계부를 썼다, 악기를 배웠다, 지각한 적 없다`) },
+            { key: 'find-first1', type: 'f', title: '처음 만난 사이', items: words(`나와 생일 달이 같다, 나와 혈액형이 같다, 나와 같은 동네 산다, 형제가 셋 이상이다, 외동이다, 왼손잡이다
+                안경을 썼다, 커피를 안 마신다, 민트초코를 좋아한다, 고수를 먹는다, 매운 걸 잘 먹는다, 아침에 일찍 일어난다
+                고양이를 키운다, 강아지를 키운다, 악기를 다룬다, 외국어를 잘한다, 수영을 할 줄 안다, 자전거를 자주 탄다
+                노래를 잘한다, 춤을 배워 봤다, 번지점프를 해 봤다, 헌혈을 해 봤다, 방송에 나와 봤다, 한라산에 올라가 봤다
+                제주에서 살아 봤다, 외국에서 살아 봤다, 이름이 외자다, 보드게임을 좋아한다, 공포 영화를 잘 본다, 비행기를 놓쳐 봤다
+                유명인을 만나 봤다, 손재주가 좋다, 잠이 많다, 집에 식물이 있다, 요리를 좋아한다, 혼자 여행해 봤다`) },
+            { key: 'find-family1', type: 'f', title: '가족·친척 모임', items: words(`올해 키가 컸다, 전을 부쳤다, 세 시간 넘게 왔다, 사투리를 쓴다, 세뱃돈을 준비했다, 윷을 잘 던진다
+                오늘 낮잠을 잤다, 설거지를 했다, 떡국을 두 그릇 먹었다, 용돈을 받았다, 할머니를 닮았다, 할아버지를 닮았다
+                식혜를 좋아한다, 만두를 빚을 줄 안다, 송편을 빚을 줄 안다, 한복이 있다, 새해에 졸업한다, 새해에 입학한다
+                안경을 썼다, 왼손잡이다, 강아지를 좋아한다, 노래를 잘한다, 막내다, 맏이다
+                방학이 있다, 텃밭을 가꾼다, 트로트를 좋아한다, 휴대폰 게임을 한다, 바둑을 둘 줄 안다, 뜨개질을 할 줄 안다
+                새벽에 일어났다, 단것을 좋아한다, 기차를 타고 왔다, 김치를 담글 줄 안다, 사진 찍기를 좋아한다, 화투를 칠 줄 안다`) },
+        ];
+
+        // ── 빙고 규칙 ──
+        // 서버 없이 폰마다 다른 판을 나눠 주는 방법:
+        //   링크에는 '묶음'(종류·크기·단어·씨앗)만 담고, 폰은 저마다 여섯 자리 판 번호를 뽑는다.
+        //   판은 묶음과 판 번호로 정해지므로, 진행자 폰도 판 번호만 있으면 똑같은 판을 그려 확인할 수 있다.
+        const FREE = -1;
+        const MAX_ITEMS = 80, MAX_WORD = 16, MAX_TITLE = 20;
+
+        function hash32(text) {
+            let h = 2166136261;
+            for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+            h = Math.imul(h ^ (h >>> 16), 2246822507);
+            h = Math.imul(h ^ (h >>> 13), 3266489909);
+            return (h ^ (h >>> 16)) >>> 0;
+        }
+
+        // mulberry32. 정수 계산만 써서 어느 폰에서나 같은 순서가 나온다
+        function seeded(seed) {
+            let a = seed >>> 0;
+            return () => {
+                a = (a + 0x6D2B79F5) >>> 0;
+                let t = Math.imul(a ^ (a >>> 15), a | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function shuffled(list, rnd) {
+            const a = [...list];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(rnd() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        // 링크를 짧게: 한글 한 글자를 14비트로 적는다 (UTF-8은 24비트). 그 밖의 글자는 14비트 + 16비트
+        const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        const HANGUL = 0xAC00, SYLLABLES = 11172, ESCAPE = 16383;
+
+        function packText(text) {
+            let bits = '';
+            const put = (v, n) => { bits += v.toString(2).padStart(n, '0'); };
+            for (let i = 0; i < text.length; i++) {
+                const c = text.charCodeAt(i);
+                if (c >= HANGUL && c < HANGUL + SYLLABLES) put(c - HANGUL, 14);
+                else if (c < 128) put(SYLLABLES + c, 14);
+                else { put(ESCAPE, 14); put(c, 16); }
+            }
+            let out = '';
+            for (let i = 0; i < bits.length; i += 6) out += B64[parseInt(bits.slice(i, i + 6).padEnd(6, '0'), 2)];
+            return out;
+        }
+
+        function unpackText(code) {
+            let bits = '';
+            for (const ch of code) bits += B64.indexOf(ch).toString(2).padStart(6, '0');
+            let out = '', i = 0;
+            const take = (n) => { const v = parseInt(bits.slice(i, i + n), 2); i += n; return v; };
+            while (bits.length - i >= 14) {
+                const v = take(14);
+                if (v === ESCAPE) { if (bits.length - i < 16) break; out += String.fromCharCode(take(16)); }
+                else out += String.fromCharCode(v < SYLLABLES ? HANGUL + v : v - SYLLABLES);
+            }
+            return out;
+        }
+
+        // 줄바꿈·쉼표로 나누고, 같은 말은 하나만 남긴다
+        function parseWords(text) {
+            const seen = new Set();
+            return String(text ?? '').split(/[,，\n\r\t]+/)
+                .map((s) => s.replace(/\s+/g, ' ').trim().slice(0, MAX_WORD).trim())
+                .filter((s) => s && !seen.has(s) && seen.add(s))
+                .slice(0, MAX_ITEMS);
+        }
+
+        const cellsNeeded = (size, free) => size * size - (free && size % 2 ? 1 : 0);
+
+        // 묶음 → 링크에 담을 글자. 마지막 네 글자는 링크가 잘렸는지 보는 확인용이다
+        function encodePack({ type, size, free, goal, seed, range, preset, title, items }) {
+            const body = type === 'n' ? `n${range}`
+                : preset ? `p${preset}`
+                : `t${packText([title, ...items].join('\n'))}`;
+            const head = `1${type}${size}${free && size % 2 ? 1 : 0}${goal}.${seed}.${body}`;
+            return `${head}.${checkOf(head)}`;
+        }
+
+        const checkOf = (text) => (hash32(text) % 1679616).toString(36).padStart(4, '0');
+
+        // 링크 글자 → 묶음. 조금이라도 이상하면 null
+        function decodePack(code) {
+            const m = /^(1([nwf])([345])([01])([1-5])\.([0-9a-z]{4,8})\.([npt])([\w-]+))\.([0-9a-z]{4})$/.exec(String(code));
+            if (!m || checkOf(m[1]) !== m[9]) return null;
+            const [, , type, s, f, g, seed, kind, rest] = m;
+            const size = +s, free = f === '1', goal = +g;
+            let title, items;
+            if (type === 'n') {
+                const range = kind === 'n' && /^\d{1,2}$/.test(rest) ? +rest : 0;
+                title = `숫자 빙고 1~${range}`;
+                items = Array.from({ length: range }, (_, i) => String(i + 1));
+            } else if (kind === 'p') {
+                const p = PRESETS.find((x) => x.key === rest && x.type === type);
+                if (!p) return null;
+                ({ title, items } = p);
+            } else if (kind === 't') {
+                const [head, ...words] = unpackText(rest).split('\n');
+                title = head.slice(0, MAX_TITLE);
+                items = parseWords(words.join('\n'));
+            } else return null;
+            if ((free && !(size % 2)) || items.length < cellsNeeded(size, free) || items.length > MAX_ITEMS) return null;
+            return { code: String(code), type, size, free, goal, title: title || '빙고', items };
+        }
+
+        // 판 번호로 판 만들기. 칸마다 items의 번째 수, 무료 칸은 -1
+        function makeCard(pack, no) {
+            const picks = shuffled(pack.items.map((_, i) => i), seeded(hash32(`${pack.code}#${no}`)));
+            const cells = picks.slice(0, cellsNeeded(pack.size, pack.free));
+            if (pack.free) cells.splice((pack.size * pack.size - 1) / 2, 0, FREE);
+            return cells;
+        }
+
+        function lineList(size) {
+            const at = Array.from({ length: size }, (_, i) => i);
+            return [
+                ...at.map((r) => at.map((c) => r * size + c)),
+                ...at.map((c) => at.map((r) => r * size + c)),
+                at.map((i) => i * size + i),
+                at.map((i) => i * size + size - 1 - i),
+            ];
+        }
+
+        const doneLines = (size, isOn) => lineList(size).filter((line) => line.every(isOn));
+
+        // 부른 순서로 판을 따져 본다. reachedAt은 goal번째 줄이 완성된 때(몇 번째로 부른 것인지), 아직이면 Infinity
+        function checkCard(pack, no, called) {
+            const cells = makeCard(pack, no);
+            const when = cells.map((item) => {
+                if (item === FREE) return 0;
+                const i = called.indexOf(item);
+                return i < 0 ? Infinity : i + 1;
+            });
+            const times = lineList(pack.size).map((line) => Math.max(...line.map((i) => when[i]))).sort((a, b) => a - b);
+            return {
+                cells,
+                on: when.map((t) => t < Infinity),
+                lines: doneLines(pack.size, (i) => when[i] < Infinity),
+                reachedAt: times[pack.goal - 1],
+            };
+        }
+
+        // 여럿이 할 때 몇 번쯤 불러야 첫 빙고가 나오는지 (200판을 미리 해 본 가운데값)
+        function usualCalls(pack, players = 10, games = 200) {
+            const rnd = seeded(20261227);
+            const all = pack.items.map((_, i) => i), need = cellsNeeded(pack.size, pack.free), lines = lineList(pack.size);
+            const mid = pack.free ? (pack.size * pack.size - 1) / 2 : -1;
+            const firsts = [];
+            for (let k = 0; k < games; k++) {
+                let first = Infinity;
+                for (let p = 0; p < players; p++) {
+                    // 부르는 순서를 고정하고 판만 섞으면 판을 고정하고 순서를 섞은 것과 같다
+                    const when = shuffled(all, rnd).slice(0, need).map((i) => i + 1);
+                    if (mid >= 0) when.splice(mid, 0, 0);
+                    const times = lines.map((l) => Math.max(...l.map((i) => when[i]))).sort((a, b) => a - b);
+                    first = Math.min(first, times[pack.goal - 1]);
+                }
+                firsts.push(first);
+            }
+            return firsts.sort((a, b) => a - b)[games >> 1];
+        }
+
+        // 저장해 둔 진행 상황이 쓸 수 있는 것인지
+        function validHost(h) {
+            const pack = h && decodePack(h.code);
+            if (!pack || !Array.isArray(h.called) || !Array.isArray(h.winners)) return null;
+            const ok = h.called.every((i) => Number.isInteger(i) && i >= 0 && i < pack.items.length) && new Set(h.called).size === h.called.length;
+            return ok ? pack : null;
+        }
+
+        const validNo = (no) => Number.isInteger(no) && no >= 100000 && no <= 999999;
+
+        // 숫자를 한 글자씩 또렷하게 읽도록 한글로 (그냥 25번이라고 쓰면 '스물다섯 번'으로 읽는 폰이 있다)
+        function sino(n) {
+            const d = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+            const ten = Math.floor(n / 10);
+            return (ten ? (ten > 1 ? d[ten] : '') + '십' : '') + d[n % 10];
+        }
+        // ── 빙고 규칙 끝 ──
+
+        // ── 저장과 도구 ──
+        const $ = (id) => document.getElementById(id);
+        const HOST_KEY = 'bingo:host:v1', CARDS_KEY = 'bingo:cards:v1', CFG_KEY = 'bingo:cfg', MUTE_KEY = 'bingo:mute';
+        const KEEP_CARDS = 6, CARD_DAYS = 3;
+        const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+        const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장 실패는 무시 */ } };
+        const drop = (key) => { try { localStorage.removeItem(key); } catch { /* 무시 */ } };
+        const showNo = (no) => `${String(no).slice(0, 3)} ${String(no).slice(3)}`;
+
+        function el(tag, props = {}, ...kids) {
+            const node = document.createElement(tag);
+            if (tag === 'button') node.type = 'button';
+            for (const [k, v] of Object.entries(props)) {
+                if (k === 'class') node.className = v;
+                else if (k.startsWith('aria-') || k === 'role') node.setAttribute(k, v);
+                else node[k] = v;
+            }
+            node.append(...kids.filter((x) => x !== null && x !== undefined && x !== false));
+            return node;
+        }
+
+        function randomInt(n) {
+            const a = new Uint32Array(1);
+            crypto.getRandomValues(a);
+            return Math.floor(a[0] / 4294967296 * n);
+        }
+        const newNo = () => 100000 + randomInt(900000);
+
+        // 고르는 버튼 줄. options: [값, 글자]
+        function segment(box, options, value, onPick) {
+            box.replaceChildren(...options.map(([v, label]) => el('button', {
+                textContent: label, 'aria-pressed': String(v === value),
+                onclick: () => {
+                    onPick(v);
+                    [...box.children].find((b) => b.textContent === label)?.focus({ preventScroll: true });
+                },
+            })));
+        }
+
+        // 칸에 꽉 차되 넘치지 않는 글자 크기. 너비와 높이, 결과 모두 같은 단위
+        function fitFont(text, w, h, max) {
+            const widthOf = (s) => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 128 ? 0.62 : 0.95), 0);
+            for (let f = max; f > w * 0.12; f *= 0.94) {
+                const room = w / f;
+                let lines = 1, used = 0, broken = false;
+                for (const word of text.split(' ')) {
+                    const len = widthOf(word);
+                    if (used && used + 0.3 + len > room) { lines++; used = 0; }
+                    if (len > room) { broken = true; lines += Math.ceil(len / Math.max(1, Math.floor(room))) - 1; used = room; }
+                    else used += (used ? 0.3 : 0) + len;
+                }
+                // 낱말을 끊거나 세 줄이 되는 건 글자가 너무 작아질 때만
+                if (lines * f * 1.18 <= h && (!broken || f < w * 0.26) && (lines < 3 || f < w * 0.18)) return f;
+            }
+            return w * 0.12;
+        }
+
+        // 한 줄에 안 들어가는 낱말은 '카운트다/운'이 아니라 '카운트/다운'처럼 고르게 끊기도록 끊을 자리를 넣는다
+        function softBreaks(text, w, f) {
+            const room = Math.max(1, Math.floor(w / f / 0.95));
+            return text.split(' ').map((word) => {
+                const c = [...word];
+                if (/[ -~]/.test(word) || c.length <= room) return word;
+                const step = Math.ceil(c.length / Math.ceil(c.length / room));
+                return c.map((ch, i) => (i && i % step === 0 ? `\u200B${ch}` : ch)).join('');
+            }).join(' ');
+        }
+
+        // ── 소리 ──
+        let muted = load(MUTE_KEY) === true;
+        let audio = null;
+        const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+
+        function tone(freqs, gap = 0.11) {
+            if (muted) return;
+            try {
+                audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state === 'suspended') audio.resume();
+                freqs.forEach((f, i) => {
+                    const t = audio.currentTime + i * gap, o = audio.createOscillator(), g = audio.createGain();
+                    o.type = 'triangle';
+                    o.frequency.value = f;
+                    g.gain.setValueAtTime(0.0001, t);
+                    g.gain.exponentialRampToValueAtTime(0.25, t + 0.015);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+                    o.connect(g).connect(audio.destination);
+                    o.start(t);
+                    o.stop(t + 0.3);
+                });
+            } catch { /* 소리를 못 내도 게임은 된다 */ }
+        }
+
+        function speak(pack, item) {
+            if (muted || !canSpeak) return;
+            try {
+                speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(pack.type === 'n' ? `${sino(item + 1)}번` : pack.items[item]);
+                u.lang = 'ko-KR';
+                u.rate = 0.95;
+                speechSynthesis.speak(u);
+            } catch { /* 무시 */ }
+        }
+
+        const buzz = (p) => { try { if ('vibrate' in navigator) navigator.vibrate(p); } catch { /* 무시 */ } };
+
+        // ── 창 ──
+        function openSheet(label, build) {
+            const opener = document.activeElement;
+            const box = el('div', { class: 'sheet-box' });
+            const overlay = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, box);
+            const close = () => {
+                document.removeEventListener('keydown', onKey);
+                overlay.remove();
+                if (opener?.isConnected) opener.focus({ preventScroll: true });
+            };
+            const onKey = (e) => { if (e.key === 'Escape' && document.body.lastElementChild === overlay) close(); };
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+            document.addEventListener('keydown', onKey);
+            build(box, close);
+            document.body.append(overlay);
+            (box.querySelector('[data-focus]') || box.querySelector('button'))?.focus({ preventScroll: true });
+        }
+
+        const closeButton = (close, text = '닫기') => el('button', { class: 'plain wide', textContent: text, onclick: close });
+
+        // ── 만들기 화면 ──
+        const TYPES = [['n', '숫자'], ['w', '단어'], ['f', '사람 찾기']];
+        const TYPE_HINT = {
+            n: '폰이 숫자를 뽑아 읽어 주면 내 판에서 찾아 표시해요.',
+            w: '노래 제목, 우리 멤버, 여행지처럼 정한 주제로 해요.',
+            f: '돌아다니며 칸에 맞는 사람을 찾아 이름을 적어요. 처음 만난 자리에 좋아요.',
+        };
+        const RANGES = { 3: [9, 15, 25], 4: [16, 30, 50], 5: [25, 50, 75] };
+        const cfg = { type: 'n', size: 5, free: true, goal: 3, range: 50, caller: 'draw', w: { key: 'yearend1' }, f: { key: 'find-yearend1' } };
+
+        function loadCfg() {
+            const c = load(CFG_KEY);
+            if (!c || typeof c !== 'object') return;
+            if (TYPE_HINT[c.type]) cfg.type = c.type;
+            if (RANGES[c.size]) cfg.size = c.size;
+            if ([1, 2, 3, 4, 5].includes(c.goal)) cfg.goal = c.goal;
+            if (RANGES[cfg.size].includes(c.range)) cfg.range = c.range; else cfg.range = RANGES[cfg.size][1];
+            if (c.caller === 'turn') cfg.caller = 'turn';
+            cfg.free = c.free !== false;
+            for (const t of ['w', 'f']) {
+                const x = c[t];
+                if (PRESETS.some((p) => p.type === t && p.key === x?.key)) cfg[t] = { key: x.key };
+                else if (typeof x?.title === 'string' && typeof x?.text === 'string') cfg[t] = { title: x.title.slice(0, MAX_TITLE), text: x.text.slice(0, 3000) };
+            }
+        }
+
+        const presetOf = (t) => PRESETS.find((p) => p.type === t && p.key === cfg[t].key);
+        const contentOf = (t) => {
+            const p = presetOf(t);
+            return p ? { title: p.title, items: p.items, preset: p.key }
+                : { title: (cfg[t].title || '').replace(/\s+/g, ' ').trim(), items: parseWords(cfg[t].text) };
+        };
+
+        // 지금 고른 것으로 만든 묶음 글자. 단어가 모자라면 null
+        function draftCode(seed) {
+            const base = { type: cfg.type, size: cfg.size, free: cfg.free, goal: cfg.goal, seed };
+            if (cfg.type === 'n') return encodePack({ ...base, range: cfg.range });
+            const c = contentOf(cfg.type);
+            if (c.items.length < cellsNeeded(cfg.size, cfg.free)) return null;
+            return encodePack({ ...base, ...c, title: c.title || (cfg.type === 'w' ? '단어 빙고' : '사람 찾기 빙고') });
+        }
+
+        function drawSetup({ keepText = false } = {}) {
+            const { type } = cfg;
+            const change = (key) => (v) => { cfg[key] = v; drawSetup(); };
+            segment($('type'), TYPES, type, (v) => {
+                // 사람 찾기는 칸마다 말을 걸어야 해서 작은 판이 알맞다
+                if (v === 'f' && type !== 'f') { cfg.size = 4; cfg.goal = 2; }
+                if (v !== 'f' && type === 'f') { cfg.size = 5; cfg.goal = 3; cfg.range = 50; }
+                cfg.type = v;
+                drawSetup();
+            });
+            $('typeHint').textContent = TYPE_HINT[type];
+            $('rangeCard').hidden = type !== 'n';
+            $('wordCard').hidden = type === 'n';
+            segment($('range'), RANGES[cfg.size].map((n) => [n, `1~${n}`]), cfg.range, change('range'));
+            segment($('size'), [3, 4, 5].map((n) => [n, `${n} × ${n}`]), cfg.size, (v) => {
+                const at = RANGES[cfg.size].indexOf(cfg.range);
+                cfg.size = v;
+                cfg.range = RANGES[v][Math.max(0, at)];
+                drawSetup();
+            });
+            $('freeRow').hidden = cfg.size % 2 === 0;
+            $('free').checked = cfg.free;
+            segment($('goal'), [1, 2, 3, 4, 5].map((n) => [n, `${n}줄`]), cfg.goal, change('goal'));
+
+            if (type !== 'n') {
+                const list = PRESETS.filter((p) => p.type === type);
+                $('presets').replaceChildren(...list.map((p) => el('button', {
+                    textContent: p.title, 'aria-pressed': String(cfg[type].key === p.key),
+                    onclick: () => { cfg[type] = { key: p.key }; drawSetup(); $('presets').children[list.indexOf(p)].focus({ preventScroll: true }); },
+                })), el('button', {
+                    textContent: '✏️ 직접 적기', 'aria-pressed': String(!cfg[type].key),
+                    onclick: () => { cfg[type] = { title: '', text: '' }; drawSetup(); $('title').focus(); },
+                }));
+                const c = contentOf(type);
+                if (!keepText) {
+                    $('title').value = presetOf(type) ? c.title : cfg[type].title;
+                    $('words').value = presetOf(type) ? c.items.join('\n') : cfg[type].text;
+                }
+                $('wordsLabel').textContent = type === 'w' ? '단어' : '이런 사람을 찾아요';
+                const need = cellsNeeded(cfg.size, cfg.free), n = c.items.length, short = need - n;
+                $('wordsHint').classList.toggle('bad', short > 0);
+                $('wordsHint').textContent = short > 0
+                    ? `지금 ${n}개. ${cfg.size} × ${cfg.size} 판에는 ${need}개가 있어야 해요. ${short}개 더 적거나 판을 줄여 주세요.`
+                    : `${n}개${n === MAX_ITEMS ? ' (가장 많이 넣은 상태예요)' : ''}. ${n === need ? '모두 같은 말을 받고 자리만 달라요. 더 적으면 판마다 달라져요.' : '판마다 다른 말이 들어가요.'} 하나에 ${MAX_WORD}글자까지.`;
+            }
+
+            $('callerBox').hidden = type === 'f';
+            segment($('caller'), [['draw', '폰이 뽑기'], ['turn', '돌아가며 부르기']], cfg.caller, change('caller'));
+            $('callerHint').textContent = cfg.caller === 'draw' ? '진행자 폰이 하나씩 뽑아 크게 보여 줘요.' : '차례인 사람이 부르면 진행자가 목록에서 눌러요.';
+            const code = draftCode('abcd');
+            const pack = code && decodePack(code);
+            $('usual').hidden = type === 'f' || cfg.caller !== 'draw' || !pack;
+            if (!$('usual').hidden) $('usual').textContent = `10명이 하면 보통 ${usualCalls(pack)}번쯤 불렀을 때 첫 빙고가 나와요.`;
+            $('start').disabled = !pack;
+            save(CFG_KEY, cfg);
+        }
+
+        function editWords() {
+            cfg[cfg.type] = { title: $('title').value, text: $('words').value };
+            drawSetup({ keepText: true });
+        }
+
+        // ── 진행자 ──
+        let host = null;       // { code, caller, called, winners, round }
+        let hostPack = null;
+        let pack = null;       // 지금 보는 판의 묶음
+        let mine = null;       // { code, no, marks, names, at }
+        let tab = 'host';
+        let autoSec = 0, autoTimer = 0, autoFrom = 0, wake = null;
+
+        const saveHost = () => save(HOST_KEY, host);
+        const isNumbers = (p) => p.type === 'n';
+        const goalText = (p) => `${p.size} × ${p.size}, ${p.goal}줄이면 빙고`;
+        const linkOf = (code) => `${location.origin}${location.pathname}#${code}`;
+
+        function startHost() {
+            const code = draftCode((randomInt(1679616 * 30) + 46656).toString(36).padStart(4, '0'));
+            if (!code) return;
+            host = { code, caller: cfg.caller, called: [], winners: [], round: 1 };
+            hostPack = decodePack(code);
+            saveHost();
+            showHost('host');
+            openShare(true);
+        }
+
+        function showHost(which) {
+            tab = which;
+            if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+            pack = hostPack;
+            mine = cardFor(pack);
+            enterPlay(true);
+            scrollTo(0, 0);
+        }
+
+        function enterPlay(asHost) {
+            $('setup').hidden = true;
+            $('play').hidden = false;
+            document.body.classList.add('playing');
+            document.body.classList.toggle('hosting', asHost);
+            $('tabs').hidden = !asHost;
+            render();
+        }
+
+        function render() {
+            const asHost = document.body.classList.contains('hosting');
+            if (asHost) segment($('tabs'), [['host', '📣 진행'], ['mine', '🎱 내 판']], tab, (v) => { tab = v; render(); });
+            $('hostView').hidden = !asHost || tab !== 'host';
+            $('mineView').hidden = asHost && tab === 'host';
+            $('sound').textContent = muted ? '🔇' : '🔊';
+            $('sound').setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+            if (!$('hostView').hidden) renderHost();
+            if (!$('mineView').hidden) renderMine(asHost);
+        }
+
+        function renderHost() {
+            const p = hostPack, { called } = host, left = p.items.length - called.length;
+            const now = called.length ? p.items[called[called.length - 1]] : '';
+            const head = el('div', {}, el('h2', { class: 'title', textContent: p.title }), el('p', { class: 'sub', textContent: goalText(p) + (host.round > 1 ? ` · ${host.round}번째 판` : '') }));
+            const share = el('button', { class: 'plain', textContent: '🔗 판 나눠 주기', onclick: () => openShare() });
+            const check = el('button', { class: 'plain', textContent: '🔎 빙고 확인', onclick: openCheck });
+            const main = el('section', { class: 'card' }, head);
+            const side = el('section', { class: 'card' });
+
+            if (p.type === 'f') {
+                main.append(el('p', { class: 'hint', textContent: '판을 나눠 주고 시작을 외치세요. 빙고라고 하는 사람이 있으면 판 번호를 넣어 그 판을 띄우고, 칸마다 적은 사람을 불러 맞는지 물어보면 돼요.' }),
+                    el('div', { class: 'two' }, share, check));
+            } else {
+                const font = now ? fitFont(now, 88, 34, isNumbers(p) ? 34 : 22) : 0;
+                const big = el('b', { textContent: now || (host.caller === 'draw' ? '준비됐어요?' : '첫 차례!') });
+                big.style.fontSize = `min(${now ? font : 10}cqw, ${innerWidth >= 900 ? 230 : host.caller === 'turn' ? 72 : 124}px)`;
+                const ball = el('button', { class: `ball stage${host.caller === 'turn' ? ' short' : ''}`, id: 'ball', 'aria-label': now ? `${now}, 다시 읽기` : '아직 부른 것이 없어요', onclick: () => called.length && announce(true) }, big,
+                    el('small', { textContent: now ? `${called.length}번째 · ${left}개 남음${canSpeak && !muted ? ' · 누르면 다시 읽어요' : ''}` : `모두 ${p.items.length}개` }));
+                main.append(ball);
+                const last = called.slice(0, -1).slice(-6).reverse();
+                main.append(el('div', { class: 'last' }, el('ol', { 'aria-label': '바로 전에 부른 것' }, ...last.map((i) => el('li', { textContent: p.items[i] }))),
+                    called.length > 0 && el('button', { class: 'icon', textContent: '↩ 취소', 'aria-label': '방금 부른 것 취소', onclick: undoCall })));
+                if (host.caller === 'draw') {
+                    main.append(el('button', { class: 'go', id: 'draw', textContent: left ? (called.length ? '다음 뽑기' : '첫 번째 뽑기') : '모두 뽑았어요', disabled: !left, onclick: drawOne }));
+                    main.append(el('div', { class: 'timer', id: 'timer', hidden: !autoSec }, el('i')));
+                    const seg = el('div', { class: 'seg', role: 'group', 'aria-label': '자동으로 뽑기' });
+                    segment(seg, [[0, '끄기'], [5, '5초'], [8, '8초'], [12, '12초']], autoSec, (v) => { setAuto(v); });
+                    main.append(el('div', { class: 'auto' }, el('span', { textContent: '자동' }), seg));
+                }
+                main.append(el('div', { class: 'two' }, share, check));
+
+                const turn = host.caller === 'turn';
+                side.append(el('h2', { textContent: turn ? '부른 것을 눌러 주세요' : `지금까지 부른 것 ${called.length}개` }));
+                const on = new Set(called), nowItem = called[called.length - 1];
+                side.append(el(turn ? 'div' : 'ul', { class: `pool ${isNumbers(p) ? 'num' : 'word'}${turn ? ' pick' : ''}` }, ...p.items.map((text, i) => {
+                    const cls = `${on.has(i) ? 'on' : 'off'}${i === nowItem ? ' now' : ''}`;
+                    return turn ? el('button', { class: cls, textContent: text, 'aria-pressed': String(on.has(i)), onclick: () => { if (!on.has(i)) callItem(i); } })
+                        : el('li', { class: cls, textContent: text, 'aria-label': `${text}${on.has(i) ? ' 부름' : ''}` });
+                })));
+            }
+
+            if (host.winners.length) {
+                (p.type === 'f' ? main : side).append(el('h3', { textContent: '🏆 빙고한 사람' }), el('ol', { class: 'wins' }, ...host.winners.map((w, k) => {
+                    const rank = host.winners.slice(0, k + 1).filter((x) => x.round === w.round).length;
+                    return el('li', {}, el('span', {}, el('b', { textContent: `${rank}등 ${w.name || `판 ${showNo(w.no)}`}` }),
+                        el('small', { textContent: [host.round > 1 && `${w.round}번째 판`, w.name && `판 ${showNo(w.no)}`, w.at && `${w.at}번째에 완성`].filter(Boolean).join(' · ') })),
+                    el('button', { textContent: '✕', 'aria-label': '기록 지우기', onclick: () => { host.winners.splice(k, 1); saveHost(); render(); } }));
+                })));
+            }
+            const hadFocus = $('hostView').contains(document.activeElement) && document.activeElement.id;
+            $('hostView').replaceChildren(main, ...(side.childElementCount ? [side] : []));
+            if (hadFocus) $(hadFocus)?.focus({ preventScroll: true });
+            if (autoSec) runTimerBar();
+        }
+
+        function announce(again = false) {
+            const item = host.called[host.called.length - 1];
+            if (!again) tone([660, 880]);
+            speak(hostPack, item);
+            const ball = $('ball');
+            if (ball) { ball.classList.remove('pop'); void ball.offsetWidth; ball.classList.add('pop'); }
+        }
+
+        function callItem(i) {
+            if (host.called.includes(i)) return;
+            host.called.push(i);
+            saveHost();
+            render();
+            announce();
+        }
+
+        function drawOne() {
+            const on = new Set(host.called);
+            const rest = hostPack.items.map((_, i) => i).filter((i) => !on.has(i));
+            if (!rest.length) return;
+            if (rest.length === 1) setAuto(0, false);
+            callItem(rest[randomInt(rest.length)]);
+            armAuto();
+        }
+
+        function undoCall() {
+            setAuto(0, false);
+            host.called.pop();
+            saveHost();
+            render();
+        }
+
+        // 자동 뽑기. 화면을 떠나거나 빙고를 확인하는 동안에는 멈춘다
+        function setAuto(sec, redraw = true) {
+            autoSec = sec;
+            clearTimeout(autoTimer);
+            keepAwake(sec > 0);
+            if (sec && !host.called.length) { drawOne(); return; }   // 누른 김에 바로 하나. 아이폰은 이래야 소리도 켜진다
+            armAuto();
+            if (redraw) render();
+        }
+
+        function armAuto() {
+            clearTimeout(autoTimer);
+            if (!autoSec) return;
+            autoFrom = performance.now();
+            autoTimer = setTimeout(drawOne, autoSec * 1000);
+            runTimerBar();
+        }
+
+        function runTimerBar() {
+            const bar = $('timer')?.firstElementChild;
+            if (!bar) return;
+            bar.className = '';
+            void bar.offsetWidth;
+            bar.style.animationDuration = `${autoSec}s`;
+            bar.style.animationDelay = `${(autoFrom - performance.now()) / 1000}s`;   // 화면을 다시 그려도 남은 시간 그대로
+            bar.className = 'run';
+        }
+
+        async function keepAwake(on) {
+            try {
+                if (!on) { wake?.release(); wake = null; }
+                else if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); if (!autoSec) { wake.release(); wake = null; } }
+            } catch { wake = null; }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && autoSec) setAuto(0);
+        });
+
+        async function copyLink(url) {
+            let ok = true;
+            try { await navigator.clipboard.writeText(url); } catch {
+                const area = el('textarea', { value: url });
+                area.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
+                document.body.append(area);
+                area.select();
+                try { ok = document.execCommand('copy'); } catch { ok = false; }
+                area.remove();
+            }
+            gameAlert(ok ? '링크를 복사했어요. 단톡방에 붙여 넣어 주세요.' : '복사하지 못했어요. QR을 보여 주세요.');
+        }
+
+        function openShare(first = false) {
+            if (autoSec) setAuto(0);
+            const url = linkOf(host.code);
+            openSheet('판 나눠 주기', (box, close) => {
+                box.append(el('h2', { textContent: '판 나눠 주기' }), el('p', { textContent: '링크를 열거나 QR을 찍으면 저마다 다른 판을 받아요. 같은 폰으로 다시 열면 받은 판이 그대로 나와요.' }));
+                const qr = el('div', { class: 'qr', role: 'img', 'aria-label': '빙고판 QR 코드' });
+                // 글자가 많으면 QR이 너무 촘촘해져 잘 안 찍힌다
+                if (window.QRCode && url.length <= 700) {
+                    try { new QRCode(qr, { text: url, width: 440, height: 440, correctLevel: QRCode.CorrectLevel.L }); qr.title = ''; box.append(qr); } catch { /* 링크만 쓴다 */ }
+                } else box.append(el('p', { class: 'hint', textContent: '적은 내용이 많아서 QR 대신 링크로 보내 주세요.' }));
+                const acts = el('div', { class: 'stack' });
+                if (navigator.share) acts.append(el('button', { class: 'go', textContent: '링크 보내기', onclick: async () => {
+                    try { await navigator.share({ title: `${hostPack.title} 빙고`, text: `🎱 ${hostPack.title}\n${goalText(hostPack)}! 링크를 열면 내 판이 나와요.`, url }); } catch (e) { if (e?.name !== 'AbortError') copyLink(url); }
+                } }));
+                acts.append(el('button', { class: navigator.share ? 'plain wide' : 'go', textContent: '링크 복사', onclick: () => copyLink(url) }), closeButton(close, first ? '시작하기' : '닫기'));
+                box.append(acts);
+            });
+        }
+
+        // 판 번호를 받아 진짜 빙고인지 본다
+        function openCheck() {
+            if (autoSec) setAuto(0);
+            const p = hostPack;
+            openSheet('빙고 확인', (box, close) => {
+                const input = el('input', { class: 'text digits', inputMode: 'numeric', autocomplete: 'off', maxLength: 7, placeholder: '000 000', 'aria-label': '판 번호 여섯 자리' });
+                input.dataset.focus = '';
+                const out = el('div', { 'aria-live': 'polite' });
+                input.oninput = () => {
+                    const digits = input.value.replace(/\D/g, '').slice(0, 6);
+                    const shown = digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
+                    if (input.value !== shown) input.value = shown;
+                    out.replaceChildren();
+                    if (digits.length < 6) return;
+                    const no = Number(digits);
+                    if (!validNo(no)) { out.append(el('p', { class: 'verdict no', textContent: '없는 판 번호예요. 다시 확인해 주세요.' })); return; }
+                    showCheck(no, out, close);
+                };
+                box.append(el('h2', { textContent: '빙고 확인' }), el('p', { textContent: '빙고를 외친 사람의 판 번호 여섯 자리를 넣어 주세요.' }), input, out, el('div', { class: 'stack' }, closeButton(close)));
+                input.style.marginTop = '0.7rem';
+            });
+        }
+
+        function showCheck(no, out, close) {
+            const p = hostPack, r = checkCard(p, no, host.called), find = p.type === 'f';
+            const yes = r.reachedAt < Infinity, n = host.called.length;
+            const verdict = el('p', { class: `verdict ${find ? 'see' : yes ? 'yes' : 'no'}` });
+            if (find) verdict.append('이 판이에요', el('small', { textContent: '칸마다 적은 이름을 불러 달라고 해서 맞는지 확인해 주세요.' }));
+            else if (yes) verdict.append(`⭕ 진짜 빙고! ${r.lines.length}줄이에요`, el('small', { textContent: r.reachedAt === n ? `방금 부른 것으로 ${p.goal}줄이 됐어요.` : `${r.reachedAt}번째에 ${p.goal}줄이 됐어요. 지금은 ${n}번째예요.` }));
+            else verdict.append(`❌ 아직 빙고가 아니에요. ${r.lines.length}줄이에요`, el('small', { textContent: `${p.goal}줄이어야 해요. 아직 안 부른 칸을 표시했는지 아래 판과 견줘 보세요.` }));
+            const lit = new Set(find ? [] : r.lines.flat());
+            const board = drawBoard(p, r.cells, (i) => ({ on: !find && r.on[i], line: lit.has(i) }));
+            out.append(verdict, board);
+            if (!find && !yes) return;
+            const done = host.winners.find((w) => w.no === no && w.round === host.round);
+            if (done) { out.append(el('p', { class: 'hint', textContent: '이미 빙고한 사람에 적었어요.' })); return; }
+            const name = el('input', { class: 'text', maxLength: 12, placeholder: '이름 (안 적어도 돼요)', 'aria-label': '이름', autocomplete: 'off' });
+            const add = () => {
+                host.winners.push({ no, name: name.value.trim(), at: find ? 0 : r.reachedAt, round: host.round });
+                saveHost();
+                close();
+                render();
+                tone([523, 659, 784, 1047]);
+            };
+            name.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } };
+            out.append(el('div', { class: 'stack' }, name, el('button', { class: 'go', textContent: '🏆 빙고한 사람에 적기', onclick: add })));
+        }
+
+        // ── 빙고판 ──
+        // look(i) → { on, line, name }, onTap이 있으면 누를 수 있는 판
+        function drawBoard(p, cells, look, onTap) {
+            const cell = 100 / p.size, room = cell * 0.84;
+            const board = el('div', { class: 'board', role: 'group', 'aria-label': '빙고판' });
+            board.style.gridTemplateColumns = `repeat(${p.size}, minmax(0, 1fr))`;
+            cells.forEach((item, i) => {
+                const { on, line, name } = look(i);
+                const free = item === FREE, text = free ? '무료' : p.items[item];
+                const node = el(onTap && !free ? 'button' : 'div', { class: `cell${on && !free ? ' on' : ''}${line ? ' line' : ''}${free ? ' free' : ''}${name && p.size === 5 ? ' tight' : ''}` }, el('span'), name && el('em', { textContent: name }));
+                const max = room * (free ? 0.3 : { n: 0.5, w: 0.34, f: 0.25 }[p.type]);
+                const font = fitFont(text, room, name ? room * 0.66 : room, max);
+                node.firstChild.textContent = softBreaks(text, room, font);
+                node.style.fontSize = `max(${font.toFixed(2)}cqw, 10px)`;
+                if (onTap && !free) {
+                    node.setAttribute('aria-pressed', String(!!on));
+                    node.onclick = () => onTap(i);
+                }
+                board.append(node);
+            });
+            return board;
+        }
+
+        // 받은 판 꺼내기. 같은 묶음이면 전에 받은 판, 처음이면 새 번호로
+        function readCards() {
+            const list = load(CARDS_KEY);
+            const fresh = Date.now() - CARD_DAYS * 86400000;
+            return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.code === 'string' && validNo(c.no) && Array.isArray(c.marks) && c.at > fresh);
+        }
+
+        function cardFor(p) {
+            const old = readCards().find((c) => c.code === p.code);
+            const n = p.size * p.size;
+            const card = { code: p.code, no: old?.no ?? newNo(), marks: [], names: {}, at: Date.now() };
+            if (old) {
+                card.marks = [...new Set(old.marks)].filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+                for (const i of card.marks) if (typeof old.names?.[i] === 'string') card.names[i] = old.names[i].slice(0, 12);
+            }
+            saveCard(card);
+            return card;
+        }
+
+        function saveCard(card) {
+            card.at = Date.now();
+            save(CARDS_KEY, [card, ...readCards().filter((c) => c.code !== card.code)].slice(0, KEEP_CARDS));
+        }
+
+        function myLines() {
+            const cells = makeCard(pack, mine.no), on = new Set(mine.marks);
+            return { cells, on, lines: doneLines(pack.size, (i) => cells[i] === FREE || on.has(i)) };
+        }
+
+        function renderMine(asHost) {
+            const { cells, on, lines } = myLines(), lit = new Set(lines.flat()), won = lines.length >= pack.goal;
+            const parts = [];
+            if (asHost && pack.type !== 'f') {
+                const now = host.called.length ? pack.items[host.called[host.called.length - 1]] : '';
+                const left = host.called.length < pack.items.length;
+                parts.push(el('div', { class: 'calling' }, el('b', { textContent: now || '아직 안 불렀어요', 'aria-live': 'polite' }),
+                    host.caller === 'draw' && el('button', { class: 'plain', id: 'draw2', textContent: '다음 뽑기', disabled: !left, onclick: drawOne })));
+            }
+            const how = { n: '부른 숫자를 누르세요', w: '부른 말을 누르세요', f: '맞는 사람을 찾아 칸을 누르고 이름을 적으세요' }[pack.type];
+            parts.push(el('section', { class: 'card' },
+                el('div', { class: 'mine-head' },
+                    el('div', {}, el('h2', { class: 'title', textContent: pack.title }), el('p', { class: 'sub', textContent: how })),
+                    el('p', { class: 'card-no' }, '판 번호', el('b', { textContent: showNo(mine.no) }))),
+                drawBoard(pack, cells, (i) => ({ on: on.has(i), line: lit.has(i), name: mine.names[i] }), tapCell),
+                el('div', { class: 'tally' }, won
+                    ? el('button', { class: 'go', textContent: `🎉 ${lines.length}줄! 빙고 외치기`, onclick: shout })
+                    : el('p', { class: 'sub', textContent: `지금 ${lines.length}줄. ${pack.goal}줄이면 빙고예요.`, 'aria-live': 'polite' }))));
+            if (!asHost) parts.push(el('p', { class: 'hint note', textContent: '진행자가 부르면 내 판에서 찾아 누르세요. 잘못 눌렀으면 한 번 더 누르면 지워져요. 새로고침해도 그대로예요.' }));
+            if (pack.type === 'f' && !asHost) parts[parts.length - 1].textContent = '한 사람은 한 칸에만 적어 보세요. 새로고침해도 적은 이름이 그대로 남아요.';
+            const focusCell = [...$('mineView').querySelectorAll('.cell')].indexOf(document.activeElement);
+            const focusId = $('mineView').contains(document.activeElement) && document.activeElement.id;
+            $('mineView').replaceChildren(...parts);
+            if (focusCell >= 0) $('mineView').querySelectorAll('.cell')[focusCell]?.focus({ preventScroll: true });
+            else if (focusId) $(focusId)?.focus({ preventScroll: true });
+        }
+
+        function tapCell(i) {
+            if (pack.type === 'f') { askName(i); return; }
+            setMark(i, !mine.marks.includes(i));
+        }
+
+        function setMark(i, on, name = '') {
+            const before = myLines().lines.length;
+            mine.marks = mine.marks.filter((x) => x !== i);
+            delete mine.names[i];
+            if (on) mine.marks.push(i);
+            if (on && name) mine.names[i] = name;
+            saveCard(mine);
+            render();
+            const after = myLines().lines.length;
+            if (!on) return;
+            if (after > before) { tone(after >= pack.goal ? [523, 659, 784, 1047] : [659, 880]); buzz(after >= pack.goal ? [80, 60, 160] : 60); } else { tone([520]); buzz(15); }
+            if (before < pack.goal && after >= pack.goal) shout();
+        }
+
+        function askName(i) {
+            const text = pack.items[makeCard(pack, mine.no)[i]];
+            openSheet('이름 적기', (box, close) => {
+                const input = el('input', { class: 'text', maxLength: 12, value: mine.names[i] || '', placeholder: '이름', 'aria-label': '이름', autocomplete: 'off' });
+                input.dataset.focus = '';
+                const ok = () => {
+                    const name = input.value.trim();
+                    if (!name) { input.focus(); return; }
+                    close();
+                    setMark(i, true, name);
+                };
+                input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } };
+                box.append(el('h2', { textContent: text }), el('p', { textContent: '누구예요?' }), el('div', { class: 'stack' }, input, el('button', { class: 'go', textContent: '적기', onclick: ok }),
+                    mine.marks.includes(i) && el('button', { class: 'plain wide', textContent: '지우기', onclick: () => { close(); setMark(i, false); } }), closeButton(close)));
+            });
+        }
+
+        function shout() {
+            openSheet('빙고', (box, close) => {
+                box.classList.add('shout');
+                box.append(el('h2', { textContent: '🎉 빙고!' }), el('p', { textContent: '크게 외치고 진행자에게 판 번호를 알려 주세요.' }), el('strong', { textContent: showNo(mine.no) }), el('div', { class: 'stack' }, closeButton(close)));
+            });
+        }
+
+        // ── 다음 판 ──
+        function openNext() {
+            const asHost = document.body.classList.contains('hosting');
+            if (autoSec) setAuto(0);
+            const renew = () => { mine = { ...mine, no: newNo(), marks: [], names: {} }; saveCard(mine); };
+            openSheet('다음 판', (box, close) => {
+                const acts = el('div', { class: 'stack' });
+                box.append(el('h2', { textContent: '다음 판' }), acts);
+                if (asHost) {
+                    acts.before(el('p', { textContent: '같은 링크로 이어서 하면 부른 것을 비우고 내 판도 새로 받아요. 참가자도 각자 다음 판을 눌러 새 판을 받으면 돼요.' }));
+                    acts.append(el('button', { class: 'go', textContent: '같은 링크로 다음 판', onclick: () => {
+                        close();
+                        host.called = [];
+                        host.round += 1;
+                        saveHost();
+                        renew();
+                        tab = 'host';
+                        render();
+                    } }), el('button', { class: 'plain wide', textContent: '다른 빙고 만들기', onclick: () => { close(); showSetup(); } }));
+                } else {
+                    acts.before(el('p', { textContent: '지금 판의 표시는 지워져요.' }));
+                    acts.append(el('button', { class: 'go', textContent: '새 판 받기', onclick: () => { close(); renew(); render(); } }),
+                        el('button', { class: 'plain wide', textContent: '이 판 그대로 표시만 지우기', onclick: () => { close(); mine.marks = []; mine.names = {}; saveCard(mine); render(); } }));
+                }
+                acts.append(closeButton(close));
+            });
+        }
+
+        // ── 화면 바꾸기 ──
+        function showSetup() {
+            if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+            $('play').hidden = true;
+            $('setup').hidden = false;
+            document.body.classList.remove('playing', 'hosting');
+            const box = $('resume'), rows = [];
+            if (host) rows.push(['📣 진행하던 빙고로 돌아가기', `${hostPack.title} · ${host.round}번째 판 · ${host.called.length}개 부름`, () => showHost('host')]);
+            readCards().filter((c) => c.code !== host?.code).slice(0, 2).forEach((c) => {
+                const p = decodePack(c.code);
+                if (p) rows.push(['🎱 받은 판 이어서 하기', `${p.title} · 판 ${showNo(c.no)}`, () => showCard(p)]);
+            });
+            box.replaceChildren(...rows.map(([a, b, go]) => el('button', { class: 'plain', onclick: go }, a, el('small', { textContent: b }))));
+            box.hidden = !rows.length;
+            drawSetup();
+            scrollTo(0, 0);
+        }
+
+        function showCard(p) {
+            pack = p;
+            mine = cardFor(p);
+            if (location.hash !== `#${p.code}`) history.replaceState(null, '', `${location.pathname}${location.search}#${p.code}`);
+            enterPlay(false);
+            scrollTo(0, 0);
+        }
+
+        function open() {
+            const saved = load(HOST_KEY);
+            hostPack = validHost(saved);
+            host = hostPack ? { code: saved.code, caller: saved.caller === 'turn' ? 'turn' : 'draw', called: saved.called, winners: saved.winners.filter((w) => w && validNo(w.no)).map((w) => ({ no: w.no, name: String(w.name || '').slice(0, 12), at: Number(w.at) || 0, round: Number(w.round) || 1 })), round: Number(saved.round) || 1 } : null;
+            const code = location.hash.slice(1);
+            if (code) {
+                const p = decodePack(code);
+                if (p && p.code === host?.code) showHost('mine');
+                else if (p) showCard(p);
+                else { showSetup(); gameAlert('빙고판 링크가 잘렸거나 잘못됐어요. 링크를 다시 받아 끝까지 눌러 주세요.'); }
+            } else if (host) showHost('host');
+            else showSetup();
+        }
+
+        $('title').addEventListener('input', editWords);
+        $('words').addEventListener('input', editWords);
+        $('free').addEventListener('change', () => { cfg.free = $('free').checked; drawSetup(); });
+        $('start').addEventListener('click', startHost);
+        $('next').addEventListener('click', openNext);
+        $('help').addEventListener('click', () => document.querySelector('.rules-fab')?.click());
+        $('sound').addEventListener('click', () => {
+            muted = !muted;
+            save(MUTE_KEY, muted);
+            if (muted && canSpeak) speechSynthesis.cancel(); else tone([660]);
+            render();
+        });
+        addEventListener('hashchange', () => { if (location.hash) location.reload(); });
+
+        loadCfg();
+        open();
+    </script>
 </body>
+
 </html>
