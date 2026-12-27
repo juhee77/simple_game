@@ -2,436 +2,1552 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>크로노-락 - 미니게임 천국</title>
-    <meta name="description" content="과거와 현재를 오가는 시간 조작 퍼즐">
+    <meta name="description" content="과거와 현재를 오가며 상자와 지형의 인과를 조작하는 도트 감성 시간 여행 퍼즐">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-    <!-- Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
-    <!-- Marked.js -->
-
+    <script src="../scripts/game-common.js?v=f639a428"></script>
     <style>
-        /* game-common.css의 공용 body 여백·기본 margin을 이 게임 화면에서는 되돌린다 */
-        body { padding: 0; min-height: 0; }
-        :root {
-            /* 밝은 바탕에서 읽히도록 어둡게 한 글자색 */
-            --attack-color-ink: #c21616;
-            --past-accent-ink: #7d5e0e;
-            --present-accent-ink: #106991;
-            --past-bg: var(--bg);
-            --past-accent: #fbbf24;
-            --present-bg: var(--bg);
-            --present-accent: #38bdf8;
-            --text-main: var(--text);
-            --attack-color: #ef4444;
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
         }
 
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-        body {
-            background-color: var(--present-bg);
-            color: var(--text-main);
-            font-family: 'Pretendard', sans-serif;
-            height: 100vh;
+        html, body {
+            height: 100%;
+            padding: 0;
+            min-height: 0;
             overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font);
+        }
+
+        img.px {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            pointer-events: none;
+        }
+
+        .app-shell {
+            height: 100dvh;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
             display: flex;
             flex-direction: column;
-            transition: background 0.8s ease;
+            gap: 8px;
         }
-        body.past { background-color: var(--past-bg); }
 
-        /* Warp Animation */
-        @keyframes warp {
-            0% { filter: blur(0px) contrast(1); transform: scale(1); }
-            50% { filter: blur(8px) contrast(1.5); transform: scale(1.05); }
-            100% { filter: blur(0px) contrast(1); transform: scale(1); }
+        /* 상단 헤더 */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
         }
-        .warping { animation: warp 0.6s ease-in-out; }
 
-        /* Header */
-        header {
-            padding: 15px 20px;
-            display: flex; justify-content: space-between; align-items: center;
-            background: var(--tint-2);
-            z-index: 100;
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 7px 12px;
+            border-radius: var(--r-pill);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            color: var(--text);
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: var(--shadow-sm);
+            flex-shrink: 0;
         }
-        .floor-info { font-family: 'Marcellus', serif; font-size: 1.2rem; letter-spacing: 2px; color: var(--present-accent-ink); transition: 0.5s; }
-        body.past .floor-info { color: var(--past-accent-ink); }
 
-        /* Game Map Area */
-        #game-container {
+        .back-btn:active { transform: scale(0.95); }
+
+        .title-center {
+            text-align: center;
+            min-width: 0;
+        }
+
+        .title-center h1 {
+            font-size: 1rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            line-height: 1.15;
+            white-space: nowrap;
+        }
+
+        .stage-sub {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 0.92rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .icon-btn:active { transform: scale(0.92); }
+        .icon-btn.active {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent-ink);
+        }
+
+        /* 스테이지 선택 필 */
+        .stage-strip {
+            display: flex;
+            gap: 5px;
+            overflow-x: auto;
+            padding: 2px 1px;
+            scrollbar-width: none;
+            flex-shrink: 0;
+        }
+        .stage-strip::-webkit-scrollbar { display: none; }
+
+        .stage-pill {
+            flex-shrink: 0;
+            padding: 4px 9px;
+            border-radius: var(--r-pill);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text-2);
+            font-size: 0.72rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .stage-pill.current {
+            background: #4f46e5;
+            color: #ffffff;
+            border-color: #4f46e5;
+        }
+
+        .stage-pill.cleared:not(.current) {
+            background: var(--ok-soft);
+            color: var(--ok);
+            border-color: #bbf7d0;
+        }
+
+        /* HUD 바 */
+        .hud-bar {
+            display: grid;
+            grid-template-columns: auto 1fr 1fr 1fr;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .era-badge {
+            padding: 6px 10px;
+            border-radius: var(--r-md);
+            font-size: 0.78rem;
+            font-weight: 900;
+            letter-spacing: 0.02em;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: background 0.35s ease, color 0.35s ease, border-color 0.35s ease;
+            border: 2px solid #38bdf8;
+            background: #0c1424;
+            color: #7dd3fc;
+            white-space: nowrap;
+        }
+
+        body.is-past .era-badge {
+            border-color: #f59e0b;
+            background: #2b1d12;
+            color: #fde047;
+        }
+
+        .stat-chip {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-md);
+            padding: 5px 8px;
+            text-align: center;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .stat-chip .k {
+            display: block;
+            font-size: 0.62rem;
+            font-weight: 700;
+            color: var(--muted);
+        }
+
+        .stat-chip .v {
+            font-size: 0.88rem;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            color: var(--text);
+        }
+
+        /* 메인 보드 무대 */
+        .stage-area {
             flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
             position: relative;
-            display: flex; flex-direction: column;
-            padding: 20px;
+        }
+
+        .board-frame {
+            position: relative;
+            width: min(100%, 384px, 50dvh);
+            aspect-ratio: 1 / 1;
+            padding: 10px;
+            border-radius: 18px;
+            background: #0c1424;
+            border: 3px solid #38bdf8;
+            box-shadow: 0 10px 28px rgba(12, 20, 36, 0.32), 0 0 0 1px rgba(56, 189, 248, 0.18), inset 0 0 24px rgba(0, 0, 0, 0.55);
+            transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+            touch-action: none;
+        }
+
+        body.is-past .board-frame {
+            background: #1f160f;
+            border-color: #f59e0b;
+            box-shadow: 0 10px 28px rgba(31, 22, 15, 0.38), 0 0 0 1px rgba(245, 158, 11, 0.25), inset 0 0 24px rgba(0, 0, 0, 0.5);
+        }
+
+        /* 시간 전환 워프 효과 */
+        @keyframes warpSpin {
+            0% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+            45% { transform: scale(0.95) rotate(-1.5deg); filter: brightness(1.45) saturate(1.4); }
+            100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+        }
+        .board-frame.warping {
+            animation: warpSpin 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes paradoxShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-7px); }
+            40% { transform: translateX(7px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
+        }
+        .board-frame.paradox {
+            animation: paradoxShake 0.34s ease;
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 26px rgba(239, 68, 68, 0.55) !important;
+        }
+
+        .board-grid {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 2px;
+            background: #121521;
+            border: 2px solid #121521;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .cell {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            overflow: hidden;
+            background: #121521;
+        }
+
+        .cell img.layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .cell img.entity {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            z-index: 4;
+        }
+
+        .cell img.crate-layer {
+            z-index: 3;
+        }
+
+        .cell img.player-layer {
+            z-index: 6;
+            animation: playerBob 1.1s steps(2, end) infinite;
+        }
+
+        @keyframes playerBob {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-2px); }
+        }
+
+        /* 반대 시대 고스트 미리보기 */
+        .ghost-mark {
+            position: absolute;
+            inset: 3px;
+            border-radius: 4px;
+            z-index: 5;
+            pointer-events: none;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-end;
+            padding: 1px 2px;
+            font-size: 0.62rem;
+            font-weight: 900;
+            line-height: 1;
+        }
+
+        .ghost-mark.ghost-wall {
+            border: 2px dashed rgba(248, 113, 113, 0.85);
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+        }
+
+        .ghost-mark.ghost-open {
+            border: 2px dashed rgba(74, 222, 128, 0.85);
+            background: rgba(34, 197, 94, 0.10);
+            color: #86efac;
+        }
+
+        .ghost-mark.ghost-crate {
+            border: 2px dotted rgba(251, 191, 36, 0.92);
+            background: rgba(245, 158, 11, 0.14);
+            color: #fde047;
+        }
+
+        .ghost-mark.ghost-pit {
+            border: 2px dashed rgba(244, 63, 94, 0.85);
+            background: rgba(244, 63, 94, 0.15);
+            color: #fda4af;
+        }
+
+        /* 보드 위 상태 배너 */
+        .story-bar {
+            width: min(100%, 384px);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-left: 4px solid #38bdf8;
+            border-radius: var(--r-md);
+            padding: 7px 11px;
+            font-size: 0.8rem;
+            line-height: 1.38;
+            color: var(--text-2);
+            box-shadow: var(--shadow-sm);
+            flex-shrink: 0;
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+        }
+
+        body.is-past .story-bar {
+            border-left-color: #f59e0b;
+        }
+
+        .story-bar.alert {
+            border-left-color: #ef4444;
+            background: var(--bad-soft);
+            color: var(--bad);
+            font-weight: 700;
+        }
+
+        /* 하단 컨트롤 바 */
+        .controls-dock {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            width: min(100%, 420px);
+            margin: 0 auto;
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 44px);
+            grid-template-rows: repeat(2, 40px);
+            gap: 4px;
+        }
+
+        .dpad button {
+            border: 1px solid var(--line-strong);
+            background: var(--surface);
+            color: var(--text);
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: var(--shadow-sm);
+            display: flex;
             align-items: center;
             justify-content: center;
         }
 
-        .map-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 70px);
-            grid-template-rows: repeat(4, 70px);
-            gap: 10px;
-            padding: 15px;
-            background: var(--tint-1);
-            border-radius: 20px;
-            border: 2px solid var(--line);
+        .dpad button:active {
+            transform: scale(0.92);
+            background: var(--surface-3);
         }
-        .tile {
-            width: 70px; height: 70px;
-            background: var(--tint-1);
-            border-radius: 12px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.8rem;
-            cursor: pointer;
-            position: relative;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .tile.wall { background: var(--surface-2); cursor: default; }
-        .tile.exit { border: 2px dashed var(--present-accent); color: var(--present-accent-ink); }
-        body.past .tile.exit { border-color: var(--past-accent); color: var(--past-accent-ink); }
-        .tile.player { background: var(--present-accent); color: #000; z-index: 10; box-shadow: 0 0 15px var(--present-accent); transform: scale(1.1); }
-        body.past .tile.player { background: var(--past-accent); box-shadow: 0 0 15px var(--past-accent); }
-        
-        .tile.interactable { color: var(--past-accent-ink); }
 
-        /* Time Switch Button */
-        .time-control {
-            margin: 30px 0;
-            display: flex; flex-direction: column; align-items: center; gap: 10px;
+        .dpad .up { grid-column: 2; grid-row: 1; }
+        .dpad .left { grid-column: 1; grid-row: 2; }
+        .dpad .down { grid-column: 2; grid-row: 2; }
+        .dpad .right { grid-column: 3; grid-row: 2; }
+
+        .shift-wrap {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
         }
+
         .btn-shift {
-            width: 80px; height: 80px;
-            border-radius: 50%;
-            background: linear-gradient(145deg, var(--surface-2), var(--surface));
-            border: 4px solid var(--present-accent);
-            color: var(--present-accent-ink);
-            font-size: 2.5rem;
+            width: 100%;
+            height: 52px;
+            border-radius: 14px;
+            border: 2px solid #0284c7;
+            background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.96rem;
+            font-weight: 900;
             cursor: pointer;
-            transition: all 0.5s;
-            display: flex; align-items: center; justify-content: center;
-            box-shadow: 0 0 20px rgba(56, 189, 248, 0.14);
-        }
-        body.past .btn-shift {
-            transform: rotate(180deg);
-            border-color: var(--past-accent);
-            color: var(--past-accent-ink);
-            box-shadow: 0 0 20px rgba(251, 191, 36, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            box-shadow: 0 6px 16px rgba(14, 165, 233, 0.30);
+            transition: transform 0.12s ease, background 0.3s ease, border-color 0.3s ease;
         }
 
-        /* Message */
-        #msg { height: 40px; text-align: center; font-size: 1rem; color: var(--muted); font-weight: 600; }
+        body.is-past .btn-shift {
+            border-color: #d97706;
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.34);
+        }
 
-        /* Overlays */
+        .btn-shift:active { transform: scale(0.96); }
+
+        .sub-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 5px;
+        }
+
+        .sub-btn {
+            padding: 6px 4px;
+            border-radius: 10px;
+            border: 1px solid var(--line-strong);
+            background: var(--surface);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .sub-btn:active { transform: scale(0.95); }
+        .sub-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .sub-btn.on {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent-ink);
+        }
+
+        /* 클리어 모달 */
         .overlay {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: var(--veil); backdrop-filter: blur(10px);
-            display: none; align-items: center; justify-content: center; z-index: 1000;
+            position: fixed;
+            inset: 0;
+            background: rgba(12, 16, 28, 0.72);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 1000;
         }
-        .overlay.active { display: flex; }
-        .modal { background: var(--surface-2); padding: 30px; border-radius: 20px; width: 85%; max-width: 450px; text-align: center; box-shadow: 0 10px 30px rgba(20, 26, 42, 0.16); }
-        
-        .btn-main { background:var(--present-accent); color:#000; border:none; padding:12px 40px; border-radius:50px; font-weight:800; cursor:pointer; font-size:1.1rem; transition: transform 0.2s; }
-        .btn-main:hover { transform: scale(1.05); }
 
+        .overlay.active { display: flex; }
+
+        .modal {
+            width: 100%;
+            max-width: 340px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg);
+            padding: 24px 20px;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-stars {
+            font-size: 2rem;
+            letter-spacing: 4px;
+            margin-bottom: 6px;
+        }
+
+        .modal h2 {
+            font-size: 1.3rem;
+            font-weight: 900;
+            margin-bottom: 4px;
+        }
+
+        .modal p {
+            font-size: 0.86rem;
+            color: var(--text-2);
+            margin-bottom: 14px;
+            line-height: 1.45;
+        }
+
+        .clear-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .clear-stat {
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            border-radius: var(--r-md);
+            padding: 10px 8px;
+        }
+
+        .clear-stat .k { font-size: 0.7rem; color: var(--muted); font-weight: 700; }
+        .clear-stat .v { font-size: 1.05rem; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+        .modal-btns {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-primary, .btn-secondary {
+            flex: 1;
+            padding: 12px 14px;
+            border-radius: var(--r-md);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+            color: #ffffff;
+        }
+
+        .btn-secondary {
+            background: var(--surface-2);
+            color: var(--text);
+            border: 1px solid var(--line-strong);
+        }
+
+        /* 인트로 범례 칩 */
+        .legend-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            text-align: left;
+            margin-bottom: 16px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 6px 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-2);
+        }
+
+        .legend-item img {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        /* ? 버튼 위치 조정 */
+        .rules-fab {
+            bottom: 98px !important;
+            right: 12px !important;
+        }
+
+        @media (max-height: 670px) {
+            .board-frame { width: min(100%, 340px, 44dvh); padding: 7px; }
+            .dpad { grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(2, 36px); }
+            .btn-shift { height: 46px; font-size: 0.9rem; }
+            .story-bar { font-size: 0.74rem; padding: 5px 9px; }
+        }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
 </head>
 <body>
+    <div class="app-shell">
+        <header class="topbar">
+            <a href="../index.html" class="back-btn" aria-label="메인으로 돌아가기">← 메인</a>
+            <div class="title-center">
+                <h1>⏳ 크로노-락</h1>
+                <div class="stage-sub" id="stageTitle">01. 시간의 틈</div>
+            </div>
+            <div class="top-actions">
+                <button type="button" class="icon-btn" id="soundBtn" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+                <button type="button" class="icon-btn" id="legendBtn" aria-label="타일 설명 보기" title="타일 도감">ℹ️</button>
+            </div>
+        </header>
 
-    <header>
-        <div class="floor-info" id="floor-display">FLOOR 01</div>
-        <div class="header-actions">
-            <a href="../index.html" aria-label="메인으로" style="text-decoration:none; background:none; border:none; color:var(--text); font-size:1.5rem; min-width:40px; min-height:40px; display:inline-flex; align-items:center; justify-content:center;"><i class="ri-home-4-line"></i></a>
-        </div>
-    </header>
+        <nav class="stage-strip" id="stageStrip" aria-label="스테이지 선택"></nav>
 
-    <div id="game-container">
-        <div id="msg">과거와 현재를 오가며 탈출구를 찾으세요.</div>
-        
-        <div class="map-grid" id="map">
-            <!-- Tiles generated by JS -->
-        </div>
+        <section class="hud-bar" aria-label="게임 상태">
+            <div class="era-badge" id="eraBadge">⚡ PRESENT</div>
+            <div class="stat-chip">
+                <span class="k">이동</span>
+                <span class="v" id="movesVal">0 / 8</span>
+            </div>
+            <div class="stat-chip">
+                <span class="k">전환</span>
+                <span class="v" id="shiftsVal">0 / 2</span>
+            </div>
+            <div class="stat-chip">
+                <span class="k">별점</span>
+                <span class="v" id="starsVal">☆☆☆</span>
+            </div>
+        </section>
 
-        <div class="time-control">
-            <button class="btn-shift" id="shift-btn" onclick="toggleTime()">
-                <i class="ri-history-line"></i>
-            </button>
-            <div id="time-label" style="font-weight: 800; letter-spacing: 2px; font-size: 1.2rem;">PRESENT</div>
-        </div>
+        <main class="stage-area">
+            <div class="board-frame" id="boardFrame">
+                <div class="board-grid" id="boardGrid" role="grid" aria-label="크로노-락 퍼즐 보드"></div>
+            </div>
+            <div class="story-bar" id="storyBar">현재에서는 길이 막혀 있습니다. 과거와 현재를 오가며 출구로 향하세요.</div>
+        </main>
+
+        <footer class="controls-dock">
+            <div class="dpad" aria-label="방향 이동 버튼">
+                <button type="button" class="up" data-dir="-1,0" aria-label="위로">▲</button>
+                <button type="button" class="left" data-dir="0,-1" aria-label="왼쪽">◀</button>
+                <button type="button" class="down" data-dir="1,0" aria-label="아래">▼</button>
+                <button type="button" class="right" data-dir="0,1" aria-label="오른쪽">▶</button>
+            </div>
+            <div class="shift-wrap">
+                <button type="button" class="btn-shift" id="shiftBtn">🕰️ 과거로 이동</button>
+                <div class="sub-actions">
+                    <button type="button" class="sub-btn" id="undoBtn" disabled>↩ 되돌리기</button>
+                    <button type="button" class="sub-btn on" id="ghostBtn">👁️ 고스트</button>
+                    <button type="button" class="sub-btn" id="resetBtn">↻ 초기화</button>
+                </div>
+            </div>
+        </footer>
     </div>
 
-    <!-- Intro Overlay -->
-    <div class="overlay active" id="intro-overlay">
+    <!-- 타일 도감 / 인트로 모달 -->
+    <div class="overlay" id="legendOverlay" role="dialog" aria-modal="true" aria-labelledby="legendTitle">
         <div class="modal">
-            <h1 style="color: var(--present-accent-ink); margin-bottom:15px; font-family:'Marcellus', serif; font-size: 2.5rem;">CHRONO-LOCK</h1>
-            <p style="color:var(--muted); margin-bottom:15px; line-height: 1.6; text-align: left;">
-                당신은 시공간 감옥에 갇힌 연구원입니다.<br><br>
-                <b>현재(Present)</b>에서는 출구가 막혀 탈출할 수 없습니다.<br>
-                하지만 하단의 시계 장치를 이용해 <b>과거(Past)</b>로 돌아가 원인을 조작하면, 현재의 결과를 바꿀 수 있습니다.
-            </p>
-            <p style="color: var(--past-accent-ink); margin-bottom:25px; font-weight:800; font-size: 1.1rem;">과거의 행동으로 현재를 열어 탈출하세요!</p>
-            <button class="btn-main" onclick="startGame()">감옥 진입</button>
+            <h2 id="legendTitle">⏳ 시공간 인과 규칙</h2>
+            <p><b>과거</b>에서 바꾼 상자와 씨앗은 <b>현재</b>에 영향을 주지만,<br><b>현재</b>에서 민 상자는 과거로 돌아가지 않습니다.</p>
+            <div class="legend-grid">
+                <div class="legend-item">
+                    <img class="px" src="../assets/sprites/chrono-lock/crumble-past.png" alt="풍화 벽">
+                    <span>과거: 벽 → 현재: 잔해길</span>
+                </div>
+                <div class="legend-item">
+                    <img class="px" src="../assets/sprites/chrono-lock/pit-present.png" alt="붕괴 바닥">
+                    <span>과거: 바닥 → 현재: 구덩이</span>
+                </div>
+                <div class="legend-item">
+                    <img class="px" src="../assets/sprites/chrono-lock/crate-past.png" alt="인과 상자">
+                    <span>상자: 과거 이동=현재 반영</span>
+                </div>
+                <div class="legend-item">
+                    <img class="px" src="../assets/sprites/chrono-lock/crate-bridge.png" alt="상자 다리">
+                    <span>구덩이 위 상자 = 다리</span>
+                </div>
+                <div class="legend-item">
+                    <img class="px" src="../assets/sprites/chrono-lock/seed-planted.png" alt="씨앗">
+                    <span>과거 씨앗 → 현재 덩굴길</span>
+                </div>
+                <div class="legend-item">
+                    <img class="px" src="../assets/sprites/chrono-lock/plate-on.png" alt="발판">
+                    <span>발판을 모두 누르면 문 개방</span>
+                </div>
+            </div>
+            <button type="button" class="btn-primary" style="width:100%;" id="closeLegendBtn">확인</button>
         </div>
     </div>
 
-    <!-- Story Overlay -->
-    <div class="overlay" id="story-overlay">
+    <!-- 스테이지 클리어 모달 -->
+    <div class="overlay" id="clearOverlay" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
         <div class="modal">
-            <h2 id="story-title" style="margin-bottom: 15px; font-family:'Marcellus', serif; font-size: 2rem; color: var(--present-accent-ink);">FLOOR</h2>
-            <p id="story-desc" style="color: var(--text-2); margin-bottom: 25px; line-height: 1.6; white-space: pre-line; text-align: left; font-size: 1.05rem;"></p>
-            <button class="btn-main" onclick="closeStory()">탐색 시작</button>
+            <div class="modal-stars" id="clearStars">★★★</div>
+            <h2 id="clearTitle">STAGE CLEAR!</h2>
+            <p id="clearDesc">인과관계를 완벽하게 조작했습니다.</p>
+            <div class="clear-stats">
+                <div class="clear-stat">
+                    <div class="k">이동 횟수</div>
+                    <div class="v" id="clearMoves">0회</div>
+                </div>
+                <div class="clear-stat">
+                    <div class="k">시간 전환</div>
+                    <div class="v" id="clearShifts">0회</div>
+                </div>
+            </div>
+            <div class="modal-btns">
+                <button type="button" class="btn-secondary" id="retryStageBtn">↻ 다시 풀기</button>
+                <button type="button" class="btn-primary" id="nextStageBtn">다음 층 →</button>
+            </div>
         </div>
     </div>
 
-    <!-- End Overlay -->
-    <div class="overlay" id="state-overlay">
-        <div class="modal">
-            <h2 id="modal-title" style="margin-bottom: 10px; font-size: 2rem; color: var(--present-accent-ink);">STAGE CLEAR</h2>
-            <p id="modal-desc" style="color: var(--muted); margin-bottom: 25px;">인과관계를 성공적으로 조작했습니다.</p>
-            <button class="btn-main" id="modal-btn" onclick="nextStage()">다음 층으로</button>
-        </div>
-    </div>
+    <script type="application/json" id="game-rules">
+    {
+      "title": "크로노-락",
+      "players": "1인",
+      "time": "10~15분",
+      "goal": "과거와 현재를 오가며 상자와 지형의 인과를 조작해 10개 층을 탈출하세요.",
+      "steps": [
+        "방향 버튼, 인접 칸 탭, 스와이프 또는 키보드(방향키/WASD)로 이동합니다.",
+        "하단의 시간 전환 버튼(또는 Space)으로 과거(PAST)와 현재(PRESENT)를 오갑니다.",
+        "과거에서 밀어 옮긴 상자는 현재에도 이동하지만, 현재에서 민 상자는 과거에 남습니다.",
+        "과거의 씨앗 칸(S)을 밟으면 현재에 덩굴 다리가 자라며, 과거 상자를 현재 구덩이(H)에 두면 다리가 됩니다.",
+        "발판(B)을 모두 누르면 같은 시대의 보안문(G)이 열립니다. 현재(PRESENT)에서 출구(E)에 닿으면 클리어!"
+      ],
+      "tips": [
+        "👁️ 고스트 토글을 켜두면 반대 시대의 벽·구덩이·상자 위치가 표시되어 패러독스를 피하기 쉽습니다.",
+        "실수했을 때는 ↩ 되돌리기(Z)나 ↻ 초기화(R)를 부담 없이 사용하세요."
+      ]
+    }
+    </script>
 
     <script>
-        // --- Game Logic ---
-        let currentFloor = 1;
-        let isPast = false;
-        let playerPos = { r: 3, c: 0 };
-        let worldState = {
-            f1_button: false,
-            f2_seed: false,
-            f3_water: false,
-            f4_bomb: false,
-            f5_seed: false,
-            f5_water: false
-        };
+        (() => {
+            const SPRITE_BASE = '../assets/sprites/chrono-lock/';
+            const STORAGE_KEY = 'chronoLock_v2_progress';
+            const SIZE = 6;
 
-        const MAP_DATA = {
-            1: {
-                start: { r: 3, c: 0 },
-                exit: { r: 0, c: 3 },
-                walls: [{ r: 1, c: 1 }, { r: 1, c: 2 }, { r: 2, c: 1 }, { r: 0, c: 2 }, {r: 2, c: 3}],
-                items: [{ r: 2, c: 0, type: 'button', pastOnly: true, desc: '과거: 낡은 스위치를 켰습니다.' }],
-                story: "시간 감옥의 최하층.\n길이 막혀있지만, 옆에 녹슨 스위치가 보인다. \n과거로 돌아가 스위치를 미리 켜둔다면, 현재의 문이 열려있지 않을까?"
-            },
-            2: {
-                start: { r: 3, c: 0 },
-                exit: { r: 0, c: 3 },
-                walls: [{ r: 0, c: 1 }, { r: 1, c: 1 }, { r: 2, c: 1 }, { r: 3, c: 1 }],
-                items: [{ r: 2, c: 0, type: 'seed', pastOnly: true, desc: '과거: 메마른 땅에 씨앗을 심었습니다.' }],
-                story: "거대한 절벽이 앞을 가로막고 있다. \n수백 년 전 과거로 돌아가 절벽 근처에 씨앗을 심는다면, 현재에는 벽을 넘어갈 만큼 거대한 나무 다리가 자라있을 것이다."
-            },
-            3: {
-                start: { r: 3, c: 3 },
-                exit: { r: 0, c: 0 },
-                walls: [{ r: 2, c: 0 }, { r: 2, c: 1 }, { r: 2, c: 2 }],
-                items: [{ r: 0, c: 3, type: 'water', pastOnly: true, desc: '과거: 지하수 밸브를 열었습니다.' }],
-                story: "부서진 잔해들이 길을 완전히 막고 있다. \n과거로 돌아가 지하수 밸브를 열고 방을 물에 잠기게 만들면, 현재엔 부력으로 떠오른 잔해들이 새로운 길이 되어줄 것이다."
-            },
-            4: {
-                start: { r: 3, c: 0 },
-                exit: { r: 0, c: 0 },
-                walls: [{ r: 1, c: 0 }, { r: 1, c: 1 }, { r: 1, c: 2 }],
-                items: [{ r: 3, c: 3, type: 'bomb', pastOnly: true, desc: '과거: 시한폭탄을 설치했습니다.' }],
-                story: "두꺼운 강철 벽이 가로막고 있어 도저히 부술 수 없다. \n과거로 돌아가 벽 앞에 특수 폭탄을 설치해두자. 오랜 세월이 지나면 강철 벽도 파괴되어 있을 것이다."
-            },
-            5: {
-                start: { r: 3, c: 0 },
-                exit: { r: 0, c: 3 },
-                walls: [{ r: 0, c: 2 }, { r: 1, c: 2 }, { r: 2, c: 2 }, { r: 3, c: 2 }],
-                items: [
-                    { r: 3, c: 1, type: 'seed', pastOnly: true, desc: '과거: 바위 틈새에 씨앗을 심었습니다.' },
-                    { r: 0, c: 1, type: 'water', pastOnly: true, desc: '과거: 밸브를 열어 씨앗에 물을 공급합니다.' }
-                ],
-                story: "시간 감옥의 최상층. 누구도 뚫을 수 없는 절대적인 장벽이 길을 막고 있다. \n단순히 씨앗을 심는 것만으로는 나무가 자라지 않는다. 과거에서 씨앗을 심고 밸브를 열어 물까지 완벽히 공급해야만 장벽을 뚫고 거대한 숲이 자라날 것이다."
+            // 10개 수제 스테이지 (6×6)
+            // '.' 바닥, '#' 고정벽, 'C' 과거벽/현재잔해길, 'H' 과거바닥/현재구덩이
+            // 'S' 씨앗토양, 'V' 덩굴협곡(과거X, 현재 씨앗심으면 다리), 'B' 발판, 'G' 보안문, 'E' 출구
+            const STAGES = [
+                {
+                    id: 1,
+                    name: '01. 시간의 틈',
+                    story: '현재의 무너진 바닥(H)은 과거에서 건너온 뒤, 출구 앞에서 다시 현재로 돌아오세요.',
+                    grid: [
+                        '######',
+                        '#....#',
+                        '#.##H#',
+                        '#..#.E',
+                        '#.C###',
+                        '#...##'
+                    ],
+                    start: { r: 3, c: 1 },
+                    crates: [],
+                    parMoves: 8,
+                    parShifts: 2
+                },
+                {
+                    id: 2,
+                    name: '02. 무너진 바닥',
+                    story: '과거에는 구덩이(H)를 지나고, 현재에는 무너진 벽(C)의 잔해길을 통과하세요.',
+                    grid: [
+                        '#E.###',
+                        '#C####',
+                        '#..H.#',
+                        '####.#',
+                        '#..H.#',
+                        '######'
+                    ],
+                    start: { r: 4, c: 4 },
+                    crates: [],
+                    parMoves: 7,
+                    parShifts: 2
+                },
+                {
+                    id: 3,
+                    name: '03. 백 년의 씨앗',
+                    story: '과거의 토양(S)에 씨앗을 심어 두면 현재에 협곡을 건너는 덩굴 다리(V)가 자랍니다.',
+                    grid: [
+                        '####E#',
+                        '###.V#',
+                        '#S..##',
+                        '#.C.##',
+                        '#...##',
+                        '######'
+                    ],
+                    start: { r: 4, c: 2 },
+                    crates: [],
+                    parMoves: 8,
+                    parShifts: 2
+                },
+                {
+                    id: 4,
+                    name: '04. 움직이는 과거',
+                    story: '과거에서 상자를 발판(B) 위로 밀어 두면 현재의 보안문(G)이 열립니다.',
+                    grid: [
+                        '####E#',
+                        '####G#',
+                        '#B...#',
+                        '#..H.#',
+                        '#...##',
+                        '######'
+                    ],
+                    start: { r: 4, c: 3 },
+                    crates: [{ r: 2, c: 2 }],
+                    parMoves: 7,
+                    parShifts: 2
+                },
+                {
+                    id: 5,
+                    name: '05. 구덩이 다리',
+                    story: '상자를 무너진 바닥(H) 위로 밀어 두면 현재에서 건널 수 있는 다리가 됩니다.',
+                    grid: [
+                        '####E#',
+                        '####H#',
+                        '#...H#',
+                        '#....#',
+                        '#.#..#',
+                        '######'
+                    ],
+                    start: { r: 3, c: 2 },
+                    crates: [{ r: 2, c: 2 }],
+                    parMoves: 5,
+                    parShifts: 2
+                },
+                {
+                    id: 6,
+                    name: '06. 엇갈린 문',
+                    story: '과거와 현재를 오가며 상자로 구덩이 다리를 만들고 발판을 눌러 탈출하세요.',
+                    grid: [
+                        '####E#',
+                        '###HG#',
+                        '#..H.#',
+                        '#..B.#',
+                        '#..#.#',
+                        '######'
+                    ],
+                    start: { r: 3, c: 1 },
+                    crates: [{ r: 3, c: 2 }],
+                    parMoves: 6,
+                    parShifts: 2
+                },
+                {
+                    id: 7,
+                    name: '07. 덩굴과 잔해',
+                    story: '과거에서 구덩이를 건너 씨앗을 심고, 현재로 돌아와 잔해길과 덩굴 다리를 지나세요.',
+                    grid: [
+                        '#E.V.#',
+                        '####.#',
+                        '#S.C.#',
+                        '#H###.',
+                        '#....#',
+                        '######'
+                    ],
+                    start: { r: 4, c: 1 },
+                    crates: [],
+                    parMoves: 10,
+                    parShifts: 2
+                },
+                {
+                    id: 8,
+                    name: '08. 이중 인과',
+                    story: '두 개의 상자: 하나는 구덩이(H)의 다리로, 하나는 보안 발판(B) 위로 보내세요.',
+                    grid: [
+                        '####GE',
+                        '#...H#',
+                        '#..B.#',
+                        '#....#',
+                        '#.##.#',
+                        '######'
+                    ],
+                    start: { r: 3, c: 1 },
+                    crates: [{ r: 2, c: 2 }, { r: 3, c: 3 }],
+                    parMoves: 7,
+                    parShifts: 2
+                },
+                {
+                    id: 9,
+                    name: '09. 시계태엽 미로',
+                    story: '씨앗, 잔해 벽, 구덩이, 발판과 보안문이 얽힌 복합 통로입니다.',
+                    grid: [
+                        '####E#',
+                        '#.C#V#',
+                        '#..#.#',
+                        '#H..B#',
+                        '#S#G.#',
+                        '######'
+                    ],
+                    start: { r: 1, c: 1 },
+                    crates: [{ r: 2, c: 2 }],
+                    parMoves: 10,
+                    parShifts: 2
+                },
+                {
+                    id: 10,
+                    name: '10. 크로노-락 최상층',
+                    story: '과거의 씨앗과 두 개의 인과 상자를 모두 조합해 최상층 시공간 잠금을 해제하세요!',
+                    grid: [
+                        '#E.GV#',
+                        '####.#',
+                        '#B...#',
+                        '#H.C.#',
+                        '#S...#',
+                        '######'
+                    ],
+                    start: { r: 4, c: 4 },
+                    crates: [{ r: 3, c: 4 }, { r: 2, c: 3 }],
+                    parMoves: 19,
+                    parShifts: 2
+                }
+            ];
+
+            // ── DOM 참조 ───────────────────────────────────────────
+            const stageStrip = document.getElementById('stageStrip');
+            const stageTitleEl = document.getElementById('stageTitle');
+            const eraBadge = document.getElementById('eraBadge');
+            const movesValEl = document.getElementById('movesVal');
+            const shiftsValEl = document.getElementById('shiftsVal');
+            const starsValEl = document.getElementById('starsVal');
+            const boardFrame = document.getElementById('boardFrame');
+            const boardGrid = document.getElementById('boardGrid');
+            const storyBar = document.getElementById('storyBar');
+
+            const shiftBtn = document.getElementById('shiftBtn');
+            const undoBtn = document.getElementById('undoBtn');
+            const ghostBtn = document.getElementById('ghostBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const soundBtn = document.getElementById('soundBtn');
+            const legendBtn = document.getElementById('legendBtn');
+            const legendOverlay = document.getElementById('legendOverlay');
+            const closeLegendBtn = document.getElementById('closeLegendBtn');
+
+            const clearOverlay = document.getElementById('clearOverlay');
+            const clearStarsEl = document.getElementById('clearStars');
+            const clearTitleEl = document.getElementById('clearTitle');
+            const clearDescEl = document.getElementById('clearDesc');
+            const clearMovesEl = document.getElementById('clearMoves');
+            const clearShiftsEl = document.getElementById('clearShifts');
+            const retryStageBtn = document.getElementById('retryStageBtn');
+            const nextStageBtn = document.getElementById('nextStageBtn');
+
+            // ── 사운드 (Web Audio) ─────────────────────────────────
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            let audioCtx = null;
+            let soundOn = true;
+
+            function ac() {
+                if (!soundOn) return null;
+                if (!audioCtx && AudioCtx) {
+                    try { audioCtx = new AudioCtx(); } catch { return null; }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                return audioCtx;
             }
-        };
 
-        function checkIsWall(f, r, c, past) {
-            const data = MAP_DATA[f];
-            let wall = data.walls.some(w => w.r === r && w.c === c);
-            if (!past) {
-                if (f === 1 && r === 0 && c === 2 && worldState.f1_button) wall = false;
-                if (f === 2 && r === 1 && c === 1 && worldState.f2_seed) wall = false;
-                if (f === 3 && r === 2 && c === 1 && worldState.f3_water) wall = false;
-                if (f === 4 && r === 1 && c === 2 && worldState.f4_bomb) wall = false;
-                if (f === 5 && r === 2 && c === 2 && worldState.f5_seed && worldState.f5_water) wall = false;
+            function tone(freq, endFreq, dur, type = 'triangle', vol = 0.12) {
+                const ctx = ac();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const o = ctx.createOscillator();
+                const g = ctx.createGain();
+                o.type = type;
+                o.frequency.setValueAtTime(freq, now);
+                if (endFreq !== freq) o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+                g.gain.setValueAtTime(0.001, now);
+                g.gain.linearRampToValueAtTime(vol, now + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                o.connect(g);
+                g.connect(ctx.destination);
+                o.start(now);
+                o.stop(now + dur + 0.02);
             }
-            return wall;
-        }
 
-        function startGame() {
-            document.getElementById('intro-overlay').classList.remove('active');
-            initFloor(1);
-        }
+            const sfx = {
+                step: () => tone(260, 190, 0.06, 'triangle', 0.07),
+                push: () => tone(150, 95, 0.1, 'square', 0.08),
+                warpPast: () => { tone(540, 220, 0.24, 'sine', 0.13); setTimeout(() => tone(380, 180, 0.18, 'triangle', 0.08), 60); },
+                warpPresent: () => { tone(240, 620, 0.24, 'sine', 0.13); setTimeout(() => tone(420, 820, 0.18, 'triangle', 0.08), 60); },
+                seed: () => { tone(392, 523, 0.14, 'triangle', 0.13); setTimeout(() => tone(523, 784, 0.18, 'triangle', 0.12), 90); },
+                plate: () => tone(587, 880, 0.14, 'sine', 0.12),
+                paradox: () => { tone(130, 85, 0.22, 'sawtooth', 0.12); },
+                clear: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => tone(f, f * 1.01, 0.22, 'triangle', 0.13), i * 75))
+            };
 
-        function initFloor(floor) {
-            currentFloor = floor;
-            const data = MAP_DATA[floor];
-            playerPos = { ...data.start };
-            isPast = false;
-            document.body.classList.remove('past');
-            document.getElementById('floor-display').innerText = `FLOOR 0${floor}`;
-            document.getElementById('time-label').innerText = "PRESENT";
-            renderMap();
-            
-            // Show story dialog
-            document.getElementById('story-overlay').classList.add('active');
-            document.getElementById('story-title').innerText = `FLOOR 0${floor}`;
-            document.getElementById('story-desc').innerText = data.story;
-            showMsg("과거와 현재를 오가며 탈출구를 찾으세요.");
-        }
-
-        function closeStory() {
-            document.getElementById('story-overlay').classList.remove('active');
-        }
-
-        function renderMap() {
-            const grid = document.getElementById('map');
-            grid.innerHTML = '';
-            const data = MAP_DATA[currentFloor];
-
-            for (let r = 0; r < 4; r++) {
-                for (let c = 0; c < 4; c++) {
-                    const tile = document.createElement('div');
-                    tile.className = 'tile';
-                    
-                    let isWall = checkIsWall(currentFloor, r, c, isPast);
-                    
-                    if (isWall) {
-                        tile.classList.add('wall');
-                    } else if (data.walls.some(w => w.r === r && w.c === c)) {
-                        // Was a wall, now causality removed it
-                        if (currentFloor === 1) tile.innerHTML = '<i class="ri-door-open-fill" style="color: var(--present-accent-ink)"></i>';
-                        if (currentFloor === 2 || currentFloor === 5) tile.innerHTML = '<i class="ri-leaf-fill" style="color: var(--present-accent-ink)"></i>';
-                        if (currentFloor === 3) tile.innerHTML = '<i class="ri-drop-fill" style="color: var(--present-accent-ink)"></i>';
-                        if (currentFloor === 4) tile.innerHTML = '<i class="ri-fire-fill" style="color: var(--attack-color-ink)"></i>';
-                    }
-
-                    // Exit
-                    if (data.exit.r === r && data.exit.c === c) {
-                        tile.classList.add('exit');
-                        tile.innerHTML = '<i class="ri-door-lock-line"></i>';
-                    }
-
-                    // Items
-                    const item = data.items.find(i => i.r === r && i.c === c);
-                    if (item && (isPast || !item.pastOnly)) {
-                        tile.classList.add('interactable');
-                        if (item.type === 'seed') tile.innerHTML = (currentFloor===2 ? worldState.f2_seed : worldState.f5_seed) ? '<i class="ri-plant-fill"></i>' : '<i class="ri-seedling-line"></i>';
-                        if (item.type === 'button') tile.innerHTML = worldState.f1_button ? '<i class="ri-toggle-fill"></i>' : '<i class="ri-toggle-line"></i>';
-                        if (item.type === 'water') tile.innerHTML = (currentFloor===3 ? worldState.f3_water : worldState.f5_water) ? '<i class="ri-drop-fill"></i>' : '<i class="ri-temp-cold-line"></i>';
-                        if (item.type === 'bomb') tile.innerHTML = worldState.f4_bomb ? '<i class="ri-fire-fill" style="color: var(--attack-color-ink)"></i>' : '<i class="ri-bomb-line"></i>';
-                    }
-
-                    // Player
-                    if (playerPos.r === r && playerPos.c === c) {
-                        tile.classList.add('player');
-                        tile.innerHTML = '<i class="ri-user-3-fill"></i>';
-                    }
-
-                    tile.onclick = () => movePlayer(r, c);
-                    grid.appendChild(tile);
+            function vibe(p) {
+                if ('vibrate' in navigator) {
+                    try { navigator.vibrate(p); } catch {}
                 }
             }
-        }
 
-        function movePlayer(r, c) {
-            const dr = Math.abs(r - playerPos.r);
-            const dc = Math.abs(c - playerPos.c);
-            if ((dr === 1 && dc === 0) || (dr === 0 && dc === 1)) {
-                let isWall = checkIsWall(currentFloor, r, c, isPast);
-
-                if (!isWall) {
-                    playerPos = { r, c };
-                    renderMap();
-                    checkTileEvent(r, c);
-                }
-            }
-        }
-
-        function checkTileEvent(r, c) {
-            const data = MAP_DATA[currentFloor];
-            const item = data.items.find(i => i.r === r && i.c === c);
-            
-            if (item && isPast) {
-                if (item.type === 'seed') {
-                    if (currentFloor === 2) worldState.f2_seed = true;
-                    if (currentFloor === 5) worldState.f5_seed = true;
-                }
-                if (item.type === 'water') {
-                    if (currentFloor === 3) worldState.f3_water = true;
-                    if (currentFloor === 5) worldState.f5_water = true;
-                }
-                if (item.type === 'button') worldState.f1_button = true;
-                if (item.type === 'bomb') worldState.f4_bomb = true;
-                
-                showMsg(item.desc + " 인과관계가 변했습니다.");
-                renderMap();
+            // ── 진행 상태 & 저장 ───────────────────────────────────
+            let progress = {};
+            try {
+                progress = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+            } catch {
+                progress = {};
             }
 
-            if (data.exit.r === r && data.exit.c === c) {
-                if (!isPast) {
-                    showOverlay("STAGE CLEAR", "시간의 장벽을 넘어 탈출했습니다.");
+            function saveProgress() {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch {}
+            }
+
+            let stageIdx = 0;
+            let era = 'present'; // 'past' | 'present'
+            let player = { r: 0, c: 0 };
+            let crates = [];     // [{ past: {r,c}, present: {r,c} }]
+            let planted = false;
+            let moves = 0;
+            let shifts = 0;
+            let history = [];
+            let showGhost = true;
+            let cleared = false;
+            let alertTimer = null;
+
+            function curStage() { return STAGES[stageIdx]; }
+            function tileAt(r, c) {
+                if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return '#';
+                return curStage().grid[r][c];
+            }
+
+            function crateIndexAt(r, c, targetEra) {
+                return crates.findIndex(cr => cr[targetEra].r === r && cr[targetEra].c === c);
+            }
+
+            function isBridgeAt(r, c, targetEra) {
+                return targetEra === 'present' && tileAt(r, c) === 'H' && crateIndexAt(r, c, 'present') >= 0;
+            }
+
+            function platesAllPressed(targetEra) {
+                const st = curStage();
+                let plateCount = 0;
+                for (let r = 0; r < SIZE; r++) {
+                    for (let c = 0; c < SIZE; c++) {
+                        if (st.grid[r][c] === 'B') {
+                            plateCount++;
+                            const hasCrate = crateIndexAt(r, c, targetEra) >= 0;
+                            const hasPlayer = (targetEra === era && player.r === r && player.c === c);
+                            if (!hasCrate && !hasPlayer) return false;
+                        }
+                    }
+                }
+                return plateCount > 0;
+            }
+
+            function isBlockedForPlayer(r, c, targetEra) {
+                const t = tileAt(r, c);
+                if (t === '#') return { blocked: true, reason: '벽으로 막혀 있습니다.' };
+                if (t === 'C' && targetEra === 'past') return { blocked: true, reason: '과거에는 아직 무너지지 않은 단단한 벽입니다.' };
+                if (t === 'V') {
+                    if (targetEra === 'past') return { blocked: true, reason: '과거에는 덩굴이 아직 자라지 않은 깊은 협곡입니다.' };
+                    if (!planted) return { blocked: true, reason: '씨앗을 심지 않아 덩굴 다리가 없습니다!' };
+                }
+                if (t === 'H' && targetEra === 'present' && !isBridgeAt(r, c, 'present')) {
+                    return { blocked: true, reason: '현재에는 바닥이 무너진 구덩이입니다!' };
+                }
+                if (t === 'G' && !platesAllPressed(targetEra)) {
+                    return { blocked: true, reason: '발판(B)을 눌러 보안문을 열어야 합니다.' };
+                }
+                return { blocked: false, reason: '' };
+            }
+
+            function isBlockedForCrate(r, c, targetEra) {
+                const t = tileAt(r, c);
+                if (t === '#') return true;
+                if (t === 'C' && targetEra === 'past') return true;
+                if (t === 'V' && (targetEra === 'past' || !planted)) return true;
+                if (t === 'G' && !platesAllPressed(targetEra)) return true;
+                if (t === 'E') return false;
+                if (crateIndexAt(r, c, targetEra) >= 0) return true;
+                return false;
+            }
+
+            function pushSnapshot() {
+                history.push({
+                    era,
+                    player: { ...player },
+                    crates: crates.map(cr => ({ past: { ...cr.past }, present: { ...cr.present } })),
+                    planted,
+                    moves,
+                    shifts
+                });
+                if (history.length > 200) history.shift();
+                undoBtn.disabled = false;
+            }
+
+            function undo() {
+                if (!history.length || cleared) return;
+                const snap = history.pop();
+                era = snap.era;
+                player = snap.player;
+                crates = snap.crates;
+                planted = snap.planted;
+                moves = snap.moves;
+                shifts = snap.shifts;
+                undoBtn.disabled = history.length === 0;
+                sfx.step();
+                render();
+                setStory('이전 상태로 되돌렸습니다.');
+            }
+
+            function setStory(msg, isAlert = false) {
+                clearTimeout(alertTimer);
+                storyBar.textContent = msg;
+                storyBar.classList.toggle('alert', isAlert);
+                if (isAlert) {
+                    alertTimer = setTimeout(() => {
+                        storyBar.classList.remove('alert');
+                        storyBar.textContent = curStage().story;
+                    }, 2200);
+                }
+            }
+
+            function triggerParadox(reason) {
+                sfx.paradox();
+                vibe([30, 30, 30]);
+                boardFrame.classList.remove('paradox');
+                void boardFrame.offsetWidth;
+                boardFrame.classList.add('paradox');
+                setTimeout(() => boardFrame.classList.remove('paradox'), 360);
+                setStory(`⚠️ 패러독스! ${reason}`, true);
+            }
+
+            function loadStage(idx) {
+                stageIdx = idx;
+                const st = curStage();
+                era = 'present';
+                player = { ...st.start };
+                crates = st.crates.map(cr => ({ past: { r: cr.r, c: cr.c }, present: { r: cr.r, c: cr.c } }));
+                planted = false;
+                moves = 0;
+                shifts = 0;
+                history = [];
+                cleared = false;
+                undoBtn.disabled = true;
+                clearOverlay.classList.remove('active');
+                setStory(st.story);
+                renderStageStrip();
+                render();
+            }
+
+            function move(dr, dc) {
+                if (cleared) return;
+                const nr = player.r + dr;
+                const nc = player.c + dc;
+                if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) return;
+
+                const blk = isBlockedForPlayer(nr, nc, era);
+                if (blk.blocked) {
+                    setStory(blk.reason, true);
+                    vibe(15);
+                    return;
+                }
+
+                // 상자가 있는지 확인 (구덩이 다리가 된 상자는 위로 걸어 지나갈 수 있음!)
+                const cIdx = crateIndexAt(nr, nc, era);
+                if (cIdx >= 0 && !isBridgeAt(nr, nc, era)) {
+                    const br = nr + dr;
+                    const bc = nc + dc;
+                    if (isBlockedForCrate(br, bc, era)) {
+                        setStory('상자를 그쪽으로 밀 수 없습니다.', true);
+                        vibe(15);
+                        return;
+                    }
+                    // 과거에서 밀면 현재에도 반영(다른 현재 상자와 겹치지 않을 때)
+                    if (era === 'past') {
+                        const otherPresentIdx = crateIndexAt(br, bc, 'present');
+                        if (otherPresentIdx >= 0 && otherPresentIdx !== cIdx) {
+                            setStory('현재의 다른 상자와 겹쳐 밀 수 없습니다!', true);
+                            return;
+                        }
+                        pushSnapshot();
+                        crates[cIdx].past = { r: br, c: bc };
+                        crates[cIdx].present = { r: br, c: bc };
+                    } else {
+                        // 현재에서 밀면 현재 상자만 이동
+                        pushSnapshot();
+                        crates[cIdx].present = { r: br, c: bc };
+                    }
+                    player = { r: nr, c: nc };
+                    moves++;
+                    sfx.push();
+                    vibe(12);
                 } else {
-                    showMsg("과거에서는 문이 닫혀있습니다. 현재로 돌아가세요.");
+                    pushSnapshot();
+                    player = { r: nr, c: nc };
+                    moves++;
+                    sfx.step();
+                }
+
+                // 이벤트 체크
+                const t = tileAt(player.r, player.c);
+                if (t === 'S' && era === 'past' && !planted) {
+                    planted = true;
+                    sfx.seed();
+                    vibe([16, 20, 20]);
+                    setStory('🌱 과거에 씨앗을 심었습니다! 현재로 가면 덩굴 다리가 자라납니다.');
+                } else if (t === 'B' || platesAllPressed(era)) {
+                    const hasG = curStage().grid.some(row => row.includes('G'));
+                    if (hasG && platesAllPressed(era)) {
+                        sfx.plate();
+                        setStory('✅ 발판 작동! 보안문이 열렸습니다.');
+                    }
+                }
+
+                if (t === 'E') {
+                    if (era === 'present') {
+                        render();
+                        handleClear();
+                        return;
+                    } else {
+                        setStory('과거에서는 탈출구가 잠겨 있습니다. 현재(PRESENT)로 전환하세요!', true);
+                    }
+                }
+
+                render();
+            }
+
+            function toggleTime() {
+                if (cleared) return;
+                const nextEra = era === 'present' ? 'past' : 'present';
+
+                const blk = isBlockedForPlayer(player.r, player.c, nextEra);
+                if (blk.blocked) {
+                    triggerParadox(blk.reason);
+                    return;
+                }
+
+                const destCrateIdx = crateIndexAt(player.r, player.c, nextEra);
+                if (destCrateIdx >= 0 && !isBridgeAt(player.r, player.c, nextEra)) {
+                    triggerParadox(`${nextEra === 'past' ? '과거' : '현재'}의 상자와 위치가 겹칩니다!`);
+                    return;
+                }
+
+                pushSnapshot();
+                era = nextEra;
+                shifts++;
+
+                boardFrame.classList.remove('warping');
+                void boardFrame.offsetWidth;
+                boardFrame.classList.add('warping');
+
+                if (era === 'past') sfx.warpPast();
+                else sfx.warpPresent();
+                vibe(18);
+
+                if (tileAt(player.r, player.c) === 'E' && era === 'present') {
+                    render();
+                    handleClear();
+                    return;
+                }
+
+                if (tileAt(player.r, player.c) === 'S' && era === 'past' && !planted) {
+                    planted = true;
+                    sfx.seed();
+                    setStory('🌱 과거에 씨앗을 심었습니다! 현재에 덩굴 다리가 자라납니다.');
+                } else {
+                    setStory(era === 'past' ? '🕰️ 과거(PAST)로 이동했습니다. 원인을 바꿔 보세요.' : '⚡ 현재(PRESENT)로 돌아왔습니다. 결과를 확인하세요.');
+                }
+
+                render();
+            }
+
+            function calcStars(m, s, st) {
+                if (m <= st.parMoves && s <= st.parShifts) return 3;
+                if (m <= st.parMoves + 4) return 2;
+                return 1;
+            }
+
+            function handleClear() {
+                cleared = true;
+                sfx.clear();
+                vibe([25, 30, 50]);
+
+                const st = curStage();
+                const stars = calcStars(moves, shifts, st);
+                const prev = progress[st.id] || 0;
+                if (stars > prev) {
+                    progress[st.id] = stars;
+                    saveProgress();
+                }
+
+                clearStarsEl.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+                clearTitleEl.textContent = stageIdx === STAGES.length - 1 ? '🎉 모든 층 탈출 성공!' : `${st.name} 돌파!`;
+                clearDescEl.textContent = stageIdx === STAGES.length - 1
+                    ? '시공간의 역설을 모두 풀어내고 연구소에서 무사히 탈출했습니다!'
+                    : stars === 3 ? '최적의 이동과 전환! 완벽한 인과 조작입니다.' : '멋지게 탈출했습니다! 별 3개에도 도전해 보세요.';
+                clearMovesEl.textContent = `${moves}회 (목표 ${st.parMoves})`;
+                clearShiftsEl.textContent = `${shifts}회 (목표 ${st.parShifts})`;
+                nextStageBtn.textContent = stageIdx === STAGES.length - 1 ? '처음으로' : '다음 층 →';
+
+                renderStageStrip();
+                setTimeout(() => clearOverlay.classList.add('active'), 240);
+            }
+
+            function renderStageStrip() {
+                stageStrip.innerHTML = '';
+                STAGES.forEach((st, i) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const sCount = progress[st.id] || 0;
+                    btn.className = `stage-pill ${i === stageIdx ? 'current' : ''} ${sCount > 0 ? 'cleared' : ''}`;
+                    btn.textContent = `${String(st.id).padStart(2, '0')}${sCount > 0 ? ' ' + '★'.repeat(sCount) : ''}`;
+                    btn.addEventListener('click', () => loadStage(i));
+                    stageStrip.appendChild(btn);
+                });
+                const curBtn = stageStrip.children[stageIdx];
+                if (curBtn) curBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+
+            function imgEl(name, cls) {
+                const im = document.createElement('img');
+                im.src = SPRITE_BASE + name;
+                im.className = `px ${cls}`;
+                im.alt = '';
+                return im;
+            }
+
+            function render() {
+                const st = curStage();
+                const isPast = era === 'past';
+                const otherEra = isPast ? 'present' : 'past';
+                const gateOpenNow = platesAllPressed(era);
+
+                document.body.classList.toggle('is-past', isPast);
+                stageTitleEl.textContent = st.name;
+                eraBadge.textContent = isPast ? '🕰️ PAST' : '⚡ PRESENT';
+                shiftBtn.textContent = isPast ? '⚡ 현재로 돌아가기' : '🕰️ 과거로 이동';
+
+                movesValEl.textContent = `${moves} / ${st.parMoves}`;
+                shiftsValEl.textContent = `${shifts} / ${st.parShifts}`;
+                const bestStars = progress[st.id] || 0;
+                starsValEl.textContent = '★'.repeat(bestStars) + '☆'.repeat(3 - bestStars);
+
+                boardGrid.innerHTML = '';
+
+                for (let r = 0; r < SIZE; r++) {
+                    for (let c = 0; c < SIZE; c++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.r = r;
+                        cell.dataset.c = c;
+                        cell.setAttribute('role', 'gridcell');
+
+                        const t = st.grid[r][c];
+
+                        // 1. 기본 바닥
+                        cell.appendChild(imgEl(isPast ? 'floor-past.png' : 'floor-present.png', 'layer'));
+
+                        // 2. 지형 타일
+                        if (t === '#') {
+                            cell.appendChild(imgEl(isPast ? 'wall-past.png' : 'wall-present.png', 'layer'));
+                        } else if (t === 'C') {
+                            cell.appendChild(imgEl(isPast ? 'crumble-past.png' : 'crumble-present.png', 'layer'));
+                        } else if (t === 'H') {
+                            if (!isPast) {
+                                cell.appendChild(imgEl(isBridgeAt(r, c, 'present') ? 'crate-bridge.png' : 'pit-present.png', 'layer'));
+                            }
+                        } else if (t === 'V') {
+                            if (isPast) cell.appendChild(imgEl('pit-past.png', 'layer'));
+                            else cell.appendChild(imgEl(planted ? 'vine-bridge.png' : 'pit-present.png', 'layer'));
+                        } else if (t === 'S') {
+                            cell.appendChild(imgEl(planted ? 'seed-planted.png' : 'seed-soil.png', 'layer'));
+                        } else if (t === 'B') {
+                            const on = crateIndexAt(r, c, era) >= 0 || (player.r === r && player.c === c);
+                            cell.appendChild(imgEl(on ? 'plate-on.png' : 'plate-off.png', 'layer'));
+                        } else if (t === 'G') {
+                            cell.appendChild(imgEl(gateOpenNow ? 'gate-open.png' : 'gate-closed.png', 'layer'));
+                        } else if (t === 'E') {
+                            cell.appendChild(imgEl(isPast ? 'exit-locked.png' : 'exit-open.png', 'layer'));
+                        }
+
+                        // 3. 상자 (단, 현재에서 H 위에 안착한 상자는 crate-bridge.png로 이미 렌더됨)
+                        const cIdx = crateIndexAt(r, c, era);
+                        if (cIdx >= 0 && !isBridgeAt(r, c, era)) {
+                            cell.appendChild(imgEl(isPast ? 'crate-past.png' : 'crate-present.png', 'entity crate-layer'));
+                        }
+
+                        // 4. 반대 시대 고스트 표시
+                        if (showGhost) {
+                            const otherCrate = crateIndexAt(r, c, otherEra) >= 0;
+                            if (t === 'C' && !isPast) {
+                                const g = document.createElement('div');
+                                g.className = 'ghost-mark ghost-wall';
+                                g.textContent = '벽';
+                                cell.appendChild(g);
+                            } else if (t === 'C' && isPast) {
+                                const g = document.createElement('div');
+                                g.className = 'ghost-mark ghost-open';
+                                g.textContent = '길';
+                                cell.appendChild(g);
+                            } else if (t === 'H' && isPast) {
+                                const bridged = isBridgeAt(r, c, 'present');
+                                const g = document.createElement('div');
+                                g.className = `ghost-mark ${bridged ? 'ghost-open' : 'ghost-pit'}`;
+                                g.textContent = bridged ? '다리' : '홀';
+                                cell.appendChild(g);
+                            } else if (t === 'V' && isPast && planted) {
+                                const g = document.createElement('div');
+                                g.className = 'ghost-mark ghost-open';
+                                g.textContent = '덩굴';
+                                cell.appendChild(g);
+                            } else if (otherCrate && cIdx < 0) {
+                                const g = document.createElement('div');
+                                g.className = 'ghost-mark ghost-crate';
+                                g.textContent = '상자';
+                                cell.appendChild(g);
+                            }
+                        }
+
+                        // 5. 플레이어
+                        if (player.r === r && player.c === c) {
+                            cell.appendChild(imgEl(isPast ? 'player-past.png' : 'player-present.png', 'entity player-layer'));
+                        }
+
+                        cell.addEventListener('click', () => {
+                            const dr = r - player.r;
+                            const dc = c - player.c;
+                            if (Math.abs(dr) + Math.abs(dc) === 1) {
+                                move(dr, dc);
+                            } else if (dr === 0 && dc === 0) {
+                                toggleTime();
+                            }
+                        });
+
+                        boardGrid.appendChild(cell);
+                    }
                 }
             }
-        }
 
-        function toggleTime() {
-            // Screen warp effect
-            document.body.classList.add('warping');
-            setTimeout(() => document.body.classList.remove('warping'), 600);
-            
-            isPast = !isPast;
-            document.body.classList.toggle('past', isPast);
-            document.getElementById('time-label').innerText = isPast ? "PAST" : "PRESENT";
-            showMsg(isPast ? "수백 년 전 과거로 이동했습니다. 원인을 만드세요." : "현재로 돌아왔습니다. 결과를 확인하세요.");
-            renderMap();
-        }
+            // ── 이벤트 바인딩 ──────────────────────────────────────
+            document.querySelectorAll('.dpad button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const [dr, dc] = btn.dataset.dir.split(',').map(Number);
+                    move(dr, dc);
+                });
+            });
 
-        function showMsg(txt) {
-            document.getElementById('msg').innerText = txt;
-        }
+            shiftBtn.addEventListener('click', toggleTime);
+            undoBtn.addEventListener('click', undo);
+            resetBtn.addEventListener('click', () => { sfx.step(); loadStage(stageIdx); });
 
-        function showOverlay(title, desc) {
-            document.getElementById('state-overlay').classList.add('active');
-            document.getElementById('modal-title').innerText = title;
-            document.getElementById('modal-desc').innerText = desc;
-        }
+            ghostBtn.addEventListener('click', () => {
+                showGhost = !showGhost;
+                ghostBtn.classList.toggle('on', showGhost);
+                sfx.step();
+                render();
+            });
 
-        function nextStage() {
-            if (currentFloor < 5) {
-                document.getElementById('state-overlay').classList.remove('active');
-                initFloor(currentFloor + 1);
-            } else {
-                gameAlert("축하합니다! 모든 층을 돌파하여 시간 감옥에서 무사히 탈출했습니다.")
-                    .then(() => { location.href = '../index.html'; });
+            soundBtn.addEventListener('click', () => {
+                soundOn = !soundOn;
+                soundBtn.textContent = soundOn ? '🔊' : '🔇';
+                soundBtn.style.opacity = soundOn ? '1' : '0.55';
+            });
+
+            legendBtn.addEventListener('click', () => legendOverlay.classList.add('active'));
+            closeLegendBtn.addEventListener('click', () => legendOverlay.classList.remove('active'));
+            legendOverlay.addEventListener('click', e => { if (e.target === legendOverlay) legendOverlay.classList.remove('active'); });
+
+            retryStageBtn.addEventListener('click', () => loadStage(stageIdx));
+            nextStageBtn.addEventListener('click', () => {
+                if (stageIdx < STAGES.length - 1) loadStage(stageIdx + 1);
+                else loadStage(0);
+            });
+
+            // 보드 스와이프 조작
+            let touchStart = null;
+            boardFrame.addEventListener('touchstart', e => {
+                if (e.touches.length === 1) {
+                    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, { passive: true });
+            boardFrame.addEventListener('touchend', e => {
+                if (!touchStart || !e.changedTouches.length) return;
+                const dx = e.changedTouches[0].clientX - touchStart.x;
+                const dy = e.changedTouches[0].clientY - touchStart.y;
+                touchStart = null;
+                if (Math.hypot(dx, dy) < 26) return;
+                if (Math.abs(dx) > Math.abs(dy)) move(0, dx > 0 ? 1 : -1);
+                else move(dy > 0 ? 1 : -1, 0);
+            }, { passive: true });
+
+            // 키보드 조작
+            window.addEventListener('keydown', e => {
+                const rulesOpen = document.querySelector('.rules-overlay:not([hidden])');
+                if (rulesOpen) return;
+                if (legendOverlay.classList.contains('active')) {
+                    if (e.key === 'Escape' || e.key === 'Enter') legendOverlay.classList.remove('active');
+                    return;
+                }
+                if (clearOverlay.classList.contains('active')) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        nextStageBtn.click();
+                    }
+                    return;
+                }
+                const k = e.key.toLowerCase();
+                if (k === 'arrowup' || k === 'w') { e.preventDefault(); move(-1, 0); }
+                else if (k === 'arrowdown' || k === 's') { e.preventDefault(); move(1, 0); }
+                else if (k === 'arrowleft' || k === 'a') { e.preventDefault(); move(0, -1); }
+                else if (k === 'arrowright' || k === 'd') { e.preventDefault(); move(0, 1); }
+                else if (k === ' ') { e.preventDefault(); toggleTime(); }
+                else if (k === 'z') { e.preventDefault(); undo(); }
+                else if (k === 'r') { e.preventDefault(); loadStage(stageIdx); }
+                else if (k === 'g') { e.preventDefault(); ghostBtn.click(); }
+            });
+
+            // 시작!
+            loadStage(0);
+            if (Object.keys(progress).length === 0) {
+                legendOverlay.classList.add('active');
             }
-        }
-
+        })();
     </script>
-<script type="application/json" id="game-rules">
-{
- "title": "크로노-락",
- "goal": "과거를 바꿔 현재의 탈출구를 여세요.",
- "steps": [
-  "현재(PRESENT)와 과거를 오가며 방을 살펴봅니다.",
-  "과거에서 한 행동이 현재의 상태를 바꿉니다.",
-  "바뀐 현재에서 잠긴 문이나 장치를 엽니다.",
-  "층을 모두 통과하면 탈출 성공입니다."
- ],
- "tips": [
-  "막히면 과거에서 아직 건드리지 않은 물건을 찾아보세요."
- ],
- "players": "1인",
- "time": "약 15분"
-}
-</script>
 </body>
 </html>
