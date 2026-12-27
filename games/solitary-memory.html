@@ -2,454 +2,2108 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>고독한 기억 - 미니게임 천국</title>
-    <meta name="description" content="폐쇄된 실험실에서의 기억 추적 방탈출">
+    <meta name="description" content="도트 감성 폐쇄된 실험실 3구역을 탐색하며 6가지 퍼즐로 기억을 되찾는 방탈출 추리 게임">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-    <!-- Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
-    <!-- Marked.js -->
-    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
-
+    <script src="../scripts/game-common.js?v=f639a428"></script>
     <style>
-        /* game-common.css의 공용 body 여백·기본 margin을 이 게임 화면에서는 되돌린다 */
-        body { padding: 0; min-height: 0; }
-        :root {
-            --bg-color: var(--bg);
-            --text-main: var(--text);
-            --accent: #38bdf8;
-            --panel-bg: var(--surface);
-            --accent-ink: #106991;
-            --accent-soft: #e4f4fb;
-            --on-accent: #141a2a;
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
         }
 
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            font-family: 'Pretendard', sans-serif;
-            height: 100vh;
+        html, body {
+            height: 100%;
+            padding: 0;
+            min-height: 0;
             overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font);
+        }
+
+        img.px {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            pointer-events: none;
+        }
+
+        .app-shell {
+            height: 100dvh;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
             display: flex;
             flex-direction: column;
+            gap: 7px;
         }
 
-        /* Header */
-        header {
-            padding: 15px 20px;
-            display: flex; justify-content: space-between; align-items: center;
-            background: var(--surface);
-            border-bottom: 1px solid var(--border);
-            z-index: 100;
-        }
-        .zone-title { font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; color: var(--accent-ink); letter-spacing: 2px; }
-        .header-actions { display: flex; gap: 10px; }
-        .icon-btn { background: none; border: none; color: var(--text); cursor: pointer; font-size: 1.2rem;
-            min-width: 40px; min-height: 40px;   /* 터치 영역 확보 (기존 19×22) */
-            display: inline-flex; align-items: center; justify-content: center; }
-
-        /* Game Scene */
-        #scene-container {
-            flex: 1;
-            position: relative;
-            background: var(--surface);
-            overflow: hidden;
+        /* 상단 헤더 */
+        .topbar {
             display: flex;
-            justify-content: center;
             align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 11px;
+            border-radius: var(--r-pill);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            color: var(--text);
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: var(--shadow-sm);
+            flex-shrink: 0;
+        }
+
+        .zone-heading {
+            text-align: center;
+            min-width: 0;
+        }
+
+        .zone-heading h1 {
+            font-size: 0.96rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            white-space: nowrap;
+        }
+
+        .zone-sub {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--accent-ink);
+            white-space: nowrap;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .tool-btn {
+            height: 34px;
+            padding: 0 9px;
+            border-radius: var(--r-pill);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tool-btn:active { transform: scale(0.94); }
+        .tool-btn.badge-pulse {
+            border-color: #f59e0b;
+            background: var(--warn-soft);
+            color: var(--warn);
+        }
+
+        /* 구역 탭 + 기억 조각 진행도 */
+        .nav-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .zone-tabs {
+            display: flex;
+            gap: 5px;
+        }
+
+        .zone-tab {
+            padding: 5px 10px;
+            border-radius: var(--r-pill);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text-2);
+            font-family: inherit;
+            font-size: 0.74rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .zone-tab.active {
+            background: #0f172a;
+            color: #38bdf8;
+            border-color: #38bdf8;
+        }
+
+        .zone-tab:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        .chip-progress {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-pill);
+            padding: 4px 9px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: var(--text-2);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .chip-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            background: var(--surface-3);
+            border: 1px solid var(--line-strong);
+        }
+        .chip-dot.got-1 { background: #fbbf24; border-color: #b45309; box-shadow: 0 0 6px #fbbf24; }
+        .chip-dot.got-2 { background: #38bdf8; border-color: #0284c7; box-shadow: 0 0 6px #38bdf8; }
+        .chip-dot.got-3 { background: #4ade80; border-color: #15803d; box-shadow: 0 0 6px #4ade80; }
+
+        /* 메인 픽셀 룸 무대 */
+        .room-stage {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            border-radius: 18px;
+            border: 3px solid #1e293b;
+            overflow: hidden;
+            background: #0d1322;
+            box-shadow: var(--shadow-lg), inset 0 0 36px rgba(0, 0, 0, 0.55);
         }
 
         .scene {
-            width: 100%; height: 100%;
             position: absolute;
-            top: 0; left: 0;
+            inset: 0;
             display: none;
-            background-size: cover;
-            background-position: center;
+            overflow: hidden;
         }
-        .scene.active { display: block; animation: fadeIn 1s ease; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-        /* Interactive Objects */
-        .obj {
+        .scene.active {
+            display: block;
+            animation: sceneIn 0.28s ease;
+        }
+
+        @keyframes sceneIn {
+            from { opacity: 0; transform: scale(0.99); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* 픽셀 타일 벽 & 바닥 (배경 이미지 대신 요소별 CSS 레이어) */
+        .room-wall {
             position: absolute;
-            cursor: pointer;
-            transition: transform 0.2s;
-            display: flex; align-items: center; justify-content: center;
+            left: 0;
+            right: 0;
+            top: 0;
+            height: 66%;
+            background-size: 32px 32px;
+            border-bottom: 6px solid #121521;
         }
-        .obj:hover { transform: scale(1.05); }
-        .obj i { font-size: 2rem; color: var(--text); }
-        .obj.highlight i { color: var(--accent-ink); animation: pulse 1.5s infinite; }
-        @keyframes pulse { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
 
-        /* Inventory Bar */
-        #inventory {
-            height: 80px;
-            background: var(--surface);
-            border-top: 1px solid var(--border);
+        .room-baseboard {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 66%;
+            height: 12px;
+            background: linear-gradient(to bottom, #3d4f70, #1e293b);
+            border-bottom: 3px solid #121521;
+            z-index: 1;
+        }
+
+        .room-floor {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(66% + 12px);
+            bottom: 0;
+            background-size: 36px 24px;
+        }
+
+        /* 구역별 색감 */
+        #scene-ward .room-wall {
+            background-color: #1f2b42;
+            background-image:
+                linear-gradient(to right, rgba(14, 20, 34, 0.38) 2px, transparent 2px),
+                linear-gradient(to bottom, rgba(14, 20, 34, 0.38) 2px, transparent 2px),
+                radial-gradient(ellipse at 50% 0%, rgba(125, 211, 252, 0.14), transparent 65%);
+        }
+        #scene-ward .room-floor {
+            background-color: #172033;
+            background-image:
+                linear-gradient(45deg, #1d2840 25%, transparent 25%),
+                linear-gradient(-45deg, #1d2840 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1d2840 75%),
+                linear-gradient(-45deg, transparent 75%, #1d2840 75%);
+            background-size: 36px 36px;
+            background-position: 0 0, 0 18px, 18px -18px, -18px 0;
+        }
+
+        #scene-data .room-wall {
+            background-color: #162238;
+            background-image:
+                linear-gradient(to right, rgba(56, 189, 248, 0.08) 2px, transparent 2px),
+                linear-gradient(to bottom, rgba(10, 16, 28, 0.45) 2px, transparent 2px),
+                radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.16), transparent 62%);
+        }
+        #scene-data.powered .room-wall {
+            background-image:
+                linear-gradient(to right, rgba(74, 222, 128, 0.12) 2px, transparent 2px),
+                linear-gradient(to bottom, rgba(10, 16, 28, 0.40) 2px, transparent 2px),
+                radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.25), transparent 65%);
+        }
+        #scene-data .room-floor {
+            background-color: #111827;
+            background-image:
+                linear-gradient(to right, rgba(148, 163, 184, 0.10) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.10) 1px, transparent 1px);
+            background-size: 28px 20px;
+        }
+
+        #scene-core .room-wall {
+            background-color: #1f1733;
+            background-image:
+                linear-gradient(to right, rgba(168, 85, 247, 0.10) 2px, transparent 2px),
+                linear-gradient(to bottom, rgba(10, 8, 22, 0.46) 2px, transparent 2px),
+                radial-gradient(ellipse at 50% 10%, rgba(168, 85, 247, 0.24), transparent 65%);
+        }
+        #scene-core.synced .room-wall {
+            background-image:
+                linear-gradient(to right, rgba(56, 189, 248, 0.14) 2px, transparent 2px),
+                linear-gradient(to bottom, rgba(10, 8, 22, 0.32) 2px, transparent 2px),
+                radial-gradient(ellipse at 50% 10%, rgba(56, 189, 248, 0.30), transparent 70%);
+        }
+        #scene-core .room-floor {
+            background-color: #161124;
+            background-image:
+                linear-gradient(to right, rgba(168, 85, 247, 0.12) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(168, 85, 247, 0.12) 1px, transparent 1px);
+            background-size: 30px 22px;
+        }
+
+        /* 천장 조명 */
+        .ceiling-lamp {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 110px;
+            height: 10px;
+            background: #e0f2fe;
+            border: 2px solid #121521;
+            border-top: none;
+            border-radius: 0 0 6px 6px;
+            box-shadow: 0 8px 42px rgba(125, 211, 252, 0.48);
+            z-index: 2;
+        }
+        #scene-data:not(.powered) .ceiling-lamp {
+            background: #7f1d1d;
+            box-shadow: 0 8px 34px rgba(239, 68, 68, 0.38);
+            animation: flicker 2.4s infinite;
+        }
+        #scene-core .ceiling-lamp {
+            background: #e9d5ff;
+            box-shadow: 0 8px 46px rgba(168, 85, 247, 0.48);
+        }
+        #scene-core.synced .ceiling-lamp {
+            background: #e0f2fe;
+            box-shadow: 0 8px 52px rgba(56, 189, 248, 0.65);
+        }
+        @keyframes flicker {
+            0%, 88%, 100% { opacity: 1; }
+            90% { opacity: 0.45; }
+            92% { opacity: 0.9; }
+            95% { opacity: 0.3; }
+        }
+
+        /* 은은한 CRT 스캔라인 */
+        .scanlines {
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 3px,
+                rgba(0, 0, 0, 0.08) 3px,
+                rgba(0, 0, 0, 0.08) 4px
+            );
+            pointer-events: none;
+            z-index: 8;
+        }
+
+        /* 방 안의 개별 픽셀 오브젝트 */
+        .room-obj {
+            position: absolute;
+            background: none;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            z-index: 4;
+            transform: translate(-50%, -50%);
+            transition: transform 0.14s ease, filter 0.16s ease;
+        }
+
+        .room-obj img {
+            width: var(--w, 96px);
+            height: auto;
+            filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+        }
+
+        .room-obj:hover, .room-obj:focus-visible {
+            transform: translate(-50%, -54%) scale(1.06);
+            filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.55));
+            outline: none;
+        }
+
+        .room-obj:active {
+            transform: translate(-50%, -48%) scale(0.96);
+        }
+
+        .obj-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            color: #e2e8f0;
+            background: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            padding: 2px 7px;
+            border-radius: 6px;
+            white-space: nowrap;
+            letter-spacing: -0.01em;
+        }
+
+        .obj-tag.solved {
+            color: #86efac;
+            border-color: rgba(74, 222, 128, 0.5);
+        }
+
+        .obj-tag.glow {
+            color: #fde047;
+            border-color: rgba(251, 191, 36, 0.65);
+        }
+
+        /* 방 안의 상태 메시지 박스 */
+        .dialogue-bar {
+            position: absolute;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            background: rgba(11, 16, 32, 0.90);
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            padding: 9px 12px;
+            color: #f8fafc;
+            font-size: 0.82rem;
+            line-height: 1.42;
+            z-index: 12;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
             display: flex;
             align-items: center;
-            padding: 0 10px;
-            gap: 10px;
-            overflow-x: auto;
+            gap: 8px;
+            min-height: 44px;
         }
-        .inv-slot {
-            width: 60px; height: 60px;
-            background: var(--panel-bg);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            display: flex; align-items: center; justify-content: center;
+
+        .dialogue-bar.flash {
+            animation: msgFlash 0.25s ease;
+        }
+        @keyframes msgFlash {
+            0% { border-color: #fde047; transform: translateY(2px); }
+            100% { border-color: #38bdf8; transform: translateY(0); }
+        }
+
+        .dialogue-icon { font-size: 1rem; flex-shrink: 0; }
+        .dialogue-text { flex: 1; }
+
+        /* 하단 인벤토리 & 조합 바 */
+        .inv-dock {
             flex-shrink: 0;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        .inv-slot.selected { border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
-        .inv-slot i { font-size: 1.5rem; }
-
-        /* Message Box */
-        #msg-box {
-            position: absolute;
-            bottom: 100px; left: 50%;
-            transform: translateX(-50%);
-            width: 90%;
             background: var(--surface);
-            border-left: 4px solid var(--accent);
-            padding: 15px;
-            font-size: 0.95rem;
-            line-height: 1.5;
-            display: none;
-            z-index: 500;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 7px 9px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            box-shadow: var(--shadow-sm);
         }
 
-        /* Modals & Puzzles */
+        .combine-btn {
+            flex-shrink: 0;
+            height: 58px;
+            padding: 0 10px;
+            border-radius: 12px;
+            border: 1.5px solid var(--line-strong);
+            background: var(--surface-2);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+
+        .combine-btn.active {
+            background: var(--warn-soft);
+            border-color: #f59e0b;
+            color: var(--warn);
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+        }
+
+        .inv-list {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            min-height: 58px;
+        }
+        .inv-list::-webkit-scrollbar { display: none; }
+
+        .inv-empty {
+            font-size: 0.76rem;
+            color: var(--muted);
+            padding-left: 4px;
+            font-weight: 600;
+        }
+
+        .inv-slot {
+            flex-shrink: 0;
+            min-width: 60px;
+            height: 58px;
+            padding: 4px 6px;
+            border-radius: 12px;
+            border: 1.5px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-family: inherit;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
+        }
+
+        .inv-slot img {
+            width: 30px;
+            height: 30px;
+        }
+
+        .inv-slot span {
+            font-size: 0.62rem;
+            font-weight: 800;
+            white-space: nowrap;
+            max-width: 62px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .inv-slot.selected {
+            border-color: #0ea5e9;
+            background: #e0f2fe;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(14, 165, 233, 0.28);
+        }
+
+        .inv-slot.combine-pick {
+            border-color: #f59e0b;
+            background: #fef3c7;
+            transform: translateY(-2px);
+        }
+
+        /* 모달 / 퍼즐 창 */
         .overlay {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: var(--veil); backdrop-filter: blur(5px);
-            display: none; align-items: center; justify-content: center;
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 16, 32, 0.76);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
             z-index: 1000;
         }
         .overlay.active { display: flex; }
-        .puzzle-content {
-            background: var(--panel-bg);
-            width: 90%; max-width: 400px;
-            border-radius: 16px; padding: 30px;
-            border: 1px solid var(--border);
-            text-align: center;
-            max-height: 80vh; overflow-y: auto;
+
+        .modal-box {
+            width: 100%;
+            max-width: 400px;
+            max-height: 88dvh;
+            overflow-y: auto;
+            background: var(--surface);
+            color: var(--text);
+            border-radius: 20px;
+            border: 1px solid var(--line);
+            padding: 20px 18px 18px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
         }
-        .close-overlay { position: absolute; top: 12px; right: 12px; font-size: 2rem; color: var(--text); cursor: pointer;
-            min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
 
-        /* Custom Puzzle Styles */
-        .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
-        .num-btn { background: var(--surface-3); border: none; color: var(--text); padding: 15px; border-radius: 8px; font-size: 1.2rem; cursor: pointer; }
-        .num-display { background: var(--surface); color: var(--accent-ink); padding: 10px; margin-bottom: 10px; font-family: 'JetBrains Mono', monospace; font-size: 1.5rem; border-radius: 4px; }
+        .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
 
-        /* Memory Log UI */
-        .memory-log { font-size: 0.85rem; color: var(--muted); font-style: italic; margin-top: 15px; text-align: left; border-top: 1px solid var(--border); padding-top: 10px; }
+        .modal-head h2 {
+            font-size: 1.08rem;
+            font-weight: 900;
+        }
 
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 1px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-desc {
+            font-size: 0.84rem;
+            color: var(--text-2);
+            line-height: 1.48;
+            margin-bottom: 14px;
+        }
+
+        .btn-primary, .btn-secondary {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #4f46e5);
+            color: #ffffff;
+        }
+        .btn-secondary {
+            background: var(--surface-2);
+            color: var(--text);
+            border: 1px solid var(--line-strong);
+        }
+
+        /* 퍼즐 1: 숫자 키패드 */
+        .num-display {
+            background: #0f172a;
+            color: #38bdf8;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 1.8rem;
+            font-weight: 900;
+            letter-spacing: 8px;
+            text-align: center;
+            padding: 12px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border: 2px solid #1e293b;
+        }
+        .num-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .num-btn {
+            padding: 13px;
+            border-radius: 10px;
+            border: 1px solid var(--line-strong);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 1.15rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+        .num-btn:active { transform: scale(0.95); background: var(--surface-3); }
+        .num-btn.clear { background: var(--bad-soft); color: var(--bad); border-color: #fecaca; grid-column: span 2; }
+
+        /* 퍼즐 3: 4×4 회로 파이프 퍼즐 */
+        .circuit-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin: 10px 0 14px;
+        }
+        .circuit-io {
+            font-size: 0.68rem;
+            font-weight: 900;
+            padding: 4px 5px;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #fbbf24;
+            text-align: center;
+        }
+        .circuit-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 58px);
+            grid-template-rows: repeat(4, 58px);
+            gap: 3px;
+            background: #0f172a;
+            padding: 5px;
+            border-radius: 12px;
+            border: 2px solid #334155;
+        }
+        .pipe-tile {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .pipe-tile svg { width: 100%; height: 100%; transition: transform 0.16s ease; }
+        .pipe-tile.powered { background: #0c2c1f; border-color: #4ade80; }
+
+        /* 퍼즐 4: 기억 파형 시퀀스 */
+        .seq-status {
+            text-align: center;
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: var(--accent-ink);
+            margin-bottom: 10px;
+        }
+        .seq-pads {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .seq-pad {
+            height: 76px;
+            border-radius: 14px;
+            border: 3px solid #121521;
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #ffffff;
+            cursor: pointer;
+            opacity: 0.72;
+            transition: transform 0.1s ease, opacity 0.1s ease, box-shadow 0.1s ease;
+        }
+        .seq-pad[data-id="0"] { background: #0284c7; }
+        .seq-pad[data-id="1"] { background: #16a34a; }
+        .seq-pad[data-id="2"] { background: #d97706; }
+        .seq-pad[data-id="3"] { background: #e11d48; }
+        .seq-pad.lit {
+            opacity: 1;
+            transform: scale(1.04);
+            box-shadow: 0 0 22px currentColor;
+            filter: brightness(1.35);
+        }
+
+        /* 퍼즐 5: 오실로스코프 */
+        #oscCanvas {
+            width: 100%;
+            height: 150px;
+            background: #06140f;
+            border: 2px solid #15803d;
+            border-radius: 12px;
+            display: block;
+            margin-bottom: 12px;
+        }
+        .slider-row {
+            margin-bottom: 10px;
+        }
+        .slider-row label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+        .slider-row input[type="range"] {
+            width: 100%;
+            accent-color: #16a34a;
+        }
+        .sync-meter {
+            text-align: center;
+            font-size: 0.92rem;
+            font-weight: 900;
+            padding: 8px;
+            border-radius: 10px;
+            background: var(--surface-2);
+            margin-bottom: 10px;
+        }
+        .sync-meter.locked { background: var(--ok-soft); color: var(--ok); }
+
+        /* 퍼즐 6: 타임라인 정렬 */
+        .tl-card {
+            background: var(--surface-2);
+            border: 1.5px solid var(--line-strong);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .tl-card img { width: 32px; height: 32px; flex-shrink: 0; }
+        .tl-card-text { flex: 1; font-size: 0.78rem; line-height: 1.38; color: var(--text); }
+        .tl-card-text b { display: block; font-size: 0.82rem; margin-bottom: 2px; }
+        .tl-arrows { display: flex; flex-direction: column; gap: 3px; }
+        .tl-arrows button {
+            width: 28px; height: 24px;
+            border-radius: 6px;
+            border: 1px solid var(--line-strong);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 0.72rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        /* 수첩 로그 */
+        .journal-item {
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            border-left: 4px solid #38bdf8;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            font-size: 0.82rem;
+            line-height: 1.45;
+        }
+        .journal-item.mem { border-left-color: #f59e0b; background: #fffbeb; color: #451a03; }
+        .journal-item b { display: block; margin-bottom: 2px; }
+
+        /* 엔딩 선택 카드 */
+        .ending-choice {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .ending-btn {
+            padding: 12px;
+            border-radius: 12px;
+            border: 2px solid var(--line-strong);
+            background: var(--surface-2);
+            color: var(--text);
+            text-align: left;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .ending-btn b { display: block; font-size: 0.92rem; margin-bottom: 3px; }
+        .ending-btn span { font-size: 0.78rem; color: var(--text-2); }
+        .ending-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+        .rules-fab {
+            bottom: 86px !important;
+            right: 14px !important;
+        }
+
+        @media (max-width: 520px) {
+            .room-obj img { width: calc(var(--w, 96px) * 0.78); }
+            .obj-tag { font-size: 0.62rem; padding: 2px 5px; }
+            .circuit-grid { grid-template-columns: repeat(4, 52px); grid-template-rows: repeat(4, 52px); }
+        }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
 </head>
 <body>
+    <div class="app-shell">
+        <header class="topbar">
+            <a href="../index.html" class="back-btn" aria-label="메인으로 돌아가기">← 메인</a>
+            <div class="zone-heading">
+                <h1>🧠 고독한 기억</h1>
+                <div class="zone-sub" id="zoneDisplay">ZONE 1 · 봉인된 병실</div>
+            </div>
+            <div class="top-actions">
+                <button type="button" class="tool-btn" id="journalBtn">📓 수첩</button>
+                <button type="button" class="tool-btn" id="hintBtn">💡 힌트</button>
+                <button type="button" class="tool-btn" id="soundBtn" aria-label="소리">🔊</button>
+                <button type="button" class="tool-btn" id="resetBtn" aria-label="처음부터">↻</button>
+            </div>
+        </header>
 
-    <header>
-        <div class="zone-title" id="zone-display">ZONE 1: 봉인된 병실</div>
-        <div class="header-actions">
-            <button class="icon-btn" onclick="openGDD()"><i class="ri-book-read-line"></i></button>
-            <a href="../index.html" aria-label="메인으로" class="icon-btn" style="text-decoration:none;"><i class="ri-home-4-line"></i></a>
-        </div>
-    </header>
-
-    <div id="scene-container">
-        <!-- Zone 1: Ward -->
-        <div class="scene active" id="scene-ward" style="background-image: radial-gradient(circle at center, var(--surface-2) 0%, var(--surface) 100%);">
-            <div class="obj" style="top: 60%; left: 10%;" onclick="interact('bed')"><i class="ri-hotel-bed-line"></i></div>
-            <div class="obj" style="top: 30%; left: 70%;" onclick="interact('wall_clock')"><i class="ri-time-line"></i></div>
-            <div class="obj" style="top: 20%; left: 45%;" onclick="interact('vent')"><i class="ri-grid-line"></i></div>
-            <div class="obj" style="top: 55%; left: 80%;" onclick="interact('ward_door')"><i class="ri-door-lock-line"></i></div>
-        </div>
-
-        <!-- Zone 2: Data Center -->
-        <div class="scene" id="scene-data" style="background-image: radial-gradient(circle at center, #e4f3fb 0%, var(--surface) 100%);">
-            <div class="obj" style="top: 40%; left: 50%;" onclick="interact('main_server')"><i class="ri-server-line"></i></div>
-            <div class="obj" style="top: 70%; left: 20%;" onclick="interact('toolbox')"><i class="ri-tools-line"></i></div>
-            <div class="obj" style="top: 10%; left: 10%;" onclick="changeZone(1)"><i class="ri-arrow-left-line"></i></div>
-            <div class="obj" style="top: 50%; left: 90%;" onclick="interact('core_door')"><i class="ri-door-open-line"></i></div>
-        </div>
-
-        <!-- Zone 3: Core -->
-        <div class="scene" id="scene-core" style="background-image: radial-gradient(circle at center, #fbe4e4 0%, var(--surface) 100%);">
-            <div class="obj" style="top: 40%; left: 40%;" onclick="interact('memory_core')"><i class="ri-cpu-line"></i></div>
-            <div class="obj" style="top: 10%; left: 10%;" onclick="changeZone(2)"><i class="ri-arrow-left-line"></i></div>
+        <div class="nav-strip">
+            <div class="zone-tabs" role="tablist">
+                <button type="button" class="zone-tab active" data-zone="1" id="tabZ1">1 병실</button>
+                <button type="button" class="zone-tab" data-zone="2" id="tabZ2" disabled>🔒 2 데이터</button>
+                <button type="button" class="zone-tab" data-zone="3" id="tabZ3" disabled>🔒 3 코어</button>
+            </div>
+            <div class="chip-progress" aria-label="기억 조각 수집 현황">
+                <span>기억</span>
+                <span class="chip-dot" id="dot1"></span>
+                <span class="chip-dot" id="dot2"></span>
+                <span class="chip-dot" id="dot3"></span>
+            </div>
         </div>
 
-        <div id="msg-box"></div>
+        <main class="room-stage">
+            <!-- ZONE 1: 봉인된 병실 -->
+            <section class="scene active" id="scene-ward" aria-label="봉인된 병실">
+                <div class="room-wall"></div>
+                <div class="ceiling-lamp"></div>
+                <div class="room-baseboard"></div>
+                <div class="room-floor"></div>
+
+                <button type="button" class="room-obj" id="obj-vent" style="left:22%; top:24%; --w:86px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-vent-closed.png" alt="환풍구">
+                    <span class="obj-tag" id="tag-vent">환풍구</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-whiteboard" style="left:50%; top:35%; --w:122px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-whiteboard.png" alt="화이트보드">
+                    <span class="obj-tag" id="tag-whiteboard">화이트보드</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-clock" style="left:78%; top:27%; --w:88px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-clock.png" alt="디지털 시계">
+                    <span class="obj-tag" id="tag-clock">시계 12:04</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-iv" style="left:41%; top:64%; --w:80px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-iv-stand.png" alt="수액 거치대">
+                    <span class="obj-tag" id="tag-iv">수액 거치대</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-bed" style="left:19%; top:71%; --w:132px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-bed.png" alt="침대">
+                    <span class="obj-tag" id="tag-bed">침대</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-ward-door" style="left:82%; top:58%; --w:98px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-door-locked.png" alt="보안문">
+                    <span class="obj-tag" id="tag-ward-door">🔒 보안문</span>
+                </button>
+            </section>
+
+            <!-- ZONE 2: 데이터 센터 -->
+            <section class="scene" id="scene-data" aria-label="데이터 센터">
+                <div class="room-wall"></div>
+                <div class="ceiling-lamp"></div>
+                <div class="room-baseboard"></div>
+                <div class="room-floor"></div>
+
+                <button type="button" class="room-obj" id="obj-cable" style="left:20%; top:39%; --w:90px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-cable-box.png" alt="배전함">
+                    <span class="obj-tag" id="tag-cable">배전함</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-server" style="left:48%; top:49%; --w:102px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-server-off.png" alt="메인 서버">
+                    <span class="obj-tag" id="tag-server">메인 서버</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-terminal" style="left:66%; top:65%; --w:92px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-terminal-off.png" alt="보안 단말기">
+                    <span class="obj-tag" id="tag-terminal">단말기</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-toolbox" style="left:25%; top:73%; --w:90px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-toolbox-closed.png" alt="공구함">
+                    <span class="obj-tag" id="tag-toolbox">공구함</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-core-door" style="left:85%; top:54%; --w:98px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-core-door-locked.png" alt="코어 문">
+                    <span class="obj-tag" id="tag-core-door">🔒 코어 문</span>
+                </button>
+            </section>
+
+            <!-- ZONE 3: 코어 챔버 -->
+            <section class="scene" id="scene-core" aria-label="코어 챔버">
+                <div class="room-wall"></div>
+                <div class="ceiling-lamp"></div>
+                <div class="room-baseboard"></div>
+                <div class="room-floor"></div>
+
+                <button type="button" class="room-obj" id="obj-capsule" style="left:19%; top:56%; --w:98px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-capsule.png" alt="캡슐 #077">
+                    <span class="obj-tag" id="tag-capsule">캡슐 #077</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-core" style="left:50%; top:53%; --w:136px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-core-idle.png" alt="메모리 코어">
+                    <span class="obj-tag" id="tag-core">메모리 코어</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-osc" style="left:79%; top:64%; --w:98px;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-oscilloscope.png" alt="오실로스코프">
+                    <span class="obj-tag" id="tag-osc">뇌파 장치</span>
+                </button>
+                <button type="button" class="room-obj" id="obj-hatch" style="left:80%; top:27%; --w:86px; opacity:0.45;">
+                    <img class="px" src="../assets/sprites/solitary-memory/obj-escape-hatch.png" alt="비상 해치">
+                    <span class="obj-tag" id="tag-hatch">🔒 비상 해치</span>
+                </button>
+            </section>
+
+            <div class="scanlines"></div>
+
+            <div class="dialogue-bar" id="dialogueBar" role="status" aria-live="polite">
+                <span class="dialogue-icon" id="dialogueIcon">💬</span>
+                <span class="dialogue-text" id="dialogueText">차가운 불빛 아래에서 눈을 떴다. 방 안의 물건들을 눌러 단서를 찾아보자.</span>
+            </div>
+        </main>
+
+        <footer class="inv-dock" aria-label="가방 및 아이템 조합">
+            <button type="button" class="combine-btn" id="combineBtn">
+                <span style="font-size:1.1rem;">🔧</span>
+                <span>조합</span>
+            </button>
+            <div class="inv-list" id="invList"></div>
+        </footer>
     </div>
 
-    <div id="inventory">
-        <!-- Items will appear here -->
+    <!-- 범용 퍼즐 / 수첩 / 엔딩 모달 -->
+    <div class="overlay" id="modalOverlay" role="dialog" aria-modal="true">
+        <div class="modal-box" id="modalBox"></div>
     </div>
 
-    <!-- Overlays -->
-    <div class="overlay" id="puzzle-overlay">
-        <div class="close-overlay" onclick="closeOverlay()">&times;</div>
-        <div class="puzzle-content" id="puzzle-inner">
-            <!-- Dynamic Content -->
-        </div>
-    </div>
-
-    <div class="overlay" id="gdd-modal">
-        <div class="close-overlay" onclick="document.getElementById('gdd-modal').classList.remove('active')">&times;</div>
-        <div class="puzzle-content" id="gdd-content" style="text-align:left; max-width: 600px;"></div>
-    </div>
+    <script type="application/json" id="game-rules">
+    {
+      "title": "고독한 기억",
+      "players": "1인",
+      "time": "10~15분",
+      "goal": "도트 감성 폐쇄된 실험실 세 구역을 조사하고 6가지 퍼즐을 풀어 기억 조각 3개를 복원하세요.",
+      "steps": [
+        "방 안의 도트 물건들을 눌러 단서를 찾고 아이템을 수집합니다.",
+        "아래 가방의 아이템을 고른 뒤, 사용할 대상(화이트보드·환풍구·배전함·문 등)을 누릅니다.",
+        "두 아이템을 합쳐야 할 때는 '🔧 조합' 버튼을 켜고 아이템 2개를 차례로 누릅니다.",
+        "병실(UV·키패드·조합) → 데이터 센터(회로 퍼즐·신호 기억) → 코어 챔버(뇌파 동기화·연대표) 순으로 진행합니다.",
+        "마지막 기억 동기화 후 선택에 따라 2가지 엔딩을 감상할 수 있습니다."
+      ],
+      "tips": [
+        "모은 단서와 기억 로그는 상단 '📓 수첩'에서 언제든 다시 읽을 수 있습니다.",
+        "막히면 '💡 힌트'를 눌러 보세요. 한 번은 방향 힌트, 두 번 누르면 결정적 힌트를 알려 줍니다."
+      ]
+    }
+    </script>
 
     <script>
-        // --- Game State ---
-        let state = {
-            currentZone: 1,
-            inventory: [],
-            selectedItem: null,
-            solved: {
-                ward_code: false,
-                vent_open: false,
-                server_fixed: false,
-                core_synced: false
-            },
-            flags: {
-                has_key: false,
-                has_usb: false,
-                has_tape: false,
-                diary_read: false
-            }
-        };
+        (() => {
+            const SPR = '../assets/sprites/solitary-memory/';
+            const SAVE_KEY = 'solitaryMemory_v2_save';
 
-        const ITEMS = {
-            'diary': { name: '찢어진 일기장', icon: 'ri-file-paper-line', desc: '12월 04일... 시간이 멈춘 것 같다.' },
-            'key': { name: '환풍구 열쇠', icon: 'ri-key-line', desc: '녹슨 열쇠. 어디에 쓰는 걸까?' },
-            'usb': { name: '데이터 드라이브', icon: 'ri-usb-line', desc: '중요한 데이터가 담긴 듯한 USB.' },
-            'tape': { name: '절연 테이프', icon: 'ri-tape-line', desc: '전선을 수리할 수 있을 것 같다.' }
-        };
+            const ITEMS = {
+                diary: { name: '일기장', img: 'item-diary.png', desc: '12월 04일. "UV 불빛 아래 진짜 암호 공식을 남겼다."' },
+                uv: { name: 'UV 라이트', img: 'item-uv.png', desc: '보라색 자외선을 비추는 소형 손전등.' },
+                pole: { name: '수액 막대', img: 'item-pole.png', desc: '길쭉한 금속 막대. 끝에 무언가 끼우면 닿을 듯하다.' },
+                driver: { name: '드라이버', img: 'item-driver.png', desc: '시계 뒤에서 찾은 일자 드라이버. 손이 닿지 않는 나사에도 쓸 수 있을 것 같다.' },
+                long_driver: { name: '긴 드라이버', img: 'item-long-driver.png', desc: '수액 막대와 드라이버를 합친 연장 공구! 높은 곳의 나사를 풀 수 있다.' },
+                fuse: { name: '예비 퓨즈', img: 'item-fuse.png', desc: '배전함 전력을 복구할 수 있는 유리관 퓨즈.' },
+                card: { name: '보안 카드', img: 'item-card.png', desc: '메인 서버에서 나온 코어 챔버 출입 키카드.' },
+                chip1: { name: '기억 #1', img: 'item-chip1.png', desc: '[백업 3/3] 12월 04일 12:04. 마지막으로 병실 환풍구에 첫 번째 조각을 숨겼다.' },
+                chip2: { name: '기억 #2', img: 'item-chip2.png', desc: '[백업 1/3] 주임 연구원 한지우, 폭주 실험체 조사 위해 자발적으로 #077 챔버 진입.' },
+                chip3: { name: '기억 #3', img: 'item-chip3.png', desc: '[백업 2/3] 봉쇄 경보 발령! 기밀 유출을 막기 위해 자신의 기억을 3조각으로 분할.' }
+            };
 
-        // --- Core Functions ---
-        function showMsg(text) {
-            const box = document.getElementById('msg-box');
-            box.innerText = text;
-            box.style.display = 'block';
-            setTimeout(() => { box.style.display = 'none'; }, 3000);
-        }
-
-        function interact(target) {
-            switch(target) {
-                case 'bed':
-                    if (!state.flags.diary_read) {
-                        showMsg("침대 밑에서 찢어진 종이를 발견했습니다.");
-                        addItem('diary');
-                        state.flags.diary_read = true;
-                    } else {
-                        showMsg("평범한 병원 침대입니다. 차갑습니다.");
-                    }
-                    break;
-                case 'wall_clock':
-                    showOverlay('numpad', { 
-                        title: "디지털 시계", 
-                        desc: "시간이 12:04에 멈춰 있습니다. 아래에 4자리 코드를 입력하는 칸이 있네요.",
-                        check: (val) => val === "1204",
-                        onSuccess: () => {
-                            state.solved.ward_code = true;
-                            // 환풍구 열쇠를 얻을 곳이 없어 끝까지 깰 수 없었다(#181). 시계를 풀면 뒤에서 열쇠가 떨어진다
-                            if (!state.flags.has_key) { state.flags.has_key = true; addItem('key'); }
-                            showMsg("딸깍 소리와 함께 문 잠금이 풀리고, 시계 뒤에서 녹슨 열쇠가 떨어졌습니다!");
-                        }
-                    });
-                    break;
-                case 'vent':
-                    if (state.selectedItem === 'key') {
-                        showMsg("열쇠가 딱 맞습니다! 환풍구 안에서 USB를 발견했습니다.");
-                        removeItem('key');
-                        addItem('usb');
-                        state.flags.has_usb = true;
-                    } else {
-                        showMsg("높은 곳에 환풍구가 있습니다. 손이 닿지 않고 열쇠 구멍이 보입니다.");
-                    }
-                    break;
-                case 'ward_door':
-                    if (state.solved.ward_code) {
-                        changeZone(2);
-                    } else {
-                        showMsg("문이 굳게 잠겨 있습니다. 전자식 잠금 장치가 보입니다.");
-                    }
-                    break;
-                case 'toolbox':
-                    if (!state.flags.has_tape) {
-                        showMsg("공구함에서 절연 테이프를 챙겼습니다.");
-                        addItem('tape');
-                        state.flags.has_tape = true;
-                    }
-                    break;
-                case 'main_server':
-                    if (state.selectedItem === 'tape') {
-                        showMsg("테이프로 끊어진 전선을 수리했습니다. 서버가 기동합니다.");
-                        state.solved.server_fixed = true;
-                        removeItem('tape');
-                    } else if (state.solved.server_fixed && state.selectedItem === 'usb') {
-                        showMsg("데이터 전송 완료. 코어 룸으로 가는 경로가 승인되었습니다.");
-                        state.solved.core_synced = true;
-                        removeItem('usb');
-                    } else {
-                        showMsg(state.solved.server_fixed ? "서버는 작동 중입니다. 데이터 입력이 필요합니다." : "서버의 전선이 끊어져 있습니다.");
-                    }
-                    break;
-                case 'core_door':
-                    if (state.solved.core_synced) {
-                        changeZone(3);
-                    } else {
-                        showMsg("서버 인증이 필요합니다.");
-                    }
-                    break;
-                case 'memory_core':
-                    showOverlay('final', { title: "메모리 코어", desc: "모든 기억이 이곳에 응축되어 있습니다. 마지막 동기화를 시작합니까?" });
-                    break;
-            }
-        }
-
-        // --- Inventory Logic ---
-        function addItem(id) {
-            state.inventory.push(id);
-            renderInventory();
-        }
-
-        function removeItem(id) {
-            state.inventory = state.inventory.filter(item => item !== id);
-            if (state.selectedItem === id) state.selectedItem = null;
-            renderInventory();
-        }
-
-        function renderInventory() {
-            const inv = document.getElementById('inventory');
-            inv.innerHTML = '';
-            state.inventory.forEach(id => {
-                const item = ITEMS[id];
-                const slot = document.createElement('div');
-                slot.className = `inv-slot ${state.selectedItem === id ? 'selected' : ''}`;
-                slot.innerHTML = `<i class="${item.icon}"></i>`;
-                slot.onclick = () => {
-                    state.selectedItem = (state.selectedItem === id) ? null : id;
-                    renderInventory();
-                    if (state.selectedItem) showMsg(`${item.name}: ${item.desc}`);
+            function defaultState() {
+                return {
+                    zone: 1,
+                    inv: [],
+                    selected: null,
+                    combineMode: false,
+                    combinePick: null,
+                    startedAt: Date.now(),
+                    hintsUsed: 0,
+                    hintLevel: 0,
+                    lastHintKey: '',
+                    flags: {
+                        bedSearched: false,
+                        ivTaken: false,
+                        clockSearched: false,
+                        whiteboardUv: false,
+                        ventOpened: false,
+                        wardDoorOpen: false,
+                        toolboxOpened: false,
+                        fuseInserted: false,
+                        powerOn: false,
+                        cardTaken: false,
+                        terminalSolved: false,
+                        coreDoorOpen: false,
+                        capsuleRead: false,
+                        oscSolved: false,
+                        coreSynced: false
+                    },
+                    journal: [
+                        { title: '깨어남', text: '차가운 병실에서 눈을 떴다. 이름도, 여기 있는 이유도 기억나지 않는다.', mem: false }
+                    ],
+                    ending: null
                 };
-                inv.appendChild(slot);
-            });
-        }
-
-        // --- Zone Management ---
-        function changeZone(z) {
-            state.currentZone = z;
-            document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
-            const titles = ["", "ZONE 1: 봉인된 병실", "ZONE 2: 데이터 센터", "ZONE 3: 코어 챔버"];
-            document.getElementById('zone-display').innerText = titles[z];
-            
-            if (z === 1) document.getElementById('scene-ward').classList.add('active');
-            if (z === 2) document.getElementById('scene-data').classList.add('active');
-            if (z === 3) document.getElementById('scene-core').classList.add('active');
-            
-            showMsg(`${titles[z]}에 진입했습니다.`);
-        }
-
-        // --- Overlay & Puzzles ---
-        function showOverlay(type, data) {
-            const overlay = document.getElementById('puzzle-overlay');
-            const inner = document.getElementById('puzzle-inner');
-            overlay.classList.add('active');
-            
-            if (type === 'numpad') {
-                inner.innerHTML = `
-                    <h3>${data.title}</h3>
-                    <p style="font-size:0.8rem; margin:10px 0;">${data.desc}</p>
-                    <div class="num-display" id="num-val">____</div>
-                    <div class="numpad">
-                        ${[1,2,3,4,5,6,7,8,9,0].map(n => `<button class="num-btn" onclick="pressNum('${n}')">${n}</button>`).join('')}
-                        <button class="num-btn" style="grid-column: span 2; background:var(--danger); color: #fff;" onclick="pressNum('C')">Clear</button>
-                    </div>
-                `;
-                window.currentPuzzle = data;
-                window.currentVal = "";
-            } else if (type === 'final') {
-                inner.innerHTML = `
-                    <h3>${data.title}</h3>
-                    <p>${data.desc}</p>
-                    <div class="memory-log">
-                        로그 #1: 실험체 77호, 기억 소거 완료.<br>
-                        로그 #2: 인격 동기화 오류 발생...<br>
-                        로그 #3: 자아 유지 장치 가동 중.
-                    </div>
-                    <button class="btn-main" onclick="finishGame()" style="background:var(--accent); color:#000; border:none; padding:15px; margin-top:20px; width:100%; border-radius:8px; font-weight:800;">기억 복구 및 탈출</button>
-                `;
             }
-        }
 
-        function pressNum(n) {
-            if (n === 'C') {
-                window.currentVal = "";
-            } else {
-                if (window.currentVal.length < 4) window.currentVal += n;
+            let state = loadState();
+            let soundOn = true;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            let audioCtx = null;
+
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem(SAVE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && parsed.flags) return { ...defaultState(), ...parsed, flags: { ...defaultState().flags, ...parsed.flags } };
+                    }
+                } catch {}
+                return defaultState();
             }
-            document.getElementById('num-val').innerText = window.currentVal.padEnd(4, '_');
-            
-            if (window.currentVal.length === 4) {
-                if (window.currentPuzzle.check(window.currentVal)) {
-                    window.currentPuzzle.onSuccess();
-                    closeOverlay();
-                } else {
-                    showMsg("코드가 틀렸습니다.");
-                    window.currentVal = "";
-                    document.getElementById('num-val').innerText = "____";
+
+            function saveState() {
+                try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+            }
+
+            function ac() {
+                if (!soundOn) return null;
+                if (!audioCtx && AudioCtx) {
+                    try { audioCtx = new AudioCtx(); } catch { return null; }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                return audioCtx;
+            }
+
+            function beep(freq, endFreq, dur, type = 'sine', vol = 0.11) {
+                const ctx = ac();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const o = ctx.createOscillator();
+                const g = ctx.createGain();
+                o.type = type;
+                o.frequency.setValueAtTime(freq, now);
+                if (endFreq !== freq) o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+                g.gain.setValueAtTime(0.001, now);
+                g.gain.linearRampToValueAtTime(vol, now + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                o.connect(g);
+                g.connect(ctx.destination);
+                o.start(now);
+                o.stop(now + dur + 0.02);
+            }
+
+            const sfx = {
+                click: () => beep(320, 220, 0.05, 'triangle', 0.07),
+                pickup: () => { beep(523, 659, 0.1, 'triangle', 0.12); setTimeout(() => beep(659, 784, 0.14, 'triangle', 0.11), 70); },
+                unlock: () => [440, 554, 659, 880].forEach((f, i) => setTimeout(() => beep(f, f, 0.16, 'triangle', 0.12), i * 65)),
+                error: () => beep(160, 110, 0.18, 'sawtooth', 0.1),
+                combine: () => { beep(392, 587, 0.14, 'square', 0.08); setTimeout(() => beep(587, 880, 0.2, 'triangle', 0.12), 90); },
+                pad: (i) => beep([329, 392, 523, 659][i], [329, 392, 523, 659][i], 0.18, 'sine', 0.13)
+            };
+
+            function say(text, icon = '💬') {
+                const bar = document.getElementById('dialogueBar');
+                document.getElementById('dialogueIcon').textContent = icon;
+                document.getElementById('dialogueText').textContent = text;
+                bar.classList.remove('flash');
+                void bar.offsetWidth;
+                bar.classList.add('flash');
+            }
+
+            function addJournal(title, text, mem = false) {
+                if (state.journal.some(j => j.title === title)) return;
+                state.journal.push({ title, text, mem });
+                saveState();
+            }
+
+            function addItem(id) {
+                if (!state.inv.includes(id)) {
+                    state.inv.push(id);
+                    sfx.pickup();
+                    saveState();
+                    renderAll();
                 }
             }
-        }
 
-        function closeOverlay() { document.getElementById('puzzle-overlay').classList.remove('active'); }
+            function removeItem(id) {
+                state.inv = state.inv.filter(x => x !== id);
+                if (state.selected === id) state.selected = null;
+                if (state.combinePick === id) state.combinePick = null;
+                saveState();
+                renderAll();
+            }
 
-        function finishGame() {
-            gameAlert("축하합니다! 당신은 자신의 기억을 되찾고 실험실을 탈출했습니다.")
-                .then(() => { location.href = '../index.html'; });
-        }
+            function hasItem(id) { return state.inv.includes(id); }
 
-        async function openGDD() {
-            const modal = document.getElementById('gdd-modal');
-            const content = document.getElementById('gdd-content');
-            modal.classList.add('active');
-            const response = await fetch('./docs/solitary-memory-gdd.md');
-            content.innerHTML = marked.parse(await response.text());
-        }
+            // ── 모달 헬퍼 ──────────────────────────────────────────
+            const modalOverlay = document.getElementById('modalOverlay');
+            const modalBox = document.getElementById('modalBox');
+            let modalCleanup = null;
 
-        window.onload = () => {
-            renderInventory();
-            showMsg("지독한 두통과 함께 눈을 떴습니다. 이곳은 어디일까요?");
-        };
-    </script>
-    <script type="application/json" id="game-rules">
-{
- "title": "고독한 기억",
- "players": "1인",
- "time": "약 15분",
- "goal": "실험실 세 구역을 지나 메모리 코어에 닿아 기억을 되찾으세요.",
- "steps": [
-  "화면의 물건(아이콘)을 눌러 살펴봅니다. 쓸 만한 물건은 아래 가방 칸에 들어갑니다.",
-  "가방의 물건을 눌러 고른 뒤 다른 물건을 누르면 그 물건에 사용합니다.",
-  "숫자 잠금은 방 안의 단서를 보고 4자리 코드를 입력해 엽니다.",
-  "문이 열리면 다음 구역으로 가고, 왼쪽 위 화살표로 이전 구역에 돌아갈 수 있습니다.",
-  "병실 → 데이터 센터 → 코어 챔버 순서로 나아가 마지막 동기화를 하면 탈출합니다."
- ],
- "tips": [
-  "주운 물건의 설명에 다음 단서가 숨어 있어요.",
-  "막히면 이미 본 물건을 다른 물건을 고른 채로 다시 눌러 보세요."
- ]
-}
+            function openModal(html, onBind) {
+                if (modalCleanup) { modalCleanup(); modalCleanup = null; }
+                modalBox.innerHTML = html;
+                modalOverlay.classList.add('active');
+                const closeBtn = modalBox.querySelector('.modal-close');
+                if (closeBtn) closeBtn.addEventListener('click', closeModal);
+                if (onBind) modalCleanup = onBind(modalBox) || null;
+            }
+
+            function closeModal() {
+                if (modalCleanup) { modalCleanup(); modalCleanup = null; }
+                modalOverlay.classList.remove('active');
+            }
+
+            modalOverlay.addEventListener('click', e => {
+                if (e.target === modalOverlay && !state.ending) closeModal();
+            });
+
+            // ── 렌더링 ─────────────────────────────────────────────
+            function renderAll() {
+                const f = state.flags;
+
+                // 구역 전환
+                document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+                document.getElementById(['', 'scene-ward', 'scene-data', 'scene-core'][state.zone]).classList.add('active');
+                document.getElementById('zoneDisplay').textContent = ['', 'ZONE 1 · 봉인된 병실', 'ZONE 2 · 데이터 센터', 'ZONE 3 · 코어 챔버'][state.zone];
+
+                const tabZ1 = document.getElementById('tabZ1');
+                const tabZ2 = document.getElementById('tabZ2');
+                const tabZ3 = document.getElementById('tabZ3');
+                tabZ1.classList.toggle('active', state.zone === 1);
+                tabZ2.disabled = !f.wardDoorOpen;
+                tabZ2.textContent = f.wardDoorOpen ? '2 데이터' : '🔒 2 데이터';
+                tabZ2.classList.toggle('active', state.zone === 2);
+                tabZ3.disabled = !f.coreDoorOpen;
+                tabZ3.textContent = f.coreDoorOpen ? '3 코어' : '🔒 3 코어';
+                tabZ3.classList.toggle('active', state.zone === 3);
+
+                // 칩 진행도 점
+                document.getElementById('dot1').className = `chip-dot ${hasItem('chip1') || f.coreSynced ? 'got-1' : ''}`;
+                document.getElementById('dot2').className = `chip-dot ${hasItem('chip2') || f.coreSynced ? 'got-2' : ''}`;
+                document.getElementById('dot3').className = `chip-dot ${hasItem('chip3') || f.coreSynced ? 'got-3' : ''}`;
+
+                // Zone 1 오브젝트 상태
+                setObj('obj-vent', f.ventOpened ? 'obj-vent-open.png' : 'obj-vent-closed.png', f.ventOpened ? '환풍구 ✓' : '환풍구', f.ventOpened ? 'solved' : '');
+                setObj('obj-whiteboard', f.whiteboardUv ? 'obj-whiteboard-uv.png' : 'obj-whiteboard.png', f.whiteboardUv ? 'UV 공식 ✓' : '화이트보드', f.whiteboardUv ? 'glow' : '');
+                setObj('obj-clock', 'obj-clock.png', f.clockSearched ? '시계 12:04 ✓' : '시계 12:04', f.clockSearched ? 'solved' : '');
+                setObj('obj-iv', 'obj-iv-stand.png', f.ivTaken ? '빈 거치대' : '수액 거치대', f.ivTaken ? 'solved' : '');
+                setObj('obj-bed', 'obj-bed.png', f.bedSearched ? '침대 ✓' : '침대', f.bedSearched ? 'solved' : '');
+                setObj('obj-ward-door', f.wardDoorOpen ? 'obj-door-open.png' : 'obj-door-locked.png', f.wardDoorOpen ? '데이터 센터 →' : '🔒 보안문', f.wardDoorOpen ? 'solved' : '');
+
+                // Zone 2 오브젝트 상태
+                document.getElementById('scene-data').classList.toggle('powered', f.powerOn);
+                setObj('obj-toolbox', f.toolboxOpened ? 'obj-toolbox-open.png' : 'obj-toolbox-closed.png', f.toolboxOpened ? '빈 공구함' : '공구함', f.toolboxOpened ? 'solved' : '');
+                setObj('obj-cable', f.powerOn ? 'obj-cable-box-fixed.png' : 'obj-cable-box.png', f.powerOn ? '전력 복구 ✓' : (f.fuseInserted ? '회로 연결!' : '배전함'), f.powerOn ? 'solved' : (f.fuseInserted ? 'glow' : ''));
+                setObj('obj-server', f.powerOn ? 'obj-server-on.png' : 'obj-server-off.png', f.cardTaken ? '메인 서버 ✓' : (f.powerOn ? '서버 가동!' : '메인 서버'), f.cardTaken ? 'solved' : (f.powerOn ? 'glow' : ''));
+                setObj('obj-terminal', f.powerOn ? 'obj-terminal-on.png' : 'obj-terminal-off.png', f.terminalSolved ? '단말기 ✓' : (f.powerOn ? '신호 복호화' : '단말기'), f.terminalSolved ? 'solved' : (f.powerOn ? 'glow' : ''));
+                setObj('obj-core-door', f.coreDoorOpen ? 'obj-core-door-open.png' : 'obj-core-door-locked.png', f.coreDoorOpen ? '코어 챔버 →' : '🔒 코어 문', f.coreDoorOpen ? 'solved' : '');
+
+                // Zone 3 오브젝트 상태
+                document.getElementById('scene-core').classList.toggle('synced', f.coreSynced);
+                setObj('obj-capsule', 'obj-capsule.png', f.capsuleRead ? '캡슐 #077 ✓' : '캡슐 #077', f.capsuleRead ? 'solved' : '');
+                setObj('obj-osc', 'obj-oscilloscope.png', f.oscSolved ? '뇌파 동기화 ✓' : '뇌파 장치', f.oscSolved ? 'solved' : 'glow');
+                setObj('obj-core', f.coreSynced ? 'obj-core-synced.png' : 'obj-core-idle.png', f.coreSynced ? '코어 복원 ✓' : '메모리 코어', f.coreSynced ? 'solved' : '');
+                const hatchBtn = document.getElementById('obj-hatch');
+                hatchBtn.style.opacity = f.coreSynced ? '1' : '0.45';
+                setObj('obj-hatch', 'obj-escape-hatch.png', f.coreSynced ? '탈출 해치 ↗' : '🔒 비상 해치', f.coreSynced ? 'glow' : '');
+
+                // 인벤토리
+                const combineBtn = document.getElementById('combineBtn');
+                combineBtn.classList.toggle('active', state.combineMode);
+
+                const invList = document.getElementById('invList');
+                invList.innerHTML = '';
+                if (!state.inv.length) {
+                    const empty = document.createElement('span');
+                    empty.className = 'inv-empty';
+                    empty.textContent = state.combineMode ? '조합할 아이템 2개를 고르세요' : '아직 주운 아이템이 없습니다';
+                    invList.appendChild(empty);
+                } else {
+                    state.inv.forEach(id => {
+                        const it = ITEMS[id];
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `inv-slot ${state.selected === id && !state.combineMode ? 'selected' : ''} ${state.combinePick === id ? 'combine-pick' : ''}`;
+                        btn.innerHTML = `<img class="px" src="${SPR + it.img}" alt="${escapeHtml(it.name)}"><span>${escapeHtml(it.name)}</span>`;
+                        btn.addEventListener('click', () => onInventoryClick(id));
+                        invList.appendChild(btn);
+                    });
+                }
+            }
+
+            function setObj(id, imgName, label, cls) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const im = el.querySelector('img');
+                if (im && !im.src.endsWith(imgName)) im.src = SPR + imgName;
+                const tag = el.querySelector('.obj-tag');
+                if (tag) {
+                    tag.textContent = label;
+                    tag.className = `obj-tag ${cls || ''}`;
+                }
+            }
+
+            // ── 인벤토리 & 조합 로직 ────────────────────────────────
+            function onInventoryClick(id) {
+                sfx.click();
+                if (state.combineMode) {
+                    if (!state.combinePick) {
+                        state.combinePick = id;
+                        say(`${ITEMS[id].name} 선택됨. 합칠 다른 아이템을 고르세요.`, '🔧');
+                        renderAll();
+                        return;
+                    }
+                    if (state.combinePick === id) {
+                        state.combinePick = null;
+                        say('조합 선택을 취소했습니다.', '🔧');
+                        renderAll();
+                        return;
+                    }
+                    const pair = [state.combinePick, id].sort().join('+');
+                    if (pair === 'driver+pole') {
+                        state.inv = state.inv.filter(x => x !== 'driver' && x !== 'pole');
+                        state.inv.push('long_driver');
+                        state.combineMode = false;
+                        state.combinePick = null;
+                        state.selected = 'long_driver';
+                        sfx.combine();
+                        addJournal('도구 제작', '수액 막대 끝에 일자 드라이버를 고정해 「긴 드라이버」를 만들었다.', false);
+                        say('조합 성공! 「긴 드라이버」가 완성되었습니다. 이제 높은 곳의 나사도 풀 수 있다!', '✨');
+                        saveState();
+                        renderAll();
+                    } else {
+                        sfx.error();
+                        say(`${ITEMS[state.combinePick].name}와(과) ${ITEMS[id].name}은(는) 서로 조합할 수 없습니다.`, '⚠️');
+                        state.combinePick = null;
+                        renderAll();
+                    }
+                    return;
+                }
+
+                if (state.selected === id) {
+                    state.selected = null;
+                    say(`${ITEMS[id].name} 선택을 해제했습니다.`);
+                } else {
+                    state.selected = id;
+                    say(`[${ITEMS[id].name}] ${ITEMS[id].desc}`, '🎒');
+                }
+                renderAll();
+            }
+
+            document.getElementById('combineBtn').addEventListener('click', () => {
+                sfx.click();
+                state.combineMode = !state.combineMode;
+                state.combinePick = null;
+                state.selected = null;
+                say(state.combineMode ? '조합 모드 ON: 합칠 아이템 두 개를 차례로 누르세요.' : '조합 모드를 껐습니다.', '🔧');
+                renderAll();
+            });
+
+            // ── 구역 탭 ────────────────────────────────────────────
+            document.querySelectorAll('.zone-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const z = parseInt(tab.dataset.zone, 10);
+                    if (z === 2 && !state.flags.wardDoorOpen) return;
+                    if (z === 3 && !state.flags.coreDoorOpen) return;
+                    state.zone = z;
+                    sfx.click();
+                    saveState();
+                    renderAll();
+                });
+            });
+
+            // ── 오브젝트 인터랙션 ──────────────────────────────────
+            // Zone 1
+            document.getElementById('obj-bed').addEventListener('click', () => {
+                if (!state.flags.bedSearched) {
+                    state.flags.bedSearched = true;
+                    addItem('diary');
+                    addItem('uv');
+                    addJournal('찢어진 일기장 (12월 04일)', '실험실이 멈춘 시간 12:04. "화이트보드에 UV 손전등으로 진짜 암호 공식을 적어두었다."', false);
+                    say('침대 밑에서 「일기장」과 「UV 라이트」를 찾았다! 화이트보드에 비춰 보자.', '🔎');
+                } else {
+                    sfx.click();
+                    say('식은 병원 침대다. 더 이상 숨겨진 것은 없다.');
+                }
+            });
+
+            document.getElementById('obj-iv').addEventListener('click', () => {
+                if (!state.flags.ivTaken) {
+                    state.flags.ivTaken = true;
+                    addItem('pole');
+                    say('수액 거치대에서 튼튼한 「수액 막대」를 분리해 챙겼다!', '🔎');
+                } else {
+                    sfx.click();
+                    say('막대를 빼고 남은 빈 받침대다.');
+                }
+            });
+
+            document.getElementById('obj-clock').addEventListener('click', () => {
+                if (!state.flags.clockSearched) {
+                    state.flags.clockSearched = true;
+                    addItem('driver');
+                    addJournal('멈춘 시계', '병실 벽시계가 12:04에서 멈춰 있다. (시 H = 12, 분 M = 04)', false);
+                    say('시계가 12:04에 멈춰 있다. 들뜬 시계 뒤에서 「드라이버」가 떨어졌다!', '⏰');
+                } else {
+                    sfx.click();
+                    say('붉은 숫자가 12:04에서 움직이지 않는다. (H=12, M=04)');
+                }
+            });
+
+            document.getElementById('obj-whiteboard').addEventListener('click', () => {
+                if (state.flags.whiteboardUv) {
+                    sfx.click();
+                    say('UV 공식: [ H + 5 ] [ M × 8 ] — 시계 12:04를 대입하면 4자리 코드가 나온다!', '🟣');
+                } else if (state.selected === 'uv') {
+                    state.flags.whiteboardUv = true;
+                    state.selected = null;
+                    sfx.unlock();
+                    addJournal('UV 숨겨진 공식', '보안문 4자리 공식: 앞 두 자리 = 시(H)+5, 뒤 두 자리 = 분(M)×8', false);
+                    say('UV 라이트를 비추자 보라색 공식이 나타났다! 「H + 5 / M × 8」', '🟣');
+                    saveState();
+                    renderAll();
+                } else {
+                    sfx.click();
+                    say('하얀 보드에 흐릿한 얼룩이 있다. 일반 눈으로는 보이지 않는다. (UV 도구가 필요해 보인다)');
+                }
+            });
+
+            document.getElementById('obj-vent').addEventListener('click', () => {
+                if (state.flags.ventOpened) {
+                    sfx.click();
+                    say('열린 환풍구 안은 텅 비어 있다. 기억 #1은 이미 회수했다.');
+                } else if (state.selected === 'long_driver') {
+                    state.flags.ventOpened = true;
+                    removeItem('long_driver');
+                    addItem('chip1');
+                    addJournal('기억 조각 #1 (백업 3/3)', '12월 04일 12:04. 최후 백업을 마치고 병실 환풍구에 첫 번째 조각을 숨겼다.', true);
+                    sfx.unlock();
+                    say('긴 드라이버로 나사를 풀자 「기억 #1」 칩이 떨어졌다! (수첩에 기록됨)', '✨');
+                    saveState();
+                    renderAll();
+                } else if (state.selected === 'driver') {
+                    sfx.error();
+                    say('손이 너무 낮아 닿지 않는다! 드라이버를 길게 만들 무언가와 「🔧 조합」해 보자.', '⚠️');
+                } else {
+                    sfx.click();
+                    say('천장 가까이 있는 환풍구다. 나사로 잠겨 있고, 맨손으로는 닿지 않는다.');
+                }
+            });
+
+            document.getElementById('obj-ward-door').addEventListener('click', () => {
+                if (state.flags.wardDoorOpen) {
+                    state.zone = 2;
+                    sfx.click();
+                    saveState();
+                    renderAll();
+                } else {
+                    openKeypadPuzzle();
+                }
+            });
+
+            // Zone 2
+            document.getElementById('obj-toolbox').addEventListener('click', () => {
+                if (!state.flags.toolboxOpened) {
+                    state.flags.toolboxOpened = true;
+                    addItem('fuse');
+                    say('빨간 공구함 안에서 새 「예비 퓨즈」를 발견했다!', '🔎');
+                } else {
+                    sfx.click();
+                    say('이미 비워 둔 공구함이다.');
+                }
+            });
+
+            document.getElementById('obj-cable').addEventListener('click', () => {
+                if (state.flags.powerOn) {
+                    sfx.click();
+                    say('배전함 전력이 정상적으로 흐르고 있다.');
+                } else if (!state.flags.fuseInserted) {
+                    if (state.selected === 'fuse') {
+                        state.flags.fuseInserted = true;
+                        removeItem('fuse');
+                        sfx.combine();
+                        say('퓨즈를 끼웠다! 이제 배전함을 다시 눌러 회로를 연결하자.', '⚡');
+                        openCircuitPuzzle();
+                    } else {
+                        sfx.click();
+                        say('배전함 퓨즈가 끊어져 있다. 공구함에서 「예비 퓨즈」를 찾아 끼워야 한다.');
+                    }
+                } else {
+                    openCircuitPuzzle();
+                }
+            });
+
+            document.getElementById('obj-server').addEventListener('click', () => {
+                if (!state.flags.powerOn) {
+                    sfx.error();
+                    say('전원이 꺼져 있다. 먼저 배전함을 수리해 데이터 센터 전력을 켜야 한다.');
+                } else if (!state.flags.cardTaken) {
+                    state.flags.cardTaken = true;
+                    addItem('card');
+                    say('재기동한 메인 서버 슬롯에서 「보안 카드」가 튀어나왔다!', '💳');
+                } else {
+                    sfx.click();
+                    say('서버 LED가 초록빛으로 안정적으로 깜빡이고 있다.');
+                }
+            });
+
+            document.getElementById('obj-terminal').addEventListener('click', () => {
+                if (!state.flags.powerOn) {
+                    sfx.error();
+                    say('모니터가 꺼져 있다. 먼저 배전함 전력을 복구하자.');
+                } else if (state.flags.terminalSolved) {
+                    sfx.click();
+                    say('신호 복호화가 완료되어 기억 #2를 이미 다운로드했다.');
+                } else {
+                    openSequencePuzzle();
+                }
+            });
+
+            document.getElementById('obj-core-door').addEventListener('click', () => {
+                if (state.flags.coreDoorOpen) {
+                    state.zone = 3;
+                    sfx.click();
+                    saveState();
+                    renderAll();
+                } else if (state.selected === 'card') {
+                    state.flags.coreDoorOpen = true;
+                    removeItem('card');
+                    sfx.unlock();
+                    say('보안 카드 승인 완료! 코어 챔버의 중문이 열렸다.', '🔓');
+                    state.zone = 3;
+                    saveState();
+                    renderAll();
+                } else {
+                    sfx.click();
+                    say('코어 챔버 격리문이다. 「보안 카드」를 선택한 뒤 눌러야 한다.');
+                }
+            });
+
+            // Zone 3
+            document.getElementById('obj-capsule').addEventListener('click', () => {
+                state.flags.capsuleRead = true;
+                addJournal('캡슐 #077 명패', '피험자 번호: #077 / 주임 연구원 한지우 — "바이러스 유출을 막기 위해 스스로 기억 봉인 동의."', false);
+                sfx.click();
+                saveState();
+                renderAll();
+                say('캡슐 유리창 명패: 「#077 · 주임 연구원 한지우 — 자발적 기억 봉인 동의」 …내가 연구원이었다고?', '😲');
+            });
+
+            document.getElementById('obj-osc').addEventListener('click', () => {
+                if (state.flags.oscSolved) {
+                    sfx.click();
+                    say('뇌파 파형이 완전히 동기화되어 기억 #3을 추출했다.');
+                } else {
+                    openOscilloscopePuzzle();
+                }
+            });
+
+            document.getElementById('obj-core').addEventListener('click', () => {
+                if (state.flags.coreSynced) {
+                    openEndingModal();
+                    return;
+                }
+                const gotAll = hasItem('chip1') && hasItem('chip2') && hasItem('chip3');
+                if (!gotAll) {
+                    sfx.error();
+                    const miss = [];
+                    if (!hasItem('chip1')) miss.push('#1(병실 환풍구)');
+                    if (!hasItem('chip2')) miss.push('#2(데이터 단말기)');
+                    if (!hasItem('chip3')) miss.push('#3(코어 뇌파 장치)');
+                    say(`기억 조각이 부족합니다! 남은 조각: ${miss.join(', ')}`, '⚠️');
+                } else {
+                    openTimelinePuzzle();
+                }
+            });
+
+            document.getElementById('obj-hatch').addEventListener('click', () => {
+                if (state.flags.coreSynced) openEndingModal();
+                else {
+                    sfx.error();
+                    say('메모리 코어 동기화가 끝나야 비상 탈출 해치가 열립니다.');
+                }
+            });
+
+            // ── 퍼즐 1: 4자리 키패드 (정답 1732) ───────────────────
+            function openKeypadPuzzle() {
+                let code = '';
+                openModal(`
+                    <div class="modal-head">
+                        <h2>🔐 병실 보안문 키패드</h2>
+                        <button type="button" class="modal-close" aria-label="닫기">×</button>
+                    </div>
+                    <p class="modal-desc">4자리 숫자를 입력하세요. 벽시계(12:04)와 화이트보드의 UV 공식이 힌트입니다.</p>
+                    <div class="num-display" id="kpDisplay">____</div>
+                    <div class="num-grid">
+                        ${[1,2,3,4,5,6,7,8,9,0].map(n => `<button type="button" class="num-btn" data-n="${n}">${n}</button>`).join('')}
+                        <button type="button" class="num-btn clear" id="kpClear">지우기</button>
+                    </div>
+                `, (box) => {
+                    const disp = box.querySelector('#kpDisplay');
+                    const upd = () => disp.textContent = code.padEnd(4, '_');
+                    box.querySelectorAll('[data-n]').forEach(b => {
+                        b.addEventListener('click', () => {
+                            if (code.length >= 4) return;
+                            sfx.click();
+                            code += b.dataset.n;
+                            upd();
+                            if (code.length === 4) {
+                                if (code === '1732') {
+                                    state.flags.wardDoorOpen = true;
+                                    sfx.unlock();
+                                    saveState();
+                                    closeModal();
+                                    say('인증 성공(1732)! 데이터 센터로 가는 보안문이 열렸다!', '🔓');
+                                    state.zone = 2;
+                                    renderAll();
+                                } else {
+                                    sfx.error();
+                                    disp.style.color = '#f87171';
+                                    setTimeout(() => {
+                                        code = '';
+                                        disp.style.color = '#38bdf8';
+                                        upd();
+                                    }, 380);
+                                }
+                            }
+                        });
+                    });
+                    box.querySelector('#kpClear').addEventListener('click', () => { sfx.click(); code = ''; upd(); });
+                });
+            }
+
+            // ── 퍼즐 3: 4×4 회로 파이프 연결 퍼즐 ──────────────────
+            // 비트 마스크: 1=위(N), 2=오른쪽(E), 4=아래(S), 8=왼쪽(W)
+            const BASE_MASKS = { I: 5, L: 3, T: 7 }; // I(N-S), L(N-E), T(N-E-S)
+            function rotMask(mask, r) {
+                let m = mask;
+                for (let i = 0; i < (r % 4); i++) {
+                    m = ((m << 1) & 15) | ((m >> 3) & 1);
+                }
+                return m;
+            }
+            // 검증된 정답 경로: (1,0)W -> (1,1) -> (0,1) -> (0,2) -> (1,2) -> (2,2) -> (2,3)E
+            const CIRCUIT_BLUEPRINT = [
+                // row 0
+                [{ t: 'L', sol: 2 }, { t: 'L', sol: 1 }, { t: 'L', sol: 2 }, { t: 'I', sol: 0 }],
+                // row 1 (IN at left of (1,0))
+                [{ t: 'I', sol: 1 }, { t: 'L', sol: 3 }, { t: 'I', sol: 0 }, { t: 'L', sol: 2 }],
+                // row 2 (OUT at right of (2,3))
+                [{ t: 'L', sol: 1 }, { t: 'I', sol: 1 }, { t: 'L', sol: 0 }, { t: 'I', sol: 1 }],
+                // row 3
+                [{ t: 'I', sol: 1 }, { t: 'L', sol: 0 }, { t: 'I', sol: 1 }, { t: 'L', sol: 3 }]
+            ];
+            function makeScrambledRot() {
+                return CIRCUIT_BLUEPRINT.map((row, r) => row.map((cell, c) => (cell.sol + ((r + c) % 3) + 1) % 4));
+            }
+            function pipeSvg(type, powered) {
+                const col = powered ? '#4ade80' : '#64748b';
+                const glow = powered ? 'stroke-linecap="round"' : 'stroke-linecap="round"';
+                if (type === 'I') return `<svg viewBox="0 0 60 60"><line x1="30" y1="0" x2="30" y2="60" stroke="${col}" stroke-width="11" ${glow}/></svg>`;
+                if (type === 'L') return `<svg viewBox="0 0 60 60"><path d="M30 0 V30 H60" fill="none" stroke="${col}" stroke-width="11" stroke-linejoin="round" ${glow}/></svg>`;
+                return `<svg viewBox="0 0 60 60"><path d="M30 0 V60 M30 30 H60" fill="none" stroke="${col}" stroke-width="11" ${glow}/></svg>`;
+            }
+            function traceCircuit(rots) {
+                const powered = new Set();
+                const inMask = rotMask(BASE_MASKS[CIRCUIT_BLUEPRINT[1][0].t], rots[1][0]);
+                if (!(inMask & 8)) return { powered, solved: false };
+                const q = [[1, 0]];
+                powered.add('1,0');
+                const DIRS = [[-1, 0, 1, 4], [0, 1, 2, 8], [1, 0, 4, 1], [0, -1, 8, 2]];
+                while (q.length) {
+                    const [r, c] = q.shift();
+                    const cm = rotMask(BASE_MASKS[CIRCUIT_BLUEPRINT[r][c].t], rots[r][c]);
+                    for (const [dr, dc, bit, opp] of DIRS) {
+                        if (!(cm & bit)) continue;
+                        const nr = r + dr, nc = c + dc;
+                        if (nr < 0 || nr >= 4 || nc < 0 || nc >= 4) continue;
+                        const key = `${nr},${nc}`;
+                        if (powered.has(key)) continue;
+                        const nm = rotMask(BASE_MASKS[CIRCUIT_BLUEPRINT[nr][nc].t], rots[nr][nc]);
+                        if (nm & opp) {
+                            powered.add(key);
+                            q.push([nr, nc]);
+                        }
+                    }
+                }
+                const outMask = rotMask(BASE_MASKS[CIRCUIT_BLUEPRINT[2][3].t], rots[2][3]);
+                const solved = powered.has('2,3') && Boolean(outMask & 2);
+                return { powered, solved };
+            }
+
+            function openCircuitPuzzle() {
+                const rots = makeScrambledRot();
+                openModal(`
+                    <div class="modal-head">
+                        <h2>⚡ 배전함 회로 연결</h2>
+                        <button type="button" class="modal-close" aria-label="닫기">×</button>
+                    </div>
+                    <p class="modal-desc">타일을 눌러 90°씩 돌려 왼쪽 <b>IN</b>에서 오른쪽 <b>OUT</b>까지 전력을 연결하세요.</p>
+                    <div class="circuit-wrap">
+                        <div class="circuit-io">IN<br>➔</div>
+                        <div class="circuit-grid" id="circuitGrid"></div>
+                        <div class="circuit-io">➔<br>OUT</div>
+                    </div>
+                    <button type="button" class="btn-secondary" id="circuitResetBtn">초기화</button>
+                `, (box) => {
+                    const grid = box.querySelector('#circuitGrid');
+                    const draw = () => {
+                        const { powered, solved } = traceCircuit(rots);
+                        grid.innerHTML = '';
+                        for (let r = 0; r < 4; r++) {
+                            for (let c = 0; c < 4; c++) {
+                                const btn = document.createElement('button');
+                                btn.type = 'button';
+                                const isOn = powered.has(`${r},${c}`);
+                                btn.className = `pipe-tile ${isOn ? 'powered' : ''}`;
+                                btn.innerHTML = pipeSvg(CIRCUIT_BLUEPRINT[r][c].t, isOn);
+                                btn.querySelector('svg').style.transform = `rotate(${rots[r][c] * 90}deg)`;
+                                btn.addEventListener('click', () => {
+                                    if (state.flags.powerOn) return;
+                                    rots[r][c] = (rots[r][c] + 1) % 4;
+                                    sfx.click();
+                                    draw();
+                                });
+                                grid.appendChild(btn);
+                            }
+                        }
+                        if (solved && !state.flags.powerOn) {
+                            state.flags.powerOn = true;
+                            sfx.unlock();
+                            saveState();
+                            setTimeout(() => {
+                                closeModal();
+                                say('전력 복구 완료! 메인 서버와 보안 단말기가 켜졌다.', '⚡');
+                                renderAll();
+                            }, 350);
+                        }
+                    };
+                    box.querySelector('#circuitResetBtn').addEventListener('click', () => {
+                        const fresh = makeScrambledRot();
+                        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) rots[r][c] = fresh[r][c];
+                        sfx.click();
+                        draw();
+                    });
+                    draw();
+                });
+            }
+
+            // ── 퍼즐 4: 기억 파형 시퀀스 (3라운드: 3, 4, 5회) ──────
+            function openSequencePuzzle() {
+                const rounds = [3, 4, 5];
+                let roundIdx = 0;
+                let seq = [];
+                let input = [];
+                let playing = false;
+                let alive = true;
+
+                openModal(`
+                    <div class="modal-head">
+                        <h2>💾 보안 단말기 신호 기억</h2>
+                        <button type="button" class="modal-close" aria-label="닫기">×</button>
+                    </div>
+                    <p class="modal-desc">깜빡이는 4색 신호 순서를 기억해 그대로 누르세요. 3단계를 통과하면 기억 #2를 복호화합니다.</p>
+                    <div class="seq-status" id="seqStatus">1 / 3 단계 준비 중...</div>
+                    <div class="seq-pads">
+                        <button type="button" class="seq-pad" data-id="0">▲</button>
+                        <button type="button" class="seq-pad" data-id="1">●</button>
+                        <button type="button" class="seq-pad" data-id="2">■</button>
+                        <button type="button" class="seq-pad" data-id="3">◆</button>
+                    </div>
+                    <button type="button" class="btn-primary" id="seqStartBtn">신호 재생</button>
+                `, (box) => {
+                    const statusEl = box.querySelector('#seqStatus');
+                    const pads = [...box.querySelectorAll('.seq-pad')];
+                    const startBtn = box.querySelector('#seqStartBtn');
+
+                    const flash = (id, ms = 360) => new Promise(res => {
+                        if (!alive) return res();
+                        const p = pads[id];
+                        p.classList.add('lit');
+                        sfx.pad(id);
+                        setTimeout(() => {
+                            p.classList.remove('lit');
+                            setTimeout(res, 150);
+                        }, ms);
+                    });
+
+                    async function playRound() {
+                        playing = true;
+                        input = [];
+                        startBtn.disabled = true;
+                        seq = Array.from({ length: rounds[roundIdx] }, () => Math.floor(Math.random() * 4));
+                        statusEl.textContent = `${roundIdx + 1} / 3 단계: 신호를 기억하세요!`;
+                        await new Promise(r => setTimeout(r, 380));
+                        for (const id of seq) {
+                            if (!alive) return;
+                            await flash(id);
+                        }
+                        if (!alive) return;
+                        playing = false;
+                        statusEl.textContent = `${roundIdx + 1} / 3 단계: 순서대로 눌러 주세요 (${rounds[roundIdx]}개)`;
+                    }
+
+                    startBtn.addEventListener('click', playRound);
+
+                    pads.forEach(pad => {
+                        pad.addEventListener('click', () => {
+                            if (playing || !seq.length) return;
+                            const id = parseInt(pad.dataset.id, 10);
+                            pad.classList.add('lit');
+                            sfx.pad(id);
+                            setTimeout(() => pad.classList.remove('lit'), 160);
+                            input.push(id);
+                            const idx = input.length - 1;
+                            if (input[idx] !== seq[idx]) {
+                                sfx.error();
+                                statusEl.textContent = '신호 불일치! 다시 재생해 보세요.';
+                                seq = [];
+                                startBtn.disabled = false;
+                                return;
+                            }
+                            if (input.length === seq.length) {
+                                roundIdx++;
+                                if (roundIdx >= rounds.length) {
+                                    state.flags.terminalSolved = true;
+                                    addItem('chip2');
+                                    addJournal('기억 조각 #2 (백업 1/3)', '주임 연구원 한지우, 폭주한 실험체 원인을 조사하려 자발적으로 #077 챔버에 진입했다.', true);
+                                    sfx.unlock();
+                                    saveState();
+                                    closeModal();
+                                    say('복호화 완료! 단말기에서 「기억 #2」를 추출했다. (수첩에 기록됨)', '✨');
+                                    renderAll();
+                                } else {
+                                    statusEl.textContent = `성공! 다음은 ${roundIdx + 1} / 3 단계입니다.`;
+                                    playing = true;
+                                    setTimeout(() => { if (alive) playRound(); }, 700);
+                                }
+                            }
+                        });
+                    });
+
+                    return () => { alive = false; };
+                });
+            }
+
+            // ── 퍼즐 5: 오실로스코프 뇌파 동기화 ──────────────────
+            function openOscilloscopePuzzle() {
+                const targetFreq = 3.0;
+                const targetAmp = 0.72;
+                let curFreq = 1.5;
+                let curAmp = 0.35;
+                let locked = false;
+
+                openModal(`
+                    <div class="modal-head">
+                        <h2>〰️ 뇌파 오실로스코프 동기화</h2>
+                        <button type="button" class="modal-close" aria-label="닫기">×</button>
+                    </div>
+                    <p class="modal-desc">주파수와 진폭을 조절해 초록색 파형을 노란색 점선 목표 파형과 <b>95% 이상</b> 일치시키세요.</p>
+                    <canvas id="oscCanvas" width="360" height="150"></canvas>
+                    <div class="sync-meter" id="syncMeter">일치율 0%</div>
+                    <div class="slider-row">
+                        <label><span>주파수 (Hz)</span><span id="freqVal">${curFreq.toFixed(1)}</span></label>
+                        <input type="range" id="freqSlider" min="1" max="5" step="0.1" value="${curFreq}">
+                    </div>
+                    <div class="slider-row">
+                        <label><span>진폭 (%)</span><span id="ampVal">${Math.round(curAmp * 100)}</span></label>
+                        <input type="range" id="ampSlider" min="0.2" max="1" step="0.02" value="${curAmp}">
+                    </div>
+                    <button type="button" class="btn-primary" id="lockBtn" disabled>파형 동기화 추출</button>
+                `, (box) => {
+                    const canvas = box.querySelector('#oscCanvas');
+                    const ctx = canvas.getContext('2d');
+                    const meter = box.querySelector('#syncMeter');
+                    const freqS = box.querySelector('#freqSlider');
+                    const ampS = box.querySelector('#ampSlider');
+                    const freqV = box.querySelector('#freqVal');
+                    const ampV = box.querySelector('#ampVal');
+                    const lockBtn = box.querySelector('#lockBtn');
+
+                    let rafId = null;
+                    let phase = 0;
+
+                    function draw() {
+                        const w = canvas.width, h = canvas.height, mid = h / 2;
+                        ctx.clearRect(0, 0, w, h);
+
+                        // 그리드
+                        ctx.strokeStyle = 'rgba(34, 197, 94, 0.16)';
+                        ctx.lineWidth = 1;
+                        for (let x = 0; x <= w; x += 30) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+                        for (let y = 0; y <= h; y += 30) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+                        // 목표 점선 파형
+                        ctx.save();
+                        ctx.setLineDash([6, 5]);
+                        ctx.strokeStyle = '#fde047';
+                        ctx.lineWidth = 2.5;
+                        ctx.beginPath();
+                        for (let x = 0; x <= w; x += 2) {
+                            const t = (x / w) * Math.PI * 2;
+                            const y = mid - Math.sin(t * targetFreq + phase) * targetAmp * (mid - 16);
+                            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                        }
+                        ctx.stroke();
+                        ctx.restore();
+
+                        // 사용자 파형
+                        ctx.strokeStyle = '#4ade80';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        let diffSum = 0, samples = 0;
+                        for (let x = 0; x <= w; x += 2) {
+                            const t = (x / w) * Math.PI * 2;
+                            const yt = Math.sin(t * targetFreq + phase) * targetAmp;
+                            const yc = Math.sin(t * curFreq + phase) * curAmp;
+                            diffSum += Math.abs(yt - yc);
+                            samples++;
+                            const y = mid - yc * (mid - 16);
+                            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                        }
+                        ctx.stroke();
+
+                        const matchPct = Math.max(0, Math.min(100, Math.round((1 - (diffSum / samples) / 0.9) * 100)));
+                        meter.textContent = `일치율 ${matchPct}%`;
+                        const ready = matchPct >= 95;
+                        meter.classList.toggle('locked', ready);
+                        lockBtn.disabled = !ready;
+                        if (ready && !locked) { locked = true; sfx.plate && sfx.click(); }
+                        if (!ready) locked = false;
+
+                        phase += 0.04;
+                        rafId = requestAnimationFrame(draw);
+                    }
+
+                    freqS.addEventListener('input', () => { curFreq = parseFloat(freqS.value); freqV.textContent = curFreq.toFixed(1); });
+                    ampS.addEventListener('input', () => { curAmp = parseFloat(ampS.value); ampV.textContent = Math.round(curAmp * 100); });
+                    lockBtn.addEventListener('click', () => {
+                        state.flags.oscSolved = true;
+                        addItem('chip3');
+                        addJournal('기억 조각 #3 (백업 2/3)', '봉쇄 경보 발령! 기밀이 넘어가지 않도록 자신의 기억을 3조각으로 분할해 각 구역에 숨겼다.', true);
+                        sfx.unlock();
+                        saveState();
+                        closeModal();
+                        say('뇌파 동기화 성공! 「기억 #3」을 확보했다. 이제 메모리 코어에서 3조각을 맞춰 보자!', '✨');
+                        renderAll();
+                    });
+
+                    rafId = requestAnimationFrame(draw);
+                    return () => cancelAnimationFrame(rafId);
+                });
+            }
+
+            // ── 퍼즐 6: 최종 기억 타임라인 배열 ────────────────────
+            function openTimelinePuzzle() {
+                const order = ['chip1', 'chip3', 'chip2']; // 섞인 상태로 시작
+                const labels = {
+                    chip2: { title: '기억 #2 — 챔버 진입', text: '주임 연구원 한지우, 원인 조사를 위해 자발적으로 #077 챔버 진입.' },
+                    chip3: { title: '기억 #3 — 봉쇄 & 분할', text: '봉쇄 경보가 울리자 기밀 보호를 위해 기억을 3조각으로 분할.' },
+                    chip1: { title: '기억 #1 — 최후 백업', text: '12월 04일 12:04. 마지막 백업을 마치고 병실 환풍구에 첫 조각 은닉.' }
+                };
+
+                openModal(`
+                    <div class="modal-head">
+                        <h2>🧠 최종 기억 타임라인 재구성</h2>
+                        <button type="button" class="modal-close" aria-label="닫기">×</button>
+                    </div>
+                    <p class="modal-desc">위에서 아래로 <b>일어난 시간 순서(과거 → 현재)</b>대로 정렬하세요.</p>
+                    <div id="tlList"></div>
+                    <button type="button" class="btn-primary" id="tlConfirmBtn" style="margin-top:8px;">기억 코어 동기화</button>
+                `, (box) => {
+                    const list = box.querySelector('#tlList');
+                    const renderList = () => {
+                        list.innerHTML = '';
+                        order.forEach((id, i) => {
+                            const row = document.createElement('div');
+                            row.className = 'tl-card';
+                            row.innerHTML = `
+                                <img class="px" src="${SPR + ITEMS[id].img}" alt="">
+                                <div class="tl-card-text"><b>${i + 1}. ${labels[id].title}</b>${labels[id].text}</div>
+                                <div class="tl-arrows">
+                                    <button type="button" data-up="${i}" ${i === 0 ? 'disabled' : ''}>▲</button>
+                                    <button type="button" data-down="${i}" ${i === 2 ? 'disabled' : ''}>▼</button>
+                                </div>
+                            `;
+                            list.appendChild(row);
+                        });
+                        list.querySelectorAll('[data-up]').forEach(b => {
+                            b.addEventListener('click', () => {
+                                const i = parseInt(b.dataset.up, 10);
+                                if (i > 0) { [order[i - 1], order[i]] = [order[i], order[i - 1]]; sfx.click(); renderList(); }
+                            });
+                        });
+                        list.querySelectorAll('[data-down]').forEach(b => {
+                            b.addEventListener('click', () => {
+                                const i = parseInt(b.dataset.down, 10);
+                                if (i < 2) { [order[i + 1], order[i]] = [order[i], order[i + 1]]; sfx.click(); renderList(); }
+                            });
+                        });
+                    };
+                    box.querySelector('#tlConfirmBtn').addEventListener('click', () => {
+                        if (order.join(',') === 'chip2,chip3,chip1') {
+                            state.flags.coreSynced = true;
+                            state.inv = state.inv.filter(x => !['chip1', 'chip2', 'chip3'].includes(x));
+                            sfx.unlock();
+                            addJournal('진실 복원 완료', '나는 실험체가 아니라, 기밀을 지키기 위해 스스로 기억을 봉인한 주임 연구원 한지우였다.', true);
+                            saveState();
+                            renderAll();
+                            openEndingModal();
+                        } else {
+                            sfx.error();
+                            say('기억의 순서가 어긋납니다. 📓 수첩의 기록을 다시 확인해 보세요!', '⚠️');
+                        }
+                    });
+                    renderList();
+                });
+            }
+
+            // ── 엔딩 선택 & 결과 카드 ──────────────────────────────
+            function openEndingModal() {
+                const elapsedSec = Math.max(1, Math.round((Date.now() - state.startedAt) / 1000));
+                const mm = Math.floor(elapsedSec / 60);
+                const ss = String(elapsedSec % 60).padStart(2, '0');
+
+                if (state.ending) {
+                    const isA = state.ending === 'A';
+                    openModal(`
+                        <div class="modal-head">
+                            <h2>${isA ? '🌅 엔딩 A · 새벽으로의 탈출' : '📡 엔딩 B · 진실의 기록자'}</h2>
+                        </div>
+                        <p class="modal-desc">${isA
+                            ? '기억을 되찾은 한지우는 코어를 안전하게 봉인한 뒤 비상 해치를 열고 차가운 새벽 공기 속으로 걸어 나왔다. 이제 실험실의 침묵은 끝났다.'
+                            : '한지우는 탈출을 미루고 복원된 3개의 기억 로그를 외부 세계로 전송했다. 닫혀 있던 실험실의 진실이 마침내 세상에 드러난다.'}</p>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+                            <div style="background:var(--surface-2);padding:10px;border-radius:10px;text-align:center;">
+                                <div style="font-size:0.7rem;color:var(--muted);font-weight:700;">소요 시간</div>
+                                <div style="font-size:1.1rem;font-weight:900;">${mm}분 ${ss}초</div>
+                            </div>
+                            <div style="background:var(--surface-2);padding:10px;border-radius:10px;text-align:center;">
+                                <div style="font-size:0.7rem;color:var(--muted);font-weight:700;">힌트 사용</div>
+                                <div style="font-size:1.1rem;font-weight:900;">${state.hintsUsed}회</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <button type="button" class="btn-secondary" id="otherEndBtn">다른 엔딩 보기</button>
+                            <button type="button" class="btn-primary" id="replayEndBtn">처음부터 다시</button>
+                        </div>
+                    `, (box) => {
+                        box.querySelector('#otherEndBtn').addEventListener('click', () => { state.ending = null; openEndingModal(); });
+                        box.querySelector('#replayEndBtn').addEventListener('click', () => { resetGame(); closeModal(); });
+                    });
+                    return;
+                }
+
+                openModal(`
+                    <div class="modal-head">
+                        <h2>✨ 모든 기억이 돌아왔다</h2>
+                    </div>
+                    <p class="modal-desc">
+                        당신은 실험체가 아니었다.<br>
+                        폭주하는 실험실의 기밀을 지키기 위해 스스로 기억을 3조각으로 나눠 봉인한 <b>주임 연구원 한지우</b>.<br><br>
+                        이제 마지막 선택만이 남았다.
+                    </p>
+                    <div class="ending-choice">
+                        <button type="button" class="ending-btn" id="endABtn">
+                            <b>🌅 코어를 닫고 비상 해치로 탈출한다</b>
+                            <span>모든 위험을 지하에 묻고, 당신 자신의 삶으로 돌아갑니다.</span>
+                        </button>
+                        <button type="button" class="ending-btn" id="endBBtn">
+                            <b>📡 복원된 기억 로그를 외부로 송신한다</b>
+                            <span>감춰졌던 실험의 진실을 세상에 공개합니다.</span>
+                        </button>
+                    </div>
+                `, (box) => {
+                    box.querySelector('#endABtn').addEventListener('click', () => { state.ending = 'A'; saveState(); sfx.unlock(); openEndingModal(); });
+                    box.querySelector('#endBBtn').addEventListener('click', () => { state.ending = 'B'; saveState(); sfx.unlock(); openEndingModal(); });
+                });
+            }
+
+            // ── 수첩 (기억 로그) ───────────────────────────────────
+            document.getElementById('journalBtn').addEventListener('click', () => {
+                sfx.click();
+                const itemsHtml = state.journal.map(j => `
+                    <div class="journal-item ${j.mem ? 'mem' : ''}">
+                        <b>${j.mem ? '✨ ' : '📄 '}${escapeHtml(j.title)}</b>
+                        ${escapeHtml(j.text)}
+                    </div>
+                `).join('');
+                openModal(`
+                    <div class="modal-head">
+                        <h2>📓 기억 수첩 (${state.journal.length})</h2>
+                        <button type="button" class="modal-close" aria-label="닫기">×</button>
+                    </div>
+                    <div>${itemsHtml}</div>
+                `);
+            });
+
+            // ── 2단계 상황별 힌트 ──────────────────────────────────
+            function getCurrentHint() {
+                const f = state.flags;
+                if (!f.bedSearched) return ['z1_bed', '병실 침대 아래에 반짝이는 무언가가 보입니다.', '침대를 눌러 「일기장」과 「UV 라이트」를 얻으세요.'];
+                if (!f.whiteboardUv) return ['z1_uv', '화이트보드에 맨눈으로는 안 보이는 기록이 있습니다.', '가방에서 「UV 라이트」를 고른 뒤 화이트보드를 눌러 보세요.'];
+                if (!f.clockSearched) return ['z1_clock', '벽시계가 12:04에 멈춰 있습니다. 뒤쪽이 들떠 있네요.', '시계를 눌러 「드라이버」를 얻으세요.'];
+                if (!f.ivTaken && !f.ventOpened) return ['z1_iv', '천장 환풍구를 열려면 긴 도구가 필요합니다.', '「수액 거치대」를 눌러 막대를 챙긴 뒤 「🔧 조합」으로 드라이버와 합치세요.'];
+                if (!f.ventOpened) return ['z1_vent', '드라이버와 수액 막대를 하나로 합쳐야 합니다.', '「🔧 조합」 버튼을 누르고 막대+드라이버 → 「긴 드라이버」를 환풍구에 쓰세요.'];
+                if (!f.wardDoorOpen) return ['z1_door', '화이트보드 공식 H+5, M×8에 시계 12:04를 대입하세요.', '12+5=17, 04×8=32 → 병실 보안문 암호는 1732입니다.'];
+                if (state.zone === 1) return ['go_z2', '병실 보안문이 이미 열렸습니다!', '보안문 또는 상단 「2 데이터」 탭을 눌러 이동하세요.'];
+                if (!f.toolboxOpened) return ['z2_tool', '배전함을 고칠 부품이 필요합니다.', '데이터 센터 왼쪽 아래 「공구함」을 열어 「예비 퓨즈」를 찾으세요.'];
+                if (!f.powerOn) return ['z2_power', '퓨즈를 배전함에 넣고 전력을 연결해야 합니다.', '가방에서 「예비 퓨즈」 선택 → 배전함 클릭 → 회로를 IN에서 OUT으로 회전 연결하세요.'];
+                if (!f.terminalSolved) return ['z2_term', '전원이 켜진 보안 단말기에서 기억 신호를 풀 수 있습니다.', '「단말기」를 눌러 3단계 4색 신호를 기억해 입력하세요.'];
+                if (!f.cardTaken && !f.coreDoorOpen) return ['z2_card', '코어 챔버로 가는 문을 열 키카드가 필요합니다.', '불이 들어온 「메인 서버」를 눌러 「보안 카드」를 얻으세요.'];
+                if (!f.coreDoorOpen) return ['z2_door', '보안 카드를 코어 문 리더기에 대 보세요.', '가방에서 「보안 카드」 선택 → 오른쪽 「코어 문」 클릭!'];
+                if (state.zone === 2) return ['go_z3', '코어 문이 열렸습니다!', '코어 문 또는 상단 「3 코어」 탭을 눌러 진입하세요.'];
+                if (!f.oscSolved) return ['z3_osc', '마지막 기억 조각은 뇌파 장치에 잠겨 있습니다.', '「뇌파 장치」에서 주파수 3.0, 진폭 72% 부근으로 맞춰 95% 이상 동기화하세요.'];
+                if (!f.coreSynced) return ['z3_core', '3개의 기억 조각을 모두 모았습니다! 코어를 확인하세요.', '「메모리 코어」에서 시간 순(기억 #2 → 기억 #3 → 기억 #1)으로 정렬하세요.'];
+                return ['done', '모든 퍼즐을 풀었습니다!', '빛나는 비상 해치나 메모리 코어를 눌러 엔딩을 확인하세요.'];
+            }
+
+            document.getElementById('hintBtn').addEventListener('click', () => {
+                const [key, h1, h2] = getCurrentHint();
+                if (state.lastHintKey !== key) {
+                    state.lastHintKey = key;
+                    state.hintLevel = 1;
+                } else {
+                    state.hintLevel = state.hintLevel === 1 ? 2 : 1;
+                }
+                state.hintsUsed++;
+                sfx.click();
+                saveState();
+                say(state.hintLevel === 1 ? `[힌트 1/2] ${h1}` : `[힌트 2/2] ${h2}`, '💡');
+            });
+
+            document.getElementById('soundBtn').addEventListener('click', (e) => {
+                soundOn = !soundOn;
+                e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+            });
+
+            function resetGame() {
+                state = defaultState();
+                saveState();
+                renderAll();
+                say('처음부터 다시 시작했습니다. 병실을 조사해 보세요!', '🔄');
+            }
+
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                if (confirm('진행 상황을 초기화하고 처음부터 시작할까요?')) resetGame();
+            });
+
+            renderAll();
+            if (state.flags.coreSynced && state.ending) {
+                say('탈출 완료! ↻ 버튼으로 처음부터 다시 플레이하거나 비상 해치에서 다른 엔딩을 볼 수 있습니다.', '🎉');
+            }
+        })();
     </script>
 </body>
 </html>
