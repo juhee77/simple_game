@@ -1,206 +1,937 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>네온 폭탄 돌리기 - 미니게임 천국</title>
-<meta name="description" content="퀴즈 풀고 폭탄 터지기 전에 넘기세요">
-<link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
-<link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
-<link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}body{background:var(--bg);font-family:'Pretendard',sans-serif;color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
-.back{position:absolute;top:20px;left:20px;z-index:10}
-.bomb{font-size:8rem;animation:pulse 0.5s infinite alternate;transition:all .3s}
-@keyframes pulse{0%{transform:scale(1)}100%{transform:scale(1.1)}}
-.bomb.fast{animation-duration:0.15s}
-.bomb.exploded{font-size:12rem;animation:explode .5s forwards}
-@keyframes explode{0%{transform:scale(1)}50%{transform:scale(2)}100%{transform:scale(3);opacity:0}}
-.quiz{font-size:1.8rem;font-weight:800;margin:20px 0;min-height:60px;text-align:center}
-input{padding:14px 20px;background:var(--tint-1);border:2px solid var(--line);border-radius:16px;color:var(--text);font-size:1.3rem;font-family:inherit;text-align:center;width:200px;outline:none}
-input:focus{border-color:#ef4444}
-.btn{background:linear-gradient(135deg,#ef4444,#f97316);border:none;color:var(--text);padding:14px 50px;font-size:1.2rem;font-weight:700;border-radius:50px;cursor:pointer;margin:10px 0}
-.hint{color:var(--muted);font-size:.85rem;margin-top:15px}
-.exploded-screen{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(239,68,68,.9);flex-direction:column;align-items:center;justify-content:center;z-index:50}
-.exploded-screen h2{font-size:3rem;font-weight:900}
-.timer-text{color:#7d5e0e;font-size:1rem;font-weight:600;margin:5px 0}
-</style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>폭탄 돌리기 - 미니게임 천국</title>
+    <meta name="description" content="제시어에 맞는 답을 말하고 화면을 눌러 넘기는 폭탄 돌리기. 초성, 지목, 즉석 미션까지 폰 하나로 다 같이 해요.">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <style>
+        :root { --hot: #c2261a; --hot-soft: #fdecea; }
+
+        .game-container { max-width: 560px; }
+        [hidden] { display: none !important; }
+
+        /* ── 준비 화면 ── */
+        .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1.1rem; margin-bottom: 0.9rem; }
+        .card h2, .card summary { font-size: 1.05rem; font-weight: 700; }
+        .card h2 { margin-bottom: 0.7rem; }
+        .card h3 { font-size: 0.95rem; margin: 1.1rem 0 0.45rem; }
+        .card summary { min-height: 28px; cursor: pointer; }
+        .card details[open] summary { margin-bottom: 0.7rem; }
+        .hint { margin-top: 0.5rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+
+        .text { width: 100%; min-height: 96px; padding: 0.65rem 0.8rem; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font: 600 1rem/1.5 var(--font); resize: vertical; }
+
+        .seg { display: flex; gap: 0.4rem; }
+        .seg button, .packs button { border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: 700 1rem/1.3 var(--font); cursor: pointer; }
+        .seg button { flex: 1; min-width: 0; min-height: 48px; padding: 0.3rem 0.2rem; word-break: keep-all; }
+        .seg small { display: block; font-weight: 500; font-size: 0.82rem; }
+        .seg button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+
+        .packs { display: grid; gap: 0.4rem; }
+        .packs button { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.6rem 0.8rem; text-align: left; }
+        .packs i { flex: none; width: 24px; height: 24px; border: 2px solid var(--line-strong); border-radius: 7px; font: 900 1rem/20px var(--font); text-align: center; color: transparent; }
+        .packs small { display: block; margin-top: 1px; font-weight: 500; font-size: 0.87rem; line-height: 1.4; color: var(--text-2); word-break: keep-all; }
+        .packs button[aria-pressed="true"] { border-color: var(--hot); background: var(--hot-soft); }
+        .packs button[aria-pressed="true"] i { background: var(--hot); border-color: var(--hot); color: #fff; }
+        .packs button:disabled { opacity: 0.5; cursor: default; }
+
+        .count { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.8rem; }
+        .count span { flex: 1; font-weight: 600; word-break: keep-all; }
+        .count b { min-width: 3.2rem; text-align: center; font-size: 1.15rem; }
+        .count button { width: 46px; height: 46px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--text); font: 700 1.4rem/1 var(--font); cursor: pointer; }
+        .count button:disabled { opacity: 0.4; cursor: default; }
+
+        .go, .ghost { width: 100%; padding: 0.4rem 1rem; border-radius: var(--r-md); font-family: var(--font); cursor: pointer; word-break: keep-all; overflow-wrap: anywhere; }
+        .go { min-height: 56px; border: 0; background: var(--hot); color: #fff; font-weight: 800; font-size: 1.12rem; }
+        .ghost { min-height: 48px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 700; font-size: 1rem; }
+        .resume { display: grid; gap: 0.5rem; }
+
+        button:focus-visible, .text:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+        /* ── 놀이 화면: 스크롤 없이 한 화면 ── */
+        body.playing { overflow: hidden; }
+        body.playing .rules-fab { display: none; }
+
+        #play { position: fixed; inset: 0; z-index: 20; overflow: hidden; }
+        .glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, #e2321f 0%, #5c120d 62%, #35090a 100%); opacity: 0; pointer-events: none; }
+        .room { position: relative; height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.7rem; padding: calc(0.7rem + env(safe-area-inset-top)) 1rem calc(0.9rem + env(safe-area-inset-bottom)); }
+
+        .bar { display: flex; align-items: center; gap: 0.5rem; }
+        .bar p { flex: 1; min-width: 0; color: var(--text-2); font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .icon { flex: none; min-width: 46px; height: 46px; padding: 0 0.9rem; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: rgba(11, 16, 32, .55); color: var(--text); font: 700 0.95rem var(--font); cursor: pointer; }
+
+        /* 답을 말하고 누르는 큰 버튼. 폰을 건네다 가장자리를 스쳐도 눌리지 않게 여백을 둔다 */
+        .hand { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(0.3rem, 1.6dvh, 0.9rem); width: 100%; padding: 0.8rem; border: 2px solid var(--line-strong); border-radius: 28px; background: rgba(11, 16, 32, .5); color: var(--text); font-family: var(--font); text-align: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+        button.hand { cursor: pointer; }
+        button.hand:active { background: rgba(255, 255, 255, .1); }
+        .who { font-size: clamp(1.5rem, 8vw, 2.3rem); font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
+        .center .who { color: var(--text); }
+        .who small { font-size: 0.55em; font-weight: 700; color: var(--text-2); }
+        .ask { font-size: clamp(1.4rem, 7vw, 2.1rem); font-weight: 800; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; color: #ffe08a; }
+        .do { padding: 0.55rem 1.2rem; border-radius: var(--r-pill); background: #fff; color: #7d150c; font-weight: 800; font-size: 1.08rem; line-height: 1.3; word-break: keep-all; }
+        .hand.people .do { background: none; padding: 0; color: var(--text); font-weight: 600; font-size: 1rem; }
+
+        .bomb { flex: 0 1 230px; min-height: 84px; width: 100%; }
+        .bomb svg { display: block; width: 100%; height: 100%; overflow: visible; }
+        .bomb .body, .bomb .cap { fill: #3a4569; }
+        .bomb .rim { fill: none; stroke: #8c9ac6; stroke-width: 3; }
+        .bomb .red { fill: #e2321f; }
+        .bomb .spark { transform-box: fill-box; transform-origin: center; animation: flick 0.28s infinite alternate; }
+        @keyframes flick { from { transform: scale(0.8) rotate(-12deg); } to { transform: scale(1.12) rotate(14deg); } }
+        .bomb.beat svg { animation: beat 0.24s ease-out; }
+        @keyframes beat { 30% { transform: scale(1.09); } }
+        .face { display: none; }
+        .bomb[data-face="0"] .f0, .bomb[data-face="1"] .f1, .bomb[data-face="2"] .f2 { display: block; }
+
+        .names { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 0.45rem; width: 100%; max-height: 46%; padding: 5px; overflow-y: auto; flex: none; }
+        .names button { min-height: 50px; padding: 0.3rem 0.5rem; border: 0; border-radius: var(--r-md); background: #fff; color: #141a2a; font: 800 1.05rem/1.2 var(--font); cursor: pointer; overflow-wrap: anywhere; touch-action: manipulation; }
+
+        .two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0.55rem; }
+        .two button { min-height: 56px; padding: 0.3rem 0.5rem; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: rgba(11, 16, 32, .55); color: var(--text); font: 700 1rem/1.25 var(--font); cursor: pointer; word-break: keep-all; }
+        .two button:disabled { opacity: 0.35; cursor: default; }
+        #object:not(:disabled) { background: #ffe08a; border-color: #ffe08a; color: #3a2503; }
+
+        /* 터진 화면과 시작 전 화면 */
+        .center { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+        .center > div { margin: auto 0; display: grid; gap: 0.8rem; text-align: center; }
+        .bang { font-size: clamp(3.4rem, 22vw, 6rem); font-weight: 900; line-height: 1; color: #ffe08a; text-shadow: 0 5px 0 #b91c1c; }
+        .bang.new { animation: bang 0.5s cubic-bezier(.2, 1.6, .4, 1); }
+        @keyframes bang { from { transform: scale(0.2) rotate(-14deg); opacity: 0; } }
+        .boom .room { animation: quake 0.5s linear; }
+        @keyframes quake { 20% { transform: translate(-9px, 5px); } 40% { transform: translate(8px, -6px); } 60% { transform: translate(-6px, -4px); } 80% { transform: translate(4px, 3px); } }
+        .center p { line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; color: var(--text-2); }
+        .penalty { padding: 1rem; border-radius: var(--r-lg); background: #fff; }
+        .center .penalty { color: #7d150c; font-weight: 800; font-size: 1.35rem; line-height: 1.35; text-wrap: balance; }
+
+        .hearts { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 0.4rem; text-align: left; }
+        .hearts li { display: flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0.3rem 0.7rem; border-radius: 12px; background: rgba(255, 255, 255, .1); font-weight: 700; }
+        .hearts li.hit { box-shadow: inset 0 0 0 2px #ffe08a; }
+        .boom .hearts li { background: rgba(24, 6, 6, .62); }
+        .boom .center p:not(.penalty), .boom .who small { color: #fff; }
+        .hearts span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+        .hearts i { flex: none; font-style: normal; font-size: 0.85rem; letter-spacing: -1px; }
+        .foot { display: grid; gap: 0.5rem; }
+        #play .go { background: #ffe08a; color: #3a2503; }
+        #play .ghost { background: rgba(11, 16, 32, .55); }
+        .link { min-height: 44px; border: 0; background: none; color: var(--text); font: 600 0.95rem var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+        .pause { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 1rem; background: var(--stage-bg); }
+        .pause > div { width: 100%; max-width: 360px; display: grid; gap: 0.6rem; text-align: center; }
+        .pause h2 { font-size: 1.6rem; }
+        .pause p { margin-bottom: 0.6rem; color: var(--text-2); line-height: 1.5; word-break: keep-all; }
+        .pause .back-button { justify-content: center; min-height: 48px; margin: 0; }
+
+        @media (max-height: 560px) {
+            .bomb { display: none; }
+            .center > div { gap: 0.5rem; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bomb .spark, .bomb.beat svg, .bang.new, .boom .room { animation: none; }
+        }
+    </style>
 </head>
+
 <body>
-<a href="../index.html" class="back back-button">← 메인</a>
-<div class="setup" id="setup" style="text-align:center">
-<div class="bomb">💣</div>
-<p style="color:var(--muted);margin:15px 0">게임 설정을 선택하세요</p>
-<div style="margin-bottom:15px">
-    <label style="display:block;color:var(--muted);font-size:0.8rem;margin-bottom:5px">참가자 수 (2~30명)</label>
-    <input id="player-count" type="number" placeholder="참가자 수" min="2" max="30" value="4" style="width:80%">
-</div>
-<div style="margin-bottom:20px">
-    <label style="display:block;color:var(--muted);font-size:0.8rem;margin-bottom:5px">폭발 타이머 난이도</label>
-    <select id="timer-mode" style="width:80%;padding:14px;background:var(--tint-1);border:2px solid var(--line);border-radius:16px;color:var(--text);font-size:1.1rem;font-family:inherit;outline:none;appearance:none;text-align:center">
-        <option value="short">짧게 (10~20초)</option>
-        <option value="normal" selected>보통 (20~40초)</option>
-        <option value="long">길게 (40~80초)</option>
-    </select>
-</div>
-<button class="btn" onclick="startGame()">폭탄 가동!</button>
-</div>
-<div id="game" style="text-align:center;display:none">
-<div class="player-label" id="player-label" style="font-size:1.5rem;font-weight:800;color:#c21616;margin-bottom:10px">플레이어 1</div>
-<div class="bomb" id="bomb">💣</div>
-<div class="timer-text" id="timer-text">틱... 탁...</div>
-<div class="quiz" id="quiz"></div>
-<input id="answer" placeholder="정답 입력" onkeydown="if(event.key==='Enter' && !event.isComposing)submit()">
-<br><button class="btn" id="submit-btn" onclick="submit()">제출 & 넘기기!</button>
-<div class="hint">정답을 맞추고 옆 사람에게 폰을 넘기세요!</div>
-</div>
-<div class="exploded-screen" id="exploded">
-<h2>💥 펑! 폭발!</h2>
-<p style="font-size:1.5rem;margin:15px 0" id="loser-text"></p>
-<button class="btn" onclick="location.reload()" style="background:white;color:black">다시 시작</button>
-</div>
-<script>
-let totalPlayers=4,currentPlayer=1,fuseMs=0,startedAt=0,minMs=0,timer,quizzes=[],currentQ=0;
-const categories=[
-{q:'수도가 서울인 나라는?',a:'한국'},
-{q:'1+1=?',a:'2'},{q:'바나나의 색은?',a:'노란색'},
-{q:'물의 화학식은?',a:'h2o'},{q:'지구에서 가장 큰 대양은?',a:'태평양'},
-{q:'무지개 색깔 수는?',a:'7'},{q:'피자의 나라는?',a:'이탈리아'},
-{q:'해가 뜨는 방향은?',a:'동쪽'},{q:'일주일은 몇 일?',a:'7'},
-{q:'DNA의 풀네임 중 D는?',a:'deoxyribo'},{q:'산소의 기호는?',a:'o'},
-{q:'겨울 다음 계절은?',a:'봄'},{q:'삼각형의 내각의 합은?',a:'180'},
-{q:'커피의 원산지 대륙은?',a:'아프리카'},{q:'인간의 치아 수는?',a:'32'},
-{q:'태양에서 가장 가까운 행성은?',a:'수성'},{q:'조선의 첫 번째 왕은?',a:'이성계'},
-{q:'한글을 창제한 왕은?',a:'세종대왕'},{q:'지구의 유일한 위성은?',a:'달'},
-{q:'대한민국의 국화는?',a:'무궁화'},{q:'전화기를 발명한 사람은?',a:'벨'},
-{q:'일본의 수도는?',a:'도쿄'},{q:'영국의 수도는?',a:'런던'},
-{q:'프랑스의 수도는?',a:'파리'},{q:'삼각형의 변의 개수는?',a:'3'},
-{q:'사각형 내각의 합은?',a:'360'},{q:'초콜릿의 주원료는?',a:'카카오'},
-{q:'꿀벌이 만드는 달콤한 액체는?',a:'꿀'},{q:'우리나라 국보 1호는?',a:'숭례문'},
-{q:'세계에서 가장 높은 산은?',a:'에베레스트'},{q:'가장 가벼운 원소 기호는?',a:'h'},
-{q:'올림픽은 몇 년마다 열리나?',a:'4'},{q:'축구 경기 시간은(분)?',a:'90'},
-{q:'야구의 한 팀 인원수는?',a:'9'},{q:'비행기를 발명한 형제는?',a:'라이트 형제'},
-{q:'거미의 다리 개수는?',a:'8'},{q:'개미의 다리 개수는?',a:'6'},
-{q:'미국의 수도는?',a:'워싱턴'},{q:'러시아의 수도는?',a:'모스크바'},
-{q:'중국의 수도는?',a:'베이징'},{q:'독일의 수도는?',a:'베를린'},
-{q:'강아지의 발가락 총 개수는?',a:'20'},{q:'북극곰의 피부색은?',a:'검은색'},
-{q:'판다의 주식은?',a:'대나무'},{q:'펭귄이 사는 대륙은?',a:'남극'}
-];
-let hintTimeout, canSkip = false;
+    <div class="game-container" id="setup">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">폭탄 돌리기</h1>
+            <p class="game-description">말하고 누르면 옆 사람에게! 언제 터질지는 아무도 몰라요</p>
+        </header>
 
-function startGame(){
-    totalPlayers = Math.min(30, Math.max(2, +document.getElementById('player-count').value || 4));
-    timerMode = document.getElementById('timer-mode').value;
-    currentPlayer = 1;
-    document.getElementById('setup').style.display = 'none';
-    document.getElementById('game').style.display = 'block';
-    init();
-}
-function init(){
-    let minT = 20, maxT = 40;
-    if(timerMode === 'short') { minT = 10; maxT = 20; }
-    else if(timerMode === 'long') { minT = 40; maxT = 80; }
+        <main>
+            <section class="card resume" id="resume" hidden>
+                <p id="resumeText"></p>
+                <button type="button" class="ghost" id="resumeGo">이어서 하기</button>
+            </section>
 
-    minMs = minT * 1000;
-    fuseMs = (minT + Math.random() * (maxT - minT)) * 1000;
-    startedAt = performance.now();
+            <section class="card">
+                <h2><label for="people">누가 해요? 앉은 순서대로 적어 주세요</label></h2>
+                <textarea class="text" id="people" placeholder="이름을 줄바꿈이나 쉼표로 나눠 적어요"></textarea>
+                <div class="count" id="count">
+                    <span>이름 없이 하기</span>
+                    <button type="button" id="less" aria-label="한 명 줄이기">−</button>
+                    <b id="countText" aria-live="polite"></b>
+                    <button type="button" id="more" aria-label="한 명 늘리기">+</button>
+                </div>
+                <p class="hint" id="peopleHint" aria-live="polite"></p>
+            </section>
 
-    quizzes = shuffled(categories);
-    currentQ = 0; showQuiz();
-    const bomb = document.getElementById('bomb');
-    if(timer) clearInterval(timer);
-    timer = setInterval(() => {
-        // 남은 시간이 아니라 '경과 시간'으로만 연출한다. 남은 시간을 노출하면
-        // 언제 터질지 모른다는 이 게임의 유일한 긴장 요소가 사라지기 때문이다.
-        const elapsed = performance.now() - startedAt;
-        if(elapsed > minMs * 0.7) bomb.classList.add('fast');
-        document.getElementById('timer-text').textContent =
-            elapsed > minMs * 0.7 ? '틱! 탁! 틱! 탁!' : '틱... 탁...';
-        if(elapsed >= fuseMs) { clearInterval(timer); explode() }
-    }, 100);
-}
+            <section class="card">
+                <h2>제시어</h2>
+                <div class="seg" id="same" role="group" aria-label="제시어 바꾸는 방법"></div>
+                <p class="hint" id="sameHint"></p>
+                <h3>무엇이 나올까요?</h3>
+                <div class="packs" id="packs" role="group" aria-label="제시어 종류"></div>
+            </section>
 
-function shuffled(arr){
-    const a = [...arr];
-    for(let i = a.length - 1; i > 0; i--){
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-}
-function showQuiz(){
-    if(currentQ >= quizzes.length) { quizzes = shuffled(categories); currentQ = 0; }
-    canSkip = false;
-    document.getElementById('quiz').textContent = quizzes[currentQ].q;
-    document.getElementById('player-label').textContent = `플레이어 ${currentPlayer}`;
-    document.getElementById('answer').value = '';
-    document.getElementById('answer').placeholder = '정답 입력';
-    document.getElementById('submit-btn').textContent = '제출 & 넘기기!';
-    document.getElementById('answer').focus();
+            <section class="card">
+                <h2>언제 터질까요?</h2>
+                <div class="seg" id="fuse" role="group" aria-label="폭탄 시간"></div>
+                <h3>목숨은 몇 개?</h3>
+                <div class="seg" id="lives" role="group" aria-label="목숨 개수"></div>
+                <p class="hint" id="livesHint"></p>
+            </section>
 
-    clearTimeout(hintTimeout);
-    // 10초가 지나면 '패스'를 허용하되 정답은 알려주지 않는다. 정답을 노출하면
-    // 모를 때 10초만 기다렸다 넘기는 것이 최적 전략이 되어 퀴즈가 무의미해진다.
-    // 패스해도 폰은 넘어가지 않고 새 문제만 받으므로, 모르는 만큼 시간을 잃는다.
-    hintTimeout = setTimeout(() => {
-        canSkip = true;
-        document.getElementById('answer').placeholder = '모르겠으면 비워두고 패스';
-        document.getElementById('submit-btn').textContent = '패스 (새 문제 받기)';
-    }, 10000);
-}
-function submit(){
-    const input = document.getElementById('answer');
-    const ans = input.value.trim().toLowerCase();
-    const correct = quizzes[currentQ].a.toLowerCase();
+            <section class="card">
+                <details>
+                    <summary>벌칙 직접 적기</summary>
+                    <textarea class="text" id="penalties" aria-label="벌칙" placeholder="한 줄에 하나씩 적어요"></textarea>
+                    <p class="hint">비워 두면 준비된 벌칙에서 뽑아요. 꼴찌가 정해지면 벌칙 뽑기 버튼이 나와요.</p>
+                </details>
+            </section>
 
-    if(ans === correct) {
-        // 정답이어야만 폰이 다음 사람에게 넘어간다.
-        currentPlayer = (currentPlayer % totalPlayers) + 1;
-        currentQ++;
-        showQuiz();
-        input.style.borderColor = '#2ed573';
-        setTimeout(() => input.style.borderColor = '', 300);
-    } else if (canSkip && ans === '') {
-        // 패스: 폰은 그대로 두고 새 문제만 받는다.
-        currentQ++;
-        showQuiz();
-    } else {
-        shake();
-    }
-}
-function shake() {
-    const input = document.getElementById('answer');
-    const game = document.getElementById('game');
-    game.style.animation = 'none';
-    void game.offsetWidth;
-    game.style.animation = 'pulse 0.1s 3';
-    input.style.borderColor = '#ff4757';
-    setTimeout(() => input.style.borderColor = '', 500);
-}
-function explode(){
-clearTimeout(hintTimeout);
-document.getElementById('bomb').classList.add('exploded');
-document.getElementById('loser-text').textContent = `플레이어 ${currentPlayer} 벌칙!`;
-setTimeout(()=>{document.getElementById('exploded').style.display='flex'},500);
-}
-</script>
+            <div class="start-sticky"><button type="button" class="go" id="start">시작하기</button></div>
+        </main>
+    </div>
+
+    <main id="play" class="stage" hidden>
+        <div class="glow" id="glow"></div>
+        <div class="room" id="room"></div>
+        <div class="pause" id="pause" role="dialog" aria-modal="true" aria-label="잠깐 멈춤" hidden>
+            <div>
+                <h2>잠깐 멈췄어요</h2>
+                <p>폭탄 시간도 같이 멈춰 있어요.</p>
+                <button type="button" class="go" id="goOn">계속하기</button>
+                <button type="button" class="ghost" id="help">규칙 보기</button>
+                <button type="button" class="ghost" id="quit">설정으로 돌아가기</button>
+                <a href="../index.html" class="back-button">← 메인</a>
+            </div>
+        </div>
+    </main>
+    <p class="sr" id="live" aria-live="assertive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+
     <script type="application/json" id="game-rules">
 {
- "title": "네온 폭탄 돌리기",
- "goal": "폭탄이 터지기 전에 문제를 풀고 넘기세요.",
+ "title": "폭탄 돌리기",
+ "goal": "제시어에 맞는 답을 말하고 폭탄을 넘기세요. 터질 때 들고 있으면 목숨을 하나 잃어요.",
  "steps": [
-  "참가자 수와 폭발 타이머 난이도를 고릅니다.",
-  "자기 차례에 나온 퀴즈의 정답을 입력합니다.",
-  "정답을 맞혀야만 다음 사람에게 넘어갑니다.",
-  "10초가 지나면 패스할 수 있지만, 폰은 그대로 두고 새 문제만 받습니다.",
-  "폭탄이 터질 때 들고 있던 사람이 벌칙입니다."
+  "둥글게 앉아 앉은 순서대로 이름을 적고 시작합니다.",
+  "폭탄을 든 사람은 제시어에 맞는 답을 크게 말한 뒤 화면을 누르고 옆 사람에게 폰을 건넵니다.",
+  "답이 이상하면 다 같이 외치고 '그건 아니지!'를 누르세요. 폭탄이 되돌아갑니다. 넘긴 뒤 5초까지만 돼요.",
+  "'우리 중 …한 사람'이 나오면 어울리는 사람 이름을 누르세요. 그 사람에게 폭탄이 날아갑니다.",
+  "정말 생각이 안 나면 폭탄 하나에 한 번씩 제시어를 바꿀 수 있어요.",
+  "목숨을 먼저 다 잃은 사람이 벌칙을 뽑습니다. 그때까지 아무도 빠지지 않아요."
  ],
  "tips": [
-  "언제 터질지는 아무도 모릅니다. 패스는 시간을 잃는 선택입니다."
+  "째깍 소리는 시간이 갈수록 빨라지지만, 빨라졌다고 바로 터지는 건 아니에요.",
+  "방금 넘겼는데 터지면 억울하니까, 건네는 1.5초 동안은 터지지 않아요.",
+  "아이폰은 무음 모드를 꺼야 소리가 나요. 소리를 꺼도 화면이 점점 붉어지고 폭탄 표정이 바뀌어요.",
+  "살살 건네야 하는 폭탄이 좋다면 '시한폭탄 핫 포테이토'를 해 보세요."
  ],
- "players": "2~30인",
+ "players": "2~30명",
  "time": "약 10분"
 }
-</script>
+    </script>
+
+    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
+    <script>
+        // ── 제시어 ──
+        // 떠올리기는 답이 열 개는 넘게 나오는 것만 넣는다. '한 판에 하나'에서 여러 바퀴를 돌 수 있어야 해서다.
+        const THINGS = `냉장고에 있는 것|치킨 메뉴|라면에 넣으면 맛있는 것|피자에 올리는 것|김밥에 들어가는 재료|편의점에서 파는 것|분식집 메뉴|중국집 메뉴|고깃집에서 시키는 것|아이스크림 맛
+과자 이름|빵 종류|과일 이름|채소 이름|국이나 찌개|야식 메뉴|해장할 때 먹는 음식|카페 메뉴|매운 음식|하얀색 음식|빨간색 음식|초록색 먹을거리|동그란 음식|집에서 먹는 반찬|면으로 된 음식
+바다에서 나는 먹을거리|밥에 비벼 먹는 것|휴게소에서 사 먹는 것|명절에 먹는 음식|할머니 댁에 가면 나오는 음식|어릴 때 먹던 간식|배달시켜 먹는 음식|뷔페에 꼭 있는 음식|달걀이 들어가는 음식|치즈가 들어가는 음식
+화장실에 있는 것|가방 안에 있는 것|책상 위에 있는 것|부엌에 있는 것|신발 종류|침대에 누워서 하는 일|주말에 하는 일|아침에 일어나서 하는 일|전기를 꽂아 쓰는 것|버튼이 달린 것|바퀴가 달린 것
+구멍이 있는 것|접을 수 있는 것|유리로 만든 것|종이로 만든 것|나무로 만든 것|동그란 물건|네모난 물건|길쭉한 것|빨간색인 것|노란색인 것|파란색인 것|까만색인 것|차가운 것|뜨거운 것|말랑말랑한 것
+반짝이는 것|냄새가 강한 것|시끄러운 것|주머니에 들어가는 것|사람보다 큰 것|손톱보다 작은 것|하늘에 있는 것|바다에 사는 것|땅속에 있는 것|물에 뜨는 것|날아다니는 것|다리가 네 개인 것|자주 잃어버리는 것
+만 원으로 살 수 있는 것|생일 선물로 좋은 것|집들이 선물로 좋은 것|여행 갈 때 챙기는 것|캠핑 갈 때 필요한 것|무인도에 가져갈 것|이사할 때 필요한 것|비 오는 날 생각나는 것|봄 하면 생각나는 것|여름 하면 생각나는 것
+가을 하면 생각나는 것|겨울 하면 생각나는 것|크리스마스에 보이는 것|설날 하면 생각나는 것|학교에 있는 것|회사에 있는 것|병원에 있는 것|놀이공원에 있는 것|영화관에 있는 것|지하철에서 보이는 것|공항에 있는 것
+마트에서 파는 것|문구점에서 파는 것|약국에서 파는 것|찜질방에 있는 것|결혼식장에 있는 것|바닷가에 있는 것|놀이터에 있는 것|나라 이름|우리나라 도시 이름|동네 이름|지하철역 이름|동물 이름|새 이름|물고기 이름
+벌레 이름|꽃 이름|악기 이름|운동 종목|공을 쓰는 운동|올림픽 종목|직업 이름|탈것|가구 이름|가전제품|옷 종류|색깔 이름|몸에 있는 부위|학교에서 배우는 과목|어릴 때 하던 놀이|가수나 그룹 이름|배우 이름
+노래 제목|영화 제목|드라마 제목|만화 제목|만화 주인공 이름|동화 제목|예능 프로그램|스마트폰 앱|옷이나 신발 상표|자동차 이름|사투리|사자성어|속담|세 글자 단어|네 글자 단어|소리를 흉내 내는 말|받침 없는 두 글자 단어
+들으면 기분 좋은 말|월요일에 하기 싫은 일|지각했을 때 하는 변명|전화 못 받았을 때 하는 변명|엄마가 자주 하는 말|선생님이 자주 하던 말|단톡방에서 자주 쓰는 말|새해 결심|스트레스 푸는 방법|잠이 안 올 때 하는 일
+복권에 당첨되면 할 일|하루 더 쉬면 하고 싶은 일|무서워하는 것|하기 귀찮은 일|갖고 싶은 초능력|데이트하기 좋은 곳|집에서 할 수 있는 운동|모임에서 하는 게임|건배할 때 하는 말|첫 만남에서 하는 질문|청소할 때 쓰는 것`.split(/[|\n]/);
+
+        // 답이 여럿 나오는 초성만 짝지어 둔다. 아무 초성이나 섞으면 답이 없는 제시어가 나온다.
+        const INITIALS = {
+            '음식': 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ',
+            '동물': 'ㄱㄴㄷㅁㅂㅅㅇㅈㅊㅋㅍㅎ',
+            '집에 있는 물건': 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ',
+            '나라나 도시': 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ',
+            '영화나 드라마': 'ㄱㄴㄷㅁㅂㅅㅇㅈㅌㅎ',
+            '연예인': 'ㄱㄴㅁㅂㅅㅇㅈㅊㅎ',
+            '직업': 'ㄱㄷㅁㅂㅅㅇㅈㅎ',
+            '두 글자 단어': 'ㄱㄴㄷㅁㅂㅅㅇㅈㅊㅎ',
+        };
+        const FIRSTS = Object.entries(INITIALS).flatMap(([what, letters]) =>
+            [...letters].map((c) => `${c}${c === 'ㄹ' ? '로' : '으로'} 시작하는 ${what}`));
+
+        // '우리 중 ○○할 것 같은 사람'. 외모나 형편을 놀리게 되는 말은 넣지 않는다.
+        const PEOPLE = `약속에 제일 늦을 것 같은 사람|휴대폰을 제일 오래 볼 것 같은 사람|무인도에서 살아남을 것 같은 사람|귀신의 집에 못 들어갈 사람|노래방 마이크를 안 놓을 사람|복권에 당첨돼도 말 안 할 사람|답장이 제일 느린 사람
+길을 제일 잘 잃을 것 같은 사람|밤을 제일 잘 새울 것 같은 사람|아침에 제일 못 일어날 사람|여행 계획을 다 짤 것 같은 사람|짐을 제일 많이 쌀 것 같은 사람|라면을 제일 잘 끓일 것 같은 사람|음식 사진을 꼭 찍는 사람
+마지막 한 조각을 먹을 사람|매운 걸 제일 잘 먹을 것 같은 사람|메뉴를 제일 오래 고를 사람|영화 보다 울 것 같은 사람|영화 보다 잠들 것 같은 사람|웃음을 제일 못 참는 사람|거짓말하면 바로 티 나는 사람
+비밀을 제일 잘 지킬 것 같은 사람|반장을 해 봤을 것 같은 사람|수업 시간에 잤을 것 같은 사람|선생님께 예쁨받았을 것 같은 사람|혼자 여행을 잘 갈 것 같은 사람|외국에서 살 것 같은 사람|동물을 열 마리 키울 것 같은 사람
+식물을 잘 키울 것 같은 사람|방이 제일 깨끗할 것 같은 사람|방이 제일 어질러져 있을 사람|냉장고가 텅 비어 있을 사람|요리하다 불낼 것 같은 사람|택배를 제일 많이 시킬 사람|충동구매를 제일 잘할 사람|돈을 제일 잘 모을 것 같은 사람
+갑자기 유명해질 것 같은 사람|방송에 나올 것 같은 사람|사장님이 될 것 같은 사람|책을 쓸 것 같은 사람|춤을 제일 잘 출 것 같은 사람|달리기가 제일 빠를 것 같은 사람|팔씨름을 제일 잘할 것 같은 사람|게임을 제일 오래 할 것 같은 사람
+승부욕이 제일 센 사람|지면 한 판 더 하자고 할 사람|제일 먼저 집에 갈 것 같은 사람|끝까지 남아 있을 것 같은 사람|모임을 제일 잘 만드는 사람|분위기를 제일 잘 띄우는 사람|고민을 털어놓고 싶은 사람|조언을 제일 잘해 주는 사람
+칭찬을 제일 잘하는 사람|첫인상과 제일 다른 사람|알고 보면 제일 엉뚱한 사람|리액션이 제일 큰 사람|아재 개그를 할 것 같은 사람|사진을 제일 잘 찍을 것 같은 사람|타임머신을 탈 것 같은 사람|외계인을 만나도 안 놀랄 사람
+좀비가 나타나면 앞장설 사람|새해 결심을 제일 잘 지킬 사람|새해 결심을 사흘 만에 포기할 사람|10년 뒤에도 똑같을 것 같은 사람|비 오는 날 우산을 잊을 사람|물건을 제일 잘 잃어버리는 사람|벌레를 대신 잡아 줄 사람`.split(/[|\n]/);
+
+        const DOING = `고양이 소리 내기|강아지 소리 내기|닭 울음소리 내기|돼지 소리 내기|오리 소리 내기|소 울음소리 내기|모기 소리 내기|자동차 시동 거는 소리 내기|10부터 거꾸로 세기|구구단 7단 외우기|왼쪽 사람 칭찬하기
+오른쪽 사람 칭찬하기|맞은편 사람에게 손 하트 보내기|좋아하는 노래 한 소절 부르기|동요 한 소절 부르기|박수 열 번 치기|혀 내밀고 메롱 하기|윙크 두 번 하기|제일 못생긴 표정 짓기|제일 멋진 표정 짓기|깜짝 놀란 표정 짓기
+하품하는 척하기|우는 척하기|크게 웃는 소리 내기|아나운서처럼 자기소개하기|사극 말투로 인사하기|로봇 말투로 인사하기|아기 목소리로 이름 말하기|세 가지 언어로 인사하기|만세 세 번 외치기|"사랑해요" 크게 말하기
+"간장 공장 공장장" 세 번 말하기|"내가 그린 기린 그림" 세 번 말하기|"경찰청 쇠창살" 세 번 말하기|옆 사람과 하이파이브 하기|옆 사람과 가위바위보 이기기|엄지로 코 만지고 이름 말하기|한 손으로 귀 잡고 만세 하기|앉아서 춤추기 3초
+어깨 으쓱 다섯 번 하기|가나다라 하까지 말하기|일주일을 거꾸로 말하기|자기 이름 거꾸로 말하기|옆 사람 이름 거꾸로 말하기|오늘 먹은 것 세 가지 말하기|지금 보이는 것 다섯 가지 말하기|파란색 물건 하나 가리키기
+시계 안 보고 지금 몇 시인지 말하기|모두에게 새해 인사하기|건배사 한마디 하기|이 모임을 세 글자로 말하기|손가락으로 숫자 8 그리기|눈 감고 코끝 만지기`.split(/[|\n]/);
+
+        const PACKS = {
+            thing: { name: '떠올리기', list: THINGS, weight: 4, about: '“냉장고에 있는 것”처럼 떠올려서 말해요' },
+            first: { name: '초성', list: FIRSTS, weight: 3, about: '“ㄱ으로 시작하는 음식”. 쌍자음도 괜찮아요' },
+            people: { name: '지목', list: PEOPLE, weight: 2, about: '“약속에 제일 늦을 것 같은 사람”. 지목당한 사람에게 폭탄이 날아가요' },
+            doing: { name: '바로 하기', list: DOING, weight: 2, about: '“고양이 소리 내기”처럼 바로 해야 넘길 수 있어요' },
+        };
+
+        const PENALTIES = `다음에 만날 때 간식 사 오기|오늘 뒷정리 맡기|엉덩이로 이름 쓰기|노래 한 곡 1절 부르기|10분 동안 모두에게 존댓말 하기|10분 동안 말끝에 “용” 붙이기|옆 사람 어깨 1분 주물러 주기|한 명씩 돌아가며 칭찬하기
+모두의 물 떠 오기|단체 사진 찍어 주기|제일 웃긴 표정으로 사진 찍히기|스쿼트 열 번 하기|한 발로 서서 30초 버티기|아이돌 춤 10초 추기|다음 판 끝날 때까지 손 머리 위에 올리기|오늘 있었던 부끄러운 일 말하기
+제일 자신 있는 성대모사 하기|모두가 정한 별명으로 오늘 하루 불리기|양쪽 사람에게 손 하트 보내기|지금 단톡방에 “사랑해” 보내기|팔굽혀펴기 다섯 번 하기|삼행시 짓기 (제시어는 왼쪽 사람이)|아이스크림 쏘기|다음 게임 고르고 설명하기`.split(/[|\n]/);
+
+        // ── 폭탄 규칙 ──
+        const FUSES = { short: [12, 25], normal: [25, 50], long: [45, 90] };   // 초
+        const OBJECT_MS = 5000;    // 넘긴 뒤 이 안에만 "그건 아니지!"를 할 수 있다
+        const GRACE_MS = 1500;     // 막 건네는 중에는 터지지 않는다
+        const GRACE_CAP = 6000;    // 그래도 이보다 더 미루지는 않는다
+        const MAX_PEOPLE = 30;
+        const MAX_NAME = 12;
+
+        const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
+
+        // 두 명이면 지목할 사람이 뻔하고, '한 판에 하나'는 답이 여럿인 제시어만 된다
+        function usablePacks(picked, people, same) {
+            const keys = Object.keys(PACKS).filter((k) => picked.includes(k) && !(k === 'people' && people < 3) && !(same && (k === 'people' || k === 'doing')));
+            return keys.length ? keys : ['thing'];
+        }
+
+        // seen은 오래된 것부터 쌓인 기록이다. 고른 묶음을 다 쓰기 전에는 같은 제시어를 내지 않고, 다 쓰면 오래된 절반만 푼다.
+        function drawPrompt(keys, seen, rnd = Math.random) {
+            const used = new Set(seen);
+            const left = () => keys.map((k) => ({ k, list: PACKS[k].list.filter((t) => !used.has(hash(t))) })).filter((p) => p.list.length);
+            let pools = left();
+            if (!pools.length) {
+                const mine = new Set(keys.flatMap((k) => PACKS[k].list.map(hash)));
+                const old = seen.filter((h) => mine.has(h));
+                const free = new Set(old.slice(0, Math.ceil(old.length / 2)));
+                seen = seen.filter((h) => !free.has(h));
+                free.forEach((h) => used.delete(h));
+                pools = left();
+            }
+            let r = rnd() * pools.reduce((s, p) => s + PACKS[p.k].weight, 0);
+            const pool = pools.find((p) => (r -= PACKS[p.k].weight) < 0) || pools[pools.length - 1];
+            const text = pool.list[Math.floor(rnd() * pool.list.length)];
+            return { prompt: { pack: pool.k, text }, seen: [...seen, hash(text)] };
+        }
+
+        const newFuse = (key, rnd = Math.random) => { const [a, b] = FUSES[key]; return (a + rnd() * (b - a)) * 1000; };
+
+        // 째깍 간격과 폭탄 표정은 '흐른 시간'과 '가장 늦게 터지는 시간'으로만 정한다.
+        // 진짜 터질 시간을 쓰면 소리만 듣고도 언제 터질지 알 수 있다.
+        const heatOf = (elapsed, key) => Math.min(1, elapsed / (FUSES[key][1] * 1000));
+        const tickGap = (heat) => Math.round(1000 - 780 * Math.pow(heat, 0.8));
+
+        const blows = (r) => r.elapsed >= r.fuse && (r.elapsed - r.turnAt >= GRACE_MS || r.elapsed >= r.fuse + GRACE_CAP);
+
+        const newRound = (holder, prompt, fuse) => ({ elapsed: 0, fuse, holder, prompt, prev: null, turnAt: 0, swapped: [], passes: [], holds: [] });
+
+        function moveTo(r, to, prompt, prev) {
+            const spent = r.elapsed - r.turnAt;
+            const holds = [...r.holds];
+            holds[r.holder] = (holds[r.holder] || 0) + spent;
+            return { ...r, holder: to, prompt, prev, turnAt: r.elapsed, holds };
+        }
+
+        function pass(r, count, prompt) {
+            const passes = [...r.passes];
+            passes[r.holder] = (passes[r.holder] || 0) + 1;
+            return { ...moveTo(r, (r.holder + 1) % count, prompt, { holder: r.holder, prompt: r.prompt }), passes };
+        }
+
+        function toss(r, to, prompt) {
+            if (to === r.holder) return r;
+            const passes = [...r.passes];
+            passes[r.holder] = (passes[r.holder] || 0) + 1;
+            return { ...moveTo(r, to, prompt, null), passes };
+        }
+
+        const canObject = (r) => !!r.prev && r.elapsed - r.turnAt <= OBJECT_MS;
+
+        function sendBack(r) {
+            if (!canObject(r)) return r;
+            const passes = [...r.passes];
+            passes[r.prev.holder]--;
+            return { ...moveTo(r, r.prev.holder, r.prev.prompt, null), passes };
+        }
+
+        const canSwap = (r) => !r.swapped.includes(r.holder);
+        const swap = (r, prompt) => canSwap(r) ? { ...r, prompt, prev: null, swapped: [...r.swapped, r.holder] } : r;
+
+        // 목숨은 터진 사람만 준다. 누구든 먼저 다 잃으면 그 사람이 벌칙이고 게임이 끝난다 (중간에 빠져서 구경하는 사람이 없다).
+        const newGame = (names, lives, first = 0) => ({ names, lives: names.map(() => lives), full: lives, passes: names.map(() => 0), holds: names.map(() => 0), rounds: 0, next: first, last: null });
+
+        function blow(g, r) {
+            const end = moveTo(r, r.holder, r.prompt, null);
+            return {
+                ...g,
+                lives: g.lives.map((n, i) => i === r.holder ? n - 1 : n),
+                passes: g.passes.map((n, i) => n + (end.passes[i] || 0)),
+                holds: g.holds.map((n, i) => n + (end.holds[i] || 0)),
+                rounds: g.rounds + 1, next: r.holder, last: r.holder,
+            };
+        }
+
+        // 폰은 넘겼는데 화면을 안 눌렀을 때: 목숨을 잃는 사람을 바꾼다
+        const blame = (g, who) => who === g.last ? g : { ...g, lives: g.lives.map((n, i) => n + (i === g.last ? 1 : 0) - (i === who ? 1 : 0)), last: who, next: who };
+        const isOver = (g) => g.last !== null && g.lives[g.last] <= 0;
+
+        function namesOf(list, count) {
+            if (!list.length) return Array.from({ length: count }, (_, i) => `${i + 1}번`);
+            const seen = {};
+            return list.slice(0, MAX_PEOPLE).map((raw) => {
+                const n = [...raw].slice(0, MAX_NAME).join('');
+                seen[n] = (seen[n] || 0) + 1;
+                return seen[n] > 1 ? `${n} ${seen[n]}` : n;
+            });
+        }
+
+        // 망가진 저장본으로 화면이 멈추지 않게 모양을 확인하고 쓴다
+        function validGame(g) {
+            const nums = (a, max) => Array.isArray(a) && a.length === g.names.length && a.every((n) => Number.isFinite(n) && n >= 0 && n <= max);
+            return !!g && Array.isArray(g.names) && g.names.length >= 2 && g.names.length <= MAX_PEOPLE && g.names.every((n) => typeof n === 'string' && n)
+                && [1, 2, 3].includes(g.full) && nums(g.lives, g.full) && nums(g.passes, 1e6) && nums(g.holds, 1e9)
+                && Number.isInteger(g.rounds) && g.rounds >= 0 && Number.isInteger(g.next) && g.next >= 0 && g.next < g.names.length
+                && (g.last === null || g.last === g.next);
+        }
+        // ── 폭탄 규칙 끝 ──
+
+        // ── 화면 ──
+        const $ = (id) => document.getElementById(id);
+        const el = (tag, cls, text) => {
+            const n = document.createElement(tag);
+            if (cls) n.className = cls;
+            if (text !== undefined) n.textContent = text;
+            if (tag === 'button') n.type = 'button';
+            return n;
+        };
+        const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+        const save = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* 저장이 안 돼도 게임은 된다 */ } };
+
+        const CFG = 'bomb:cfg', SEEN = 'bomb:seen', GAME = 'bomb:game:v1', KEEP_MS = 6 * 3600e3;
+        const cfg = { count: 4, packs: Object.keys(PACKS), same: false, fuse: 'normal', lives: 2, penalties: '', mute: false };
+        {
+            const c = load(CFG) || {};
+            if (Number.isInteger(c.count) && c.count >= 2 && c.count <= MAX_PEOPLE) cfg.count = c.count;
+            if (Array.isArray(c.packs)) { const p = Object.keys(PACKS).filter((k) => c.packs.includes(k)); if (p.length) cfg.packs = p; }
+            if (Object.hasOwn(FUSES, c.fuse)) cfg.fuse = c.fuse;
+            if ([1, 2, 3].includes(c.lives)) cfg.lives = c.lives;
+            if (typeof c.penalties === 'string') cfg.penalties = c.penalties.slice(0, 3000);
+            cfg.same = c.same === true;
+            cfg.mute = c.mute === true;
+        }
+        const keep = () => save(CFG, cfg);
+        const seenList = load(SEEN);
+        let seen = Array.isArray(seenList) ? seenList.filter((s) => typeof s === 'string').slice(-2000) : [];
+
+        const people = () => Roster.parse($('people').value).slice(0, MAX_PEOPLE);
+        const headCount = () => people().length || cfg.count;
+
+        function seg(id, items, now, pick) {
+            const box = $(id);
+            const focus = [...box.children].indexOf(document.activeElement);
+            box.replaceChildren(...items.map(([value, label, small]) => {
+                const b = el('button', '', label);
+                if (small) b.append(el('small', '', small));
+                b.setAttribute('aria-pressed', String(value === now));
+                b.onclick = () => { pick(value); keep(); drawSetup(); };
+                return b;
+            }));
+            if (focus >= 0) box.children[focus].focus();
+        }
+
+        function drawSetup() {
+            const names = people(), all = Roster.parse($('people').value).length;
+            $('count').hidden = names.length > 0;
+            $('countText').textContent = `${cfg.count}명`;
+            $('less').disabled = cfg.count <= 2;
+            $('more').disabled = cfg.count >= MAX_PEOPLE;
+            $('peopleHint').textContent = !names.length ? '1번, 2번, 3번으로 불러요. 이름을 적으면 지목할 때 더 재미있어요.'
+                : names.length === 1 ? '한 명 더 적어 주세요.'
+                    : all > MAX_PEOPLE ? `${MAX_PEOPLE}명까지만 할 수 있어요. 뒤에 적은 ${all - MAX_PEOPLE}명은 빠져요.`
+                        : `${names.length}명. 적은 순서대로 폭탄이 돌아가요.`;
+
+            seg('same', [[false, '넘길 때마다 새로'], [true, '한 폭탄에 하나']], cfg.same, (v) => { cfg.same = v; });
+            $('sameHint').textContent = cfg.same
+                ? '터질 때까지 같은 제시어로 돌아요. 앞에서 나온 답을 또 말하면 “그건 아니지!”'
+                : '차례마다 제시어가 바뀌어요.';
+
+            const usable = usablePacks(cfg.packs, headCount(), cfg.same);
+            const box = $('packs'), focus = [...box.children].indexOf(document.activeElement);
+            box.replaceChildren(...Object.entries(PACKS).map(([k, p]) => {
+                const off = (k === 'people' && headCount() < 3) || (cfg.same && (k === 'people' || k === 'doing'));
+                const b = el('button'), t = el('span', '', p.name);
+                t.append(el('small', '', !off ? p.about : cfg.same ? '넘길 때마다 새로 나올 때만 쓸 수 있어요' : '세 명부터 할 수 있어요'));
+                b.append(el('i', '', '✓'), t);
+                b.setAttribute('aria-pressed', String(!off && usable.includes(k)));
+                b.disabled = off;
+                b.onclick = () => {
+                    const on = usable.includes(k);
+                    if (on && usable.length === 1) return gameAlert('제시어는 한 가지 이상 있어야 해요.');
+                    cfg.packs = on ? cfg.packs.filter((x) => x !== k) : [...new Set([...cfg.packs, ...usable, k])];
+                    keep(); drawSetup();
+                };
+                return b;
+            }));
+            if (focus >= 0) box.children[focus].focus();
+
+            const range = (k) => `${FUSES[k][0]}~${FUSES[k][1]}초`;
+            seg('fuse', [['short', '짧게', range('short')], ['normal', '보통', range('normal')], ['long', '길게', range('long')]], cfg.fuse, (v) => { cfg.fuse = v; });
+            seg('lives', [[1, '1개'], [2, '2개'], [3, '3개']], cfg.lives, (v) => { cfg.lives = v; });
+            $('livesHint').textContent = cfg.lives === 1 ? '한 번 터지면 바로 벌칙이에요.' : `누군가 ${cfg.lives}번 터질 때까지 계속해요. 중간에 빠지는 사람은 없어요.`;
+        }
+
+        // ── 소리·진동 ──
+        let audio = null, noise = null;
+        function wakeAudio() {
+            try {
+                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state !== 'running') audio.resume().catch(() => { /* 다음에 누를 때 다시 */ });
+            } catch { /* 소리가 없는 기기 */ }
+        }
+        const buzz = (p) => { try { if ('vibrate' in navigator) navigator.vibrate(p); } catch { /* 진동이 없는 기기 */ } };
+
+        function tone(type, from, to, at, len, vol) {
+            const t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(from, t);
+            o.frequency.exponentialRampToValueAtTime(to, t + len);
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+            o.connect(g).connect(audio.destination);
+            o.start(t); o.stop(t + len);
+        }
+
+        function hiss(len, from, to, vol) {
+            if (!noise) {
+                noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+                const d = noise.getChannelData(0);
+                for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            }
+            const t = audio.currentTime, s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+            s.buffer = noise;
+            f.type = 'lowpass';
+            f.frequency.setValueAtTime(from, t);
+            f.frequency.exponentialRampToValueAtTime(to, t + len);
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+            s.connect(f).connect(g).connect(audio.destination);
+            s.start(t); s.stop(t + len);
+        }
+
+        function sound(kind) {
+            if (cfg.mute || !audio || audio.state !== 'running') return;
+            if (kind === 'tick') tone('square', 1900, 1100, 0, 0.035, 0.16);
+            if (kind === 'tock') tone('square', 1300, 800, 0, 0.035, 0.16);
+            if (kind === 'pass') tone('sine', 520, 980, 0, 0.13, 0.22);
+            if (kind === 'back') { tone('sawtooth', 240, 150, 0, 0.16, 0.16); tone('sawtooth', 200, 120, 0.18, 0.22, 0.16); }
+            if (kind === 'swap') tone('triangle', 700, 500, 0, 0.12, 0.2);
+            if (kind === 'boom') { hiss(1.6, 5000, 90, 0.6); tone('sine', 150, 32, 0, 1.1, 0.45); }
+            if (kind === 'pick') tone('triangle', 900, 900, 0, 0.05, 0.16);
+        }
+
+        let wake = null;
+        async function stayOn(on) {
+            try {
+                if (!on) { const w = wake; wake = null; await w?.release(); }
+                else if (!wake && navigator.wakeLock) {
+                    wake = await navigator.wakeLock.request('screen');
+                    wake.addEventListener('release', () => { wake = null; });
+                }
+            } catch { /* 화면이 꺼질 수 있을 뿐이다 */ }
+        }
+
+        // ── 진행 ──
+        const BOMB = `<svg viewBox="0 0 200 200" aria-hidden="true">
+            <path d="M118 52C126 26 150 22 160 34" fill="none" stroke="#c9b18a" stroke-width="7" stroke-linecap="round"/>
+            <g class="spark"><path d="M164 10l5 15 15-4-9 13 12 10-16 1 1 16-12-11-12 10 3-16-15-3 14-8-7-14 15 5z" fill="#ffb020"/><circle cx="164" cy="37" r="8" fill="#fff4c4"/></g>
+            <rect class="cap" x="92" y="46" width="40" height="22" rx="6" transform="rotate(14 112 57)"/>
+            <circle class="body" cx="96" cy="122" r="68"/><circle class="red" cx="96" cy="122" r="68" opacity="0"/><circle class="rim" cx="96" cy="122" r="68"/>
+            <path d="M50 104c5-17 16-27 32-31" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="8" stroke-linecap="round"/>
+            <g class="face f0" fill="#fff"><circle cx="74" cy="118" r="8"/><circle cx="118" cy="118" r="8"/><path d="M80 142q16 13 32 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></g>
+            <g class="face f1" fill="#fff"><circle cx="74" cy="118" r="11"/><circle cx="118" cy="118" r="11"/><g fill="#141a2a"><circle cx="74" cy="118" r="5"/><circle cx="118" cy="118" r="5"/></g><path d="M80 148h32" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M146 92q11 15 0 19-11-4 0-19z" fill="#8fd3ff"/></g>
+            <g class="face f2" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M64 106l20 11-20 11M128 106l-20 11 20 11"/><ellipse cx="96" cy="152" rx="15" ry="12" fill="#fff"/><path d="M146 88q11 15 0 19-11-4 0-19zM44 90q-11 15 0 19 11-4 0-19z" fill="#8fd3ff" stroke="none"/></g>
+        </svg>`;
+
+        let game = null, round = null, mode = null, running = false, lastAt = 0, nextTick = 0, tickNo = 0, loop = 0;
+        let lockUntil = 0, penalty = '', spin = 0;
+        const room = $('room'), live = $('live');
+
+        const locked = () => performance.now() < lockUntil;
+        const lock = (ms) => { lockUntil = performance.now() + ms; };
+
+        function draw() {
+            const r = drawPrompt(usablePacks(mode.packs, game.names.length, mode.same), seen);
+            seen = r.seen;
+            save(SEEN, seen);
+            return r.prompt;
+        }
+
+        function openPlay() {
+            document.body.classList.add('playing');
+            $('setup').hidden = true;
+            $('play').hidden = false;
+            stayOn(true);
+        }
+
+        function begin() {
+            const names = people();
+            if (names.length === 1) { $('people').focus(); return gameAlert('두 명부터 할 수 있어요. 한 명 더 적어 주세요.'); }
+            if (names.length) roster.remember();
+            mode = { packs: [...cfg.packs], same: cfg.same, fuse: cfg.fuse };
+            game = newGame(namesOf(names, cfg.count), cfg.lives);
+            store();
+            openPlay();
+            drawReady();
+        }
+
+        const store = () => save(GAME, { game, mode, at: Date.now() });
+        const forget = () => { try { localStorage.removeItem(GAME); } catch { /* 무시 */ } };
+
+        function stored() {
+            const s = load(GAME);
+            if (!s || !validGame(s.game) || isOver(s.game) || !(Date.now() - s.at < KEEP_MS) || !Object.hasOwn(FUSES, s.mode?.fuse) || !Array.isArray(s.mode?.packs)) return null;
+            return { game: s.game, mode: { packs: s.mode.packs, same: s.mode.same === true, fuse: s.mode.fuse } };
+        }
+
+        function heat(v) {
+            $('glow').style.opacity = (v * 0.75).toFixed(3);
+            const b = room.querySelector('.bomb');
+            if (!b) return;
+            b.dataset.face = v < 0.3 ? 0 : v < 0.62 ? 1 : 2;
+            b.querySelector('.red').setAttribute('opacity', (v * 0.85).toFixed(2));
+        }
+
+        function bombBox() {
+            const b = el('div', 'bomb');
+            b.innerHTML = BOMB;   // 위에 적어 둔 그림뿐이고 이름은 들어가지 않는다
+            b.dataset.face = 0;
+            return b;
+        }
+
+        function bar(text) {
+            const box = el('div', 'bar');
+            const mute = el('button', 'icon', cfg.mute ? '🔇' : '🔊');
+            mute.setAttribute('aria-label', cfg.mute ? '소리 켜기' : '소리 끄기');
+            mute.onclick = () => {
+                cfg.mute = !cfg.mute;
+                keep();
+                wakeAudio();
+                mute.textContent = cfg.mute ? '🔇' : '🔊';
+                mute.setAttribute('aria-label', cfg.mute ? '소리 켜기' : '소리 끄기');
+            };
+            const stop = el('button', 'icon', running ? '⏸ 멈춤' : '메뉴');
+            stop.onclick = () => pause();
+            box.append(el('p', '', text), mute, stop);
+            return box;
+        }
+
+        function hearts(hit) {
+            const ul = el('ul', 'hearts');
+            ul.append(...game.names.map((name, i) => {
+                const li = el('li', i === hit ? 'hit' : '');
+                const h = el('i', '', '❤️'.repeat(game.lives[i]) + '🖤'.repeat(game.full - game.lives[i]));
+                h.setAttribute('role', 'img');
+                h.setAttribute('aria-label', `목숨 ${game.lives[i]}개`);
+                li.append(el('span', '', name), h);
+                return li;
+            }));
+            return ul;
+        }
+
+        // 폭탄을 켜기 전. 폰을 든 사람이 누른다
+        function drawReady() {
+            running = false;
+            heat(0);
+            $('play').classList.remove('boom');
+            const mid = el('div', 'center'), box = el('div'), foot = el('div', 'foot');
+            const b = bombBox();
+            b.style.height = '170px';
+            const who = el('p', 'who', game.names[game.next]);
+            who.append(el('small', '', '부터 시작해요'));
+            box.append(b, who, el('p', '', '폰을 들고 폭탄을 켜세요. 바로 제시어가 나와요.'));
+            if (game.full > 1) box.append(hearts(-1));
+            mid.append(box);
+            const go = el('button', 'go', '폭탄 켜기');
+            go.onclick = () => { if (!locked()) light(); };
+            foot.append(go);
+            if (!game.rounds) {
+                const first = el('button', 'link', '시작하는 사람 뽑기');
+                first.onclick = () => { game = { ...game, next: Math.floor(Math.random() * game.names.length) }; store(); drawReady(); room.querySelector('.link').focus(); };
+                foot.append(first);
+            }
+            room.replaceChildren(bar(`${game.rounds + 1}번째 폭탄`), mid, foot);
+            go.focus({ preventScroll: true });
+        }
+
+        function light() {
+            wakeAudio();
+            clearInterval(spin);
+            $('play').classList.remove('boom');
+            round = newRound(game.next, draw(), newFuse(mode.fuse));
+            running = true;
+            nextTick = 0; tickNo = 0;
+            lock(500);
+            drawTurn();
+            lastAt = performance.now();
+            clearInterval(loop);
+            loop = setInterval(step, 30);
+        }
+
+        function step() {
+            const now = performance.now(), dt = now - lastAt;
+            lastAt = now;
+            if (!running) return;
+            round.elapsed += Math.min(dt, 1000);
+            const h = heatOf(round.elapsed, mode.fuse);
+            if (blows(round)) return explode();
+            const obj = $('object');
+            if (obj && !obj.disabled && !canObject(round)) obj.disabled = true;
+            if (round.elapsed < nextTick) return;
+            const gap = tickGap(h);
+            nextTick = round.elapsed + gap;
+            sound(tickNo % 2 ? 'tock' : 'tick');
+            // 화면이 1초에 세 번 넘게 번쩍이면 위험할 수 있어서, 소리가 빨라지면 그림은 한 박자 걸러 뛴다
+            if (gap >= 340 || tickNo % 2 === 0) {
+                heat(h);
+                const b = room.querySelector('.bomb');
+                if (b) { b.classList.remove('beat'); void b.offsetWidth; b.classList.add('beat'); }
+                buzz(h > 0.6 ? 45 : 20);
+            }
+            tickNo++;
+        }
+
+        function drawTurn() {
+            const { holder, prompt } = round, n = game.names.length, toss_ = prompt.pack === 'people';
+            const next = (holder + 1) % n;
+            const hand = el(toss_ ? 'div' : 'button', `hand${toss_ ? ' people' : ''}`);
+            const who = el('div', 'who', game.names[holder]);
+            const ask = el('div', 'ask', toss_ ? `우리 중 ${prompt.text}` : prompt.text);
+            hand.append(bombBox(), who, ask);
+            if (toss_) {
+                hand.append(el('div', 'do', '누구일까요? 누르면 폭탄이 날아가요'));
+                const names = el('div', 'names');
+                game.names.forEach((name, i) => {
+                    if (i === holder) return;
+                    const b = el('button', '', name);
+                    b.onclick = () => act(() => toss(round, i, mode.same ? prompt : draw()), 'pass');
+                    names.append(b);
+                });
+                hand.append(names);
+            } else {
+                hand.append(el('div', 'do', prompt.pack === 'doing' ? '했으면 눌러서 넘기기' : '말했으면 눌러서 넘기기'));
+                hand.onclick = () => act(() => pass(round, n, mode.same ? prompt : draw()), 'pass');
+            }
+
+            const two = el('div', 'two');
+            const obj = el('button', '', '✋ 그건 아니지!');
+            obj.id = 'object';
+            obj.disabled = !canObject(round);
+            obj.onclick = () => { if (canObject(round)) act(() => sendBack(round), 'back'); };
+            const sw = el('button', '', canSwap(round) ? '다른 제시어' : '바꾸기 끝');
+            sw.disabled = !canSwap(round);
+            sw.onclick = () => act(() => swap(round, draw()), 'swap');
+            two.append(obj, sw);
+
+            room.replaceChildren(bar(toss_ ? '지목한 사람에게 가요' : `다음은 ${game.names[next]}`), hand, two);
+            heat(heatOf(round.elapsed, mode.fuse));
+            live.textContent = `${game.names[holder]}. ${ask.textContent}`;
+            (toss_ ? hand.querySelector('.names button') : hand).focus({ preventScroll: true });
+        }
+
+        // 폰을 건네다 손가락이 한 번 더 닿아도 다음 사람 차례가 날아가지 않게 잠깐 막는다
+        function act(change, snd) {
+            if (!running || locked()) return;
+            wakeAudio();
+            round = change();
+            lock(600);
+            sound(snd);
+            buzz(30);
+            drawTurn();
+        }
+
+        function explode() {
+            running = false;
+            clearInterval(loop);
+            game = blow(game, round);
+            if (isOver(game)) { forget(); markGameCompleted('tick-tock'); } else store();
+            sound('boom');
+            buzz([400, 60, 250, 60, 600]);
+            penalty = '';
+            lock(1200);
+            $('play').classList.add('boom');
+            drawBoom(true);
+        }
+
+        const secs = (ms) => `${Math.round(ms / 1000)}초`;
+
+        function drawBoom(fresh) {
+            const over = isOver(game), who = game.names[game.last], lost = game.lives[game.last];
+            $('glow').style.opacity = 1;
+            const mid = el('div', 'center'), box = el('div'), foot = el('div', 'foot');
+            const name = el('p', 'who', who);
+            box.append(el('div', fresh === true ? 'bang new' : 'bang', '펑!'), name);
+            if (over) {
+                name.append(el('small', '', ' 벌칙!'));
+                if (penalty) box.append(el('p', 'penalty', penalty));
+            } else box.append(el('p', '', `목숨 하나를 잃었어요. ${lost}개 남았어요.`));
+            if (game.full > 1) box.append(hearts(game.last));
+            if (over && game.full > 1) {
+                const top = game.holds.indexOf(Math.max(...game.holds)), fast = game.passes.indexOf(Math.max(...game.passes));
+                const p = el('p', '', `제일 오래 들고 있던 사람 ${game.names[top]} (${secs(game.holds[top])})`);
+                p.append(el('br'), `제일 많이 넘긴 사람 ${game.names[fast]} (${game.passes[fast]}번)`);
+                box.append(p);
+            }
+            mid.append(box);
+
+            const guard = (f) => () => { if (!locked()) f(); };
+            const go = el('button', 'go', over ? (penalty ? '한 판 더' : '벌칙 뽑기') : `다음 폭탄 켜기`);
+            go.onclick = guard(!over ? light : penalty ? again : drawPenalty);
+            foot.append(go);
+            if (over) {
+                const b = el('button', 'ghost', penalty ? '벌칙 다시 뽑기' : '벌칙 없이 한 판 더');
+                b.onclick = guard(penalty ? drawPenalty : again);
+                foot.append(b);
+            }
+            const wrong = el('button', 'link', '다른 사람이 들고 있었어요');
+            wrong.onclick = guard(askHolder);
+            foot.append(wrong);
+            room.replaceChildren(bar(`${game.rounds}번째 폭탄`), mid, foot);
+            live.textContent = `펑! ${who}${over ? ' 벌칙' : ''}`;
+            go.focus({ preventScroll: true });
+        }
+
+        // 폰은 이미 건넸는데 화면을 안 눌렀을 때 바로잡는다
+        function askHolder() {
+            const mid = el('div', 'center'), box = el('div'), names = el('div', 'names');
+            names.style.maxHeight = 'none';
+            game.names.forEach((name, i) => {
+                const b = el('button', '', name);
+                b.onclick = () => {
+                    const over = isOver(game);
+                    game = blame(game, i);
+                    if (over !== isOver(game)) penalty = '';
+                    if (isOver(game)) forget(); else store();
+                    drawBoom();
+                };
+                names.append(b);
+            });
+            box.append(el('p', 'who', '누가 들고 있었어요?'), names);
+            mid.append(box);
+            const foot = el('div', 'foot'), no = el('button', 'ghost', '돌아가기');
+            no.onclick = () => drawBoom();
+            foot.append(no);
+            room.replaceChildren(bar(`${game.rounds}번째 폭탄`), mid, foot);
+            names.firstChild.focus({ preventScroll: true });
+        }
+
+        function drawPenalty() {
+            const own = cfg.penalties.split('\n').map((s) => s.trim().slice(0, 60)).filter(Boolean);
+            const list = own.length ? own : PENALTIES;
+            const rest = list.filter((p) => p !== penalty);
+            const pickOne = () => (rest.length ? rest : list)[Math.floor(Math.random() * (rest.length || list.length))];
+            wakeAudio();
+            let left = 12;
+            clearInterval(spin);
+            lock(1300);
+            const show = () => {
+                penalty = pickOne();
+                sound('pick');
+                drawBoom();
+                if (--left <= 0) { clearInterval(spin); buzz(120); live.textContent = `벌칙은 ${penalty}`; }
+            };
+            show();
+            spin = setInterval(show, 95);
+        }
+
+        function again() {
+            clearInterval(spin);
+            game = newGame(game.names, game.full, game.last ?? 0);
+            store();
+            drawReady();
+        }
+
+        // ── 멈춤 ──
+        let wasRunning = false;
+        function pause() {
+            if (!$('pause').hidden) return;
+            wasRunning = running;
+            running = false;
+            $('pause').querySelector('p').textContent = wasRunning ? '폭탄 시간도 같이 멈춰 있어요.' : '설정으로 돌아가도 이어서 할 수 있어요.';
+            $('pause').hidden = false;
+            room.inert = true;
+            $('goOn').focus();
+        }
+
+        function resume() {
+            $('pause').hidden = true;
+            room.inert = false;
+            wakeAudio();
+            stayOn(true);
+            lastAt = performance.now();
+            lock(300);
+            running = wasRunning;
+        }
+
+        function quit() {
+            clearInterval(loop);
+            clearInterval(spin);
+            running = false;
+            $('pause').hidden = true;
+            room.inert = false;
+            room.replaceChildren();
+            $('play').classList.remove('boom');
+            $('play').hidden = true;
+            $('setup').hidden = false;
+            document.body.classList.remove('playing');
+            live.textContent = '';
+            stayOn(false);
+            drawResume();
+            drawSetup();
+            scrollTo(0, 0);
+        }
+
+        function drawResume() {
+            const s = stored();
+            $('resume').hidden = !s;
+            if (!s) return;
+            const n = s.game.names;
+            $('resumeText').textContent = `하던 게임이 있어요. ${n[0]} 외 ${n.length - 1}명, ${s.game.rounds + 1}번째 폭탄`;
+            $('resumeGo').onclick = () => { ({ game, mode } = s); openPlay(); drawReady(); };
+        }
+
+        $('goOn').onclick = resume;
+        $('quit').onclick = quit;
+        $('help').onclick = () => document.querySelector('.rules-fab').click();
+        document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || $('play').hidden || document.querySelector('.rules-overlay:not([hidden])')) return;
+            if ($('pause').hidden) pause(); else resume();
+        });
+
+        $('less').onclick = () => { cfg.count = Math.max(2, cfg.count - 1); keep(); drawSetup(); };
+        $('more').onclick = () => { cfg.count = Math.min(MAX_PEOPLE, cfg.count + 1); keep(); drawSetup(); };
+        $('penalties').value = cfg.penalties;
+        $('penalties').addEventListener('input', () => { cfg.penalties = $('penalties').value.slice(0, 3000); keep(); });
+        $('start').onclick = begin;
+
+        const roster = Roster.attach({ input: $('people') });
+        $('people').addEventListener('input', drawSetup);
+        drawResume();
+        drawSetup();
+    </script>
 </body>
+
 </html>
