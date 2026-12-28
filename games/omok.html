@@ -5,289 +5,765 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>오목 - 미니게임 천국</title>
-    <meta name="description" content="5개를 먼저 연결하세요">
+    <meta name="description" content="컴퓨터와 세 단계로 겨루거나 폰 하나로 둘이 두는 오목. 미리 보고 두기, 흑 3-3 금지, 끝난 판 다시 보기까지 돼요.">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
     <style>
-        #omok-board {
-            display: grid;
-            grid-template-columns: repeat(15, 1fr);
-            gap: 2px;
-            background: var(--bg-secondary);
-            padding: 1rem;
-            border-radius: 12px;
-            max-width: 600px;
-            margin: 0 auto;
-            aspect-ratio: 1;
-        }
+        :root { --wood: #e6bd76; --wood-line: #6b4a1e; --go: #7a4a12; }
+        .game-container { max-width: 600px; }
+        [hidden] { display: none !important; }
 
-        .cell {
-            aspect-ratio: 1;
-            background: linear-gradient(135deg, var(--surface-2), var(--surface-2));
-            border: 1px solid rgba(99, 102, 241, 0.3);
-            border-radius: 4px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: clamp(1rem, 3vw, 1.5rem);
-            transition: all 0.2s ease;
-            position: relative;
-        }
+        .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1.1rem; margin-bottom: 0.9rem; }
+        .card h2 { font-size: 1.05rem; margin-bottom: 0.7rem; }
+        .card h3 { font-size: 0.95rem; margin: 1.1rem 0 0.45rem; }
+        .hint { margin-top: 0.5rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; word-break: keep-all; }
 
-        .cell:hover:not(.occupied) {
-            background: linear-gradient(135deg, var(--surface-3), var(--surface-3));
-            border-color: var(--accent-primary);
-            transform: scale(1.05);
-        }
+        .seg { display: flex; gap: 0.4rem; }
+        .seg button, .plain, .go { min-height: 48px; border-radius: var(--r-md); font: 700 1rem/1.25 var(--font); cursor: pointer; word-break: keep-all; }
+        .seg button { flex: 1; min-width: 0; padding: 0.2rem; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); }
+        .seg button[aria-pressed="true"] { background: var(--go); border-color: var(--go); color: #fff; }
+        .plain { padding: 0 0.6rem; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); }
+        .go { min-height: 54px; padding: 0 1rem; border: 0; background: var(--go); color: #fff; font-weight: 800; font-size: 1.1rem; }
+        .go:disabled, .plain:disabled { opacity: 0.42; cursor: default; }
+        .wide { width: 100%; }
+        button:focus-visible, .board:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-        .cell.occupied {
-            cursor: not-allowed;
-        }
+        /* ── 두는 화면 ── */
+        body.playing { padding: 0.6rem 8px calc(0.8rem + env(safe-area-inset-bottom)); }
+        body.playing .game-header, body.playing > .rules-fab { display: none; }
+        #play { max-width: min(600px, calc(100dvh - 310px)); margin: 0 auto; }
+        @media (max-width: 700px) { #play { max-width: 600px; } }
+        .bar { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.6rem; }
+        .bar .back-button { margin: 0 auto 0 0; padding: 0.55rem 0.9rem; white-space: nowrap; }
+        .icon { min-width: 44px; height: 44px; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: 700 0.95rem var(--font); white-space: nowrap; cursor: pointer; }
 
-        .cell.black {
-            background: radial-gradient(circle, #1a1a1a, #000);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-        }
+        .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; }
+        .side { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.45rem 0.7rem; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+        .side.turn { border-color: var(--go); box-shadow: 0 0 0 2px #f3d9ab; }
+        .side i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #6a6f7c, #14161c 62%); }
+        .side.white i { background: radial-gradient(circle at 34% 30%, #fff, #e9e6de 70%); border: 1.5px solid #5b5648; }
+        .side span { flex: 1; min-width: 0; font-weight: 800; line-height: 1.2; }
+        .side small { display: block; font-weight: 500; font-size: 0.82rem; color: var(--text-2); }
+        .side b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 
-        .cell.white {
-            background: radial-gradient(circle, #ffffff, #e0e0e0);
-            box-shadow: 0 2px 8px rgba(20, 26, 42, 0.1);
-        }
-
-        .cell.winning {
-            animation: pulse 0.6s ease-in-out infinite;
-        }
-
-        @keyframes pulse {
-
-            0%,
-            100% {
-                transform: scale(1);
-            }
-
-            50% {
-                transform: scale(1.1);
-            }
-        }
-
-        .current-player {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 1rem;
-            background: var(--bg-card);
-            border-radius: 8px;
-            font-weight: 600;
-        }
-
-        .player-indicator {
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            border: 2px solid var(--border-color);
-        }
-
-        .player-indicator.black {
-            background: radial-gradient(circle, #1a1a1a, #000);
-        }
-
-        .player-indicator.white {
-            background: radial-gradient(circle, #ffffff, #e0e0e0);
-        }
+        .board { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--wood); box-shadow: var(--shadow-md); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+        .say { min-height: 2.9em; display: flex; align-items: center; justify-content: center; margin: 0.35rem 0; font-weight: 700; line-height: 1.4; text-align: center; word-break: keep-all; }
+        .say.end { font-size: 1.15rem; color: var(--go); }
+        .acts { display: grid; grid-template-columns: 1fr 1.7fr; gap: 0.5rem; }
+        .nav { display: grid; grid-template-columns: repeat(2, 1fr) 1.5fr repeat(2, 1fr); gap: 0.35rem; align-items: center; margin-bottom: 0.5rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .last { animation: drop 0.16s ease-out; transform-box: fill-box; transform-origin: center; }
+        @keyframes drop { from { transform: scale(1.35); opacity: 0.4; } }
+        @media (prefers-reduced-motion: reduce) { .last { animation: none; } }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
 </head>
 
 <body>
     <div class="game-container">
-        <div class="game-header">
-            <a href="../index.html" class="back-button">← 메인으로</a>
-            <h1 class="game-title">⚫⚪ 오목</h1>
-            <p class="game-description">5개를 먼저 연결하면 승리!</p>
-        </div>
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">오목</h1>
+            <p class="game-description">컴퓨터와 한 판, 아니면 폰 하나로 둘이서</p>
+        </header>
 
-        <div class="status-bar">
-            <div class="status-item">
-                <span class="status-label">현재 차례</span>
-                <div class="current-player">
-                    <div class="player-indicator black" id="player-indicator"></div>
-                    <span id="current-player-text">흑돌</span>
+        <main id="setup" hidden>
+            <section class="card">
+                <h2>누구와 둘까요?</h2>
+                <div class="seg" id="vs" role="group" aria-label="상대"></div>
+                <div id="aiBox">
+                    <h3>컴퓨터 실력</h3>
+                    <div class="seg" id="level" role="group" aria-label="컴퓨터 실력"></div>
+                    <p class="hint" id="levelHint"></p>
+                    <h3>누가 먼저 둘까요?</h3>
+                    <div class="seg" id="first" role="group" aria-label="먼저 두는 사람"></div>
                 </div>
-            </div>
-            <div class="status-item">
-                <span class="status-label">수</span>
-                <div class="status-value" id="move-count">0</div>
-            </div>
-        </div>
+                <p class="hint" id="twoHint">먼저 두는 쪽이 유리해서, 한 판 끝날 때마다 흑을 바꿔요.</p>
+            </section>
+            <section class="card">
+                <h2>규칙</h2>
+                <div class="seg" id="ban" role="group" aria-label="규칙"></div>
+                <p class="hint" id="banHint"></p>
+            </section>
+            <div class="start-sticky"><button type="button" class="go wide" id="start">시작하기</button></div>
+        </main>
 
-        <div class="game-board">
-            <div id="omok-board"></div>
-        </div>
-
-        <div class="controls">
-            <button class="button" onclick="resetGame()">새 게임</button>
-            <button class="button button-secondary" onclick="undoMove()">무르기</button>
-        </div>
+        <main id="play" hidden>
+            <div class="bar">
+                <a href="../index.html" class="back-button">← 메인</a>
+                <button type="button" class="icon" id="sound" aria-label="소리 끄기">🔊</button>
+                <button type="button" class="icon" id="help" aria-label="게임 규칙 보기">?</button>
+                <button type="button" class="icon" id="menu">새 판</button>
+            </div>
+            <div class="sides" id="sides"></div>
+            <svg class="board" id="board" viewBox="0 0 300 300" tabindex="0" role="application" aria-label="오목판. 화살표로 자리를 옮기고 엔터로 둬요"></svg>
+            <p class="say" id="say" aria-live="polite"></p>
+            <div id="acts"></div>
+        </main>
     </div>
 
-    <script>
-        const BOARD_SIZE = 15;
-        let board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
-        let currentPlayer = 1; // 1: black, 2: white
-        let moveHistory = [];
-        let undoUsedThisTurn = false;
-        let gameResult = '';
-        let gameOver = false;
-
-        function initBoard() {
-            const boardElement = document.getElementById('omok-board');
-            boardElement.innerHTML = '';
-
-            for (let i = 0; i < BOARD_SIZE; i++) {
-                for (let j = 0; j < BOARD_SIZE; j++) {
-                    const cell = document.createElement('div');
-                    cell.className = 'cell';
-                    cell.dataset.row = i;
-                    cell.dataset.col = j;
-                    cell.onclick = () => makeMove(i, j);
-                    boardElement.appendChild(cell);
-                }
-            }
-        }
-
-        function makeMove(row, col) {
-            if (gameOver || board[row][col] !== 0) return;
-
-            board[row][col] = currentPlayer;
-            moveHistory.push({ row, col, player: currentPlayer });
-            undoUsedThisTurn = false;
-
-            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
-            cell.classList.add('occupied', currentPlayer === 1 ? 'black' : 'white');
-
-            if (checkWin(row, col)) {
-                gameOver = true;
-                const winner = currentPlayer === 1 ? '흑돌' : '백돌';
-                gameResult = `${winner} 승리`;
-                updateUI();
-                setTimeout(() => gameAlert(`🎉 ${winner} 승리!`), 100);
-                return;
-            }
-
-            if (moveHistory.length === BOARD_SIZE * BOARD_SIZE) {
-                gameOver = true;
-                gameResult = '무승부';
-                updateUI();
-                setTimeout(() => gameAlert('무승부입니다! 판이 모두 찼습니다.'), 100);
-                return;
-            }
-
-            currentPlayer = currentPlayer === 1 ? 2 : 1;
-            updateUI();
-        }
-
-        function checkWin(row, col) {
-            const directions = [
-                [[0, 1], [0, -1]],   // horizontal
-                [[1, 0], [-1, 0]],   // vertical
-                [[1, 1], [-1, -1]],  // diagonal \
-                [[1, -1], [-1, 1]]   // diagonal /
-            ];
-
-            for (const [dir1, dir2] of directions) {
-                let count = 1;
-                const winningCells = [[row, col]];
-
-                // Check in both directions
-                for (const [dr, dc] of [dir1, dir2]) {
-                    let r = row + dr;
-                    let c = col + dc;
-
-                    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE &&
-                        board[r][c] === currentPlayer) {
-                        count++;
-                        winningCells.push([r, c]);
-                        r += dr;
-                        c += dc;
-                    }
-                }
-
-                if (count >= 5) {
-                    // Highlight winning cells
-                    winningCells.forEach(([r, c]) => {
-                        const cell = document.querySelector(`[data-row="${r}"][data-col="${c}"]`);
-                        cell.classList.add('winning');
-                    });
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        function undoMove() {
-            if (moveHistory.length === 0 || gameOver) return;
-            // 연속 무르기를 막는다. 핫시트라 제한이 없으면 한쪽이 상대 수까지
-            // 계속 되돌릴 수 있어 대국이 성립하지 않는다.
-            if (undoUsedThisTurn) {
-                gameAlert('한 차례에 한 번만 무를 수 있습니다.');
-                return;
-            }
-            undoUsedThisTurn = true;
-
-            const lastMove = moveHistory.pop();
-            board[lastMove.row][lastMove.col] = 0;
-
-            const cell = document.querySelector(`[data-row="${lastMove.row}"][data-col="${lastMove.col}"]`);
-            cell.classList.remove('occupied', 'black', 'white');
-
-            currentPlayer = lastMove.player;
-            updateUI();
-        }
-
-        function resetGame() {
-            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
-            currentPlayer = 1;
-            moveHistory = [];
-            undoUsedThisTurn = false;
-            gameResult = '';
-            gameOver = false;
-            initBoard();
-            updateUI();
-        }
-
-        function updateUI() {
-            document.getElementById('move-count').textContent = moveHistory.length;
-            document.getElementById('current-player-text').textContent =
-                gameResult || (currentPlayer === 1 ? '흑돌' : '백돌');
-            const indicator = document.getElementById('player-indicator');
-            indicator.className = 'player-indicator ' + (currentPlayer === 1 ? 'black' : 'white');
-        }
-
-        // Initialize game
-        initBoard();
-        updateUI();
-    </script>
     <script type="application/json" id="game-rules">
 {
  "title": "오목",
- "goal": "가로·세로·대각선으로 돌 5개를 먼저 연결하세요.",
+ "goal": "가로·세로·대각선 어느 쪽이든 내 돌 다섯 개를 먼저 이으면 이겨요.",
  "steps": [
-  "흑돌이 먼저 두고, 번갈아 한 수씩 놓습니다.",
-  "빈 교차점을 눌러 돌을 놓습니다.",
-  "어느 방향이든 자기 돌 5개가 연속되면 승리합니다.",
-  "무르기는 한 차례에 한 번만 쓸 수 있습니다.",
-  "판이 모두 차면 무승부입니다."
+  "흑이 먼저 두고, 한 번씩 번갈아 둡니다.",
+  "판을 누르면 둘 자리가 미리 보여요. 손가락을 끌어서 자리를 맞출 수 있어요.",
+  "'두기'를 누르거나 같은 자리를 한 번 더 누르면 돌이 놓입니다. 마우스로는 바로 놓여요.",
+  "여섯 개 이상 이어져도 이긴 것으로 칩니다.",
+  "'흑 3-3 금지'를 고르면, 흑은 열린 3을 한 번에 두 개 만드는 자리에 둘 수 없어요. 그 자리에는 ×가 보입니다.",
+  "컴퓨터와 둘 때는 한 판에 세 번, 둘이 둘 때는 한 차례에 한 번 무를 수 있어요."
  ],
  "tips": [
-  "금수 규칙은 없습니다. 선공인 흑이 유리하니 번갈아 선공하면 공평합니다."
+  "양쪽이 빈 채로 세 개가 이어지면 바로 막아야 해요. 네 개가 되면 막을 수 없어요.",
+  "끝난 판은 한 수씩 넘겨 보고, 아쉬운 장면부터 다시 둘 수 있어요."
  ],
- "players": "2인",
+ "players": "1~2명",
  "time": "약 10분"
 }
-</script>
+    </script>
+
+    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script id="engine">
+        // ── 오목 규칙과 컴퓨터 ── 화면 없이 도는 코드다. 같은 글자를 웹 워커에도 그대로 넣어 쓴다.
+        const N = 15, CELLS = N * N, BLACK = 1, WHITE = 2;
+        const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+        // 다섯 칸짜리 줄 572개. 이 줄마다 흑·백이 몇 개인지만 세면 승부도, 4도, 모양 점수도 나온다.
+        const LINES = [], AT = Array.from({ length: CELLS }, () => []);
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of DIRS) {
+            const er = r + dr * 4, ec = c + dc * 4;
+            if (er >= N || ec >= N || ec < 0) continue;
+            const line = [0, 1, 2, 3, 4].map((i) => (r + dr * i) * N + c + dc * i);
+            line.forEach((p) => AT[p].push(LINES.length));
+            LINES.push(line);
+        }
+        const NEAR = Array.from({ length: CELLS }, (_, p) => {
+            const r = Math.floor(p / N), c = p % N, out = [];
+            for (let y = Math.max(0, r - 2); y <= Math.min(N - 1, r + 2); y++) for (let x = Math.max(0, c - 2); x <= Math.min(N - 1, c + 2); x++) if (y !== r || x !== c) out.push(y * N + x);
+            return out;
+        });
+
+        const SHAPE = [0, 1, 9, 70, 500, 0];           // 한 줄에 내 돌만 n개일 때의 점수
+        const GAIN = [1, 9, 70, 700, 100000];          // 그 줄에 하나 더 놓을 때 (자리 고르기용)
+        const STOP = [0, 6, 48, 480, 20000];           // 상대 줄을 끊을 때
+        const WIN = 1e6;
+        const zob = (() => { let s = 0x9e3779b9; return Array.from({ length: CELLS * 2 }, () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; const a = s; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return [a, s]; }); })();
+
+        class Board {
+            constructor(moves = [], ban = false) {
+                this.b = new Uint8Array(CELLS);
+                this.n = [null, new Uint8Array(LINES.length), new Uint8Array(LINES.length)];
+                this.sum = [0, 0, 0];
+                this.fours = [0, 0, 0];
+                this.near = new Uint8Array(CELLS);
+                this.count = 0;
+                this.h1 = 0; this.h2 = 0;
+                this.ban = ban;
+                moves.forEach((p, i) => this.put(p, i % 2 ? WHITE : BLACK));
+            }
+
+            put(p, s) { this.change(p, s, 1); this.b[p] = s; this.count++; }
+            take(p) { const s = this.b[p]; this.b[p] = 0; this.change(p, s, -1); this.count--; }
+
+            change(p, s, d) {
+                const mine = this.n[s], other = this.n[3 - s], o = 3 - s;
+                for (const l of AT[p]) {
+                    const a = mine[l], e = other[l];
+                    if (!e) {
+                        this.sum[s] += SHAPE[a + d] - SHAPE[a];
+                        if (a === 4) this.fours[s]--;
+                        if (a + d === 4) this.fours[s]++;
+                    }
+                    if (e) {   // 상대 줄이 끊기거나(내 첫 돌) 다시 살아난다
+                        if (d > 0 && a === 0) { this.sum[o] -= SHAPE[e]; if (e === 4) this.fours[o]--; }
+                        if (d < 0 && a === 1) { this.sum[o] += SHAPE[e]; if (e === 4) this.fours[o]++; }
+                    }
+                    mine[l] = a + d;
+                }
+                for (const q of NEAR[p]) this.near[q] += d;
+                const z = zob[p * 2 + s - 1];
+                this.h1 ^= z[0]; this.h2 ^= z[1];
+            }
+
+            // s가 두면 바로 다섯이 되는 자리들
+            finish(s) {
+                if (!this.fours[s]) return [];
+                const out = [], mine = this.n[s], other = this.n[3 - s];
+                for (let l = 0; l < LINES.length; l++) {
+                    if (mine[l] !== 4 || other[l]) continue;
+                    const p = LINES[l].find((q) => !this.b[q]);
+                    if (!out.includes(p)) out.push(p);
+                }
+                return out;
+            }
+
+            makesFive(p, s) { const m = this.n[s], o = this.n[3 - s]; return AT[p].some((l) => m[l] === 4 && !o[l]); }
+
+            // 다섯 개 이상 이어졌으면 그 자리들
+            five(p) {
+                const s = this.b[p];
+                if (!s) return null;
+                for (const [dr, dc] of DIRS) {
+                    const run = [p];
+                    for (const k of [1, -1]) for (let r = Math.floor(p / N) + dr * k, c = p % N + dc * k; r >= 0 && r < N && c >= 0 && c < N && this.b[r * N + c] === s; r += dr * k, c += dc * k) run.push(r * N + c);
+                    if (run.length >= 5) return run;
+                }
+                return null;
+            }
+
+            // 열린 3: 한 수를 더 두면 양쪽이 빈 4(막을 수 없는 4)가 되는 줄. p에 막 둔 돌이 들어 있어야 한다.
+            openThree(p, s, dr, dc) {
+                const r0 = Math.floor(p / N), c0 = p % N;
+                const at = (i) => { const r = r0 + dr * i, c = c0 + dc * i; return r < 0 || r >= N || c < 0 || c >= N ? 3 : this.b[r * N + c]; };
+                for (let a = -3; a <= 0; a++) {             // 네 칸 a..a+3에 내 돌 셋과 빈칸 하나, 바깥 두 칸은 빈칸
+                    if (at(a - 1) !== 0 || at(a + 4) !== 0) continue;
+                    let mine = 0, empty = 0;
+                    for (let i = a; i < a + 4; i++) { const v = at(i); if (v === s) mine++; else if (v === 0) empty++; }
+                    if (mine === 3 && empty === 1) return true;
+                }
+                return false;
+            }
+
+            // 흑이 두면 안 되는 3-3. 다섯을 완성하는 수는 괜찮다.
+            banned(p, s) {
+                if (!this.ban || s !== BLACK || this.b[p] || this.makesFive(p, s)) return false;
+                this.b[p] = s;
+                let threes = 0;
+                for (const [dr, dc] of DIRS) if (this.openThree(p, s, dr, dc)) threes++;
+                this.b[p] = 0;
+                return threes >= 2;
+            }
+
+            score(p, s) {
+                const m = this.n[s], o = this.n[3 - s];
+                let v = 0;
+                for (const l of AT[p]) {
+                    if (!o[l]) v += GAIN[m[l]];
+                    if (!m[l]) v += STOP[o[l]];
+                }
+                return v;
+            }
+
+            // 둘 만한 자리를 좋은 순서로
+            moves(s, limit) {
+                const list = [];
+                for (let p = 0; p < CELLS; p++) if (!this.b[p] && this.near[p]) list.push([this.score(p, s), p]);
+                list.sort((x, y) => y[0] - x[0]);
+                const out = [];
+                for (const [, p] of list) { if (!this.banned(p, s)) out.push(p); if (out.length >= limit) break; }
+                return out;
+            }
+        }
+
+        // 4를 계속 만들어 이기는 길 (상대는 매번 막을 수밖에 없다). 찾으면 첫 수, 없으면 -1
+        function chase(bd, s, depth, budget, dead = new Set()) {
+            const now = bd.finish(s);
+            if (now.length) return now[0];
+            if (!depth || budget.left-- <= 0) return -1;
+            const key = `${bd.h1},${bd.h2}`;
+            if (dead.has(key)) return -1;
+            const o = 3 - s, must = bd.finish(o);
+            if (must.length > 1) return -1;
+            const mine = bd.n[s], other = bd.n[o], tries = new Set();
+            for (let l = 0; l < LINES.length; l++) if (mine[l] === 3 && !other[l]) for (const p of LINES[l]) if (!bd.b[p]) tries.add(p);
+            for (const p of tries) {
+                if (must.length && p !== must[0]) continue;
+                if (bd.banned(p, s)) continue;
+                bd.put(p, s);
+                const stops = bd.finish(s);
+                let won = stops.length > 1 || (stops.length === 1 && bd.banned(stops[0], o));
+                if (!won && stops.length === 1) {
+                    bd.put(stops[0], o);
+                    won = chase(bd, s, depth - 1, budget, dead) >= 0;
+                    bd.take(stops[0]);
+                }
+                bd.take(p);
+                if (won) return p;
+            }
+            if (budget.left > 0) dead.add(key);
+            return -1;
+        }
+
+        const clock = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
+
+        function search(bd, s, depth, alpha, beta, ply, ctx) {
+            if ((++ctx.nodes & 255) === 0 && clock() > ctx.end) ctx.stop = true;
+            if (ctx.stop) return 0;
+            const o = 3 - s;
+            if (bd.fours[s]) return WIN - ply;
+            const must = bd.finish(o);
+            if (must.length > 1 || (must.length && bd.banned(must[0], s))) return ply + 1 - WIN;
+            if (bd.count >= CELLS) return 0;
+            if (must.length) {
+                if (ply > 30) return 0;
+                bd.put(must[0], s);
+                const v = -search(bd, o, depth, -beta, -alpha, ply + 1, ctx);
+                bd.take(must[0]);
+                return v;
+            }
+            if (depth <= 0) return bd.sum[s] * 1.35 - bd.sum[o];
+
+            const key = `${bd.h1},${bd.h2}`, old = ctx.table.get(key);
+            if (old && old.depth >= depth && Math.abs(old.v) < WIN / 2) {
+                if (old.kind === 0 || (old.kind === 1 && old.v >= beta) || (old.kind === -1 && old.v <= alpha)) return old.v;
+            }
+            let list = bd.moves(s, ply < 2 ? 14 : 9);
+            if (!list.length) return 0;
+            if (old && list.includes(old.best)) list = [old.best, ...list.filter((p) => p !== old.best)];
+            let best = -Infinity, pick = list[0];
+            const from = alpha;
+            for (const p of list) {
+                bd.put(p, s);
+                const v = -search(bd, o, depth - 1, -beta, -alpha, ply + 1, ctx);
+                bd.take(p);
+                if (ctx.stop) return 0;
+                if (v > best) { best = v; pick = p; }
+                if (v > alpha) alpha = v;
+                if (alpha >= beta) break;
+            }
+            if (ctx.table.size < 300000) ctx.table.set(key, { depth, v: best, best: pick, kind: best >= beta ? 1 : best <= from ? -1 : 0 });
+            return best;
+        }
+
+        // 처음 몇 수는 조금씩 다르게 둬서 판마다 모양이 달라진다
+        function opening(bd, s, rnd) {
+            const mid = 7 * N + 7;
+            if (!bd.count) return mid;
+            if (bd.count > 2) return -1;
+            const spots = (bd.count === 1 ? [-1, 0, 1] : [-2, -1, 0, 1, 2]).flatMap((y) => (bd.count === 1 ? [-1, 0, 1] : [-2, -1, 0, 1, 2]).map((x) => [y, x]));
+            const base = bd.count === 1 ? bd.b.findIndex((v) => v) : bd.b.findIndex((v) => v === s);
+            const r = Math.floor(base / N), c = base % N;
+            const ok = spots.map(([y, x]) => [r + y, c + x]).filter(([y, x]) => y > 2 && y < N - 3 && x > 2 && x < N - 3).map(([y, x]) => y * N + x).filter((p) => !bd.b[p]);
+            return ok.length ? ok[Math.floor(rnd() * ok.length)] : -1;
+        }
+
+        function think(moves, level, ban, time = 1100, rnd = Math.random) {
+            const bd = new Board(moves, ban), s = moves.length % 2 ? WHITE : BLACK, o = 3 - s;
+            const now = bd.finish(s);
+            if (now.length) return now[0];
+            const must = bd.finish(o).filter((p) => !bd.banned(p, s));
+            if (must.length && (level !== 'easy' || rnd() < 0.8)) return must[0];
+            const first = opening(bd, s, rnd);
+            if (first >= 0 && !bd.banned(first, s)) return first;
+            const all = bd.moves(s, CELLS);
+            if (!all.length) return [...bd.b.keys()].find((p) => !bd.b[p] && !bd.banned(p, s)) ?? -1;
+
+            // 쉬움: 눈에 띄는 자리 가운데 아무거나. 열린 3을 자주 놓친다
+            if (level === 'easy') {
+                const few = all.slice(0, 9);
+                return few[Math.floor(Math.pow(rnd(), 1.6) * few.length)];
+            }
+
+            const ctx = { nodes: 0, stop: false, end: clock() + time, table: new Map() };
+            // 보통: 두 수 앞까지만 보고, 비슷하게 좋은 자리 가운데 고른다
+            if (level === 'normal') {
+                ctx.end = Infinity;
+                const rated = all.slice(0, 12).map((p) => { bd.put(p, s); const v = -search(bd, o, 1, -Infinity, Infinity, 1, ctx); bd.take(p); return [v + rnd() * 60, p]; });
+                return rated.sort((x, y) => y[0] - x[0])[0][1];
+            }
+
+            const run = chase(bd, s, 14, { left: 6000 });
+            if (run >= 0) return run;
+            // 상대가 4를 이어서 이기는 길이 남는 자리는 뺀다
+            let list = all.slice(0, 18);
+            const danger = chase(bd, o, 12, { left: 4000 }) >= 0;
+            if (danger) list = all.slice(0, 60);
+            const safe = list.filter((p) => { bd.put(p, s); const bad = !bd.fours[s] && chase(bd, o, 10, { left: 700 }) >= 0; bd.take(p); return !bad; });
+            if (safe.length) list = safe.slice(0, 18);
+            let best = list[0];
+            for (let depth = 2; depth <= 12; depth++) {
+                let alpha = -Infinity, pick = -1;
+                const rated = [];
+                for (const p of list) {
+                    bd.put(p, s);
+                    const v = -search(bd, o, depth - 1, -Infinity, -alpha, 1, ctx);
+                    bd.take(p);
+                    if (ctx.stop) break;
+                    rated.push([v, p]);
+                    if (v > alpha) { alpha = v; pick = p; }
+                }
+                if (pick >= 0) best = pick;
+                if (ctx.stop || Math.abs(alpha) > WIN / 2) break;
+                rated.sort((x, y) => y[0] - x[0]);
+                list = rated.map((x) => x[1]);
+            }
+            return best;
+        }
+        // ── 오목 규칙과 컴퓨터 끝 ──
+    </script>
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const el = (tag, cls, text) => {
+            const n = document.createElement(tag);
+            if (cls) n.className = cls;
+            if (text !== undefined) n.textContent = text;
+            if (tag === 'button') n.type = 'button';
+            return n;
+        };
+        const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+        const save = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* 저장이 안 돼도 둘 수 있다 */ } };
+
+        const CFG = 'omok:cfg', GAME = 'omok:game:v1', RECORD = 'omok:record:v1';
+        const LEVELS = { easy: ['쉬움', '가끔 놓쳐요. 오목을 처음 해 보면 여기부터'], normal: ['보통', '네 개는 꼭 막아요. 함정은 잘 못 봐요'], hard: ['어려움', '몇 수 앞까지 읽고, 4를 이어서 끝내러 와요'] };
+        const UNDOS = 3;
+
+        const pick = (v, list, base) => (list.includes(v) ? v : base);
+        const cfg = (() => {
+            const c = load(CFG) || {};
+            return { vs: pick(c.vs, ['ai', 'two'], 'ai'), level: pick(c.level, Object.keys(LEVELS), 'normal'), first: pick(c.first, ['me', 'ai', 'turn'], 'me'), ban: c.ban === true, mute: c.mute === true };
+        })();
+        const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+        const record = (() => {
+            const r = load(RECORD) || {}, row = (x) => ({ w: count(x?.w), l: count(x?.l), d: count(x?.d) });
+            return { easy: row(r.easy), normal: row(r.normal), hard: row(r.hard), two: row(r.two) };
+        })();
+        const keep = () => save(CFG, cfg);
+
+        // ── 판 ──
+        // moves만 있으면 판을 되살릴 수 있다. one은 '나'(둘이서는 1P)가 쥔 돌
+        let g = null, bd = null, ghost = -1, ghostAt = 0, busy = 0, view = 0, fresh = false;
+
+        const colorNow = () => (g.moves.length % 2 ? WHITE : BLACK);
+        const myTurn = () => !g.over && (g.vs === 'two' || colorNow() === g.one);
+        const stoneName = (s) => (s === BLACK ? '흑' : '백');
+        const nameOf = (s) => (g.vs === 'two' ? (s === g.one ? '1P' : '2P') : (s === g.one ? '나' : '컴퓨터'));
+
+        function judge() {
+            const last = g.moves.at(-1), line = last === undefined ? null : bd.five(last);
+            if (line) return { win: bd.b[last], line };
+            if (bd.count === CELLS) return { win: 0, line: [] };
+            const s = colorNow();
+            if (g.ban && s === BLACK && ![...bd.b.keys()].some((p) => !bd.b[p] && !bd.banned(p, s))) return { win: 0, line: [] };
+            return null;
+        }
+
+        function restore() {
+            const s = load(GAME);
+            if (!s || !['ai', 'two'].includes(s.vs) || !Object.hasOwn(LEVELS, s.level) || ![1, 2].includes(s.one) || !Array.isArray(s.moves) || s.moves.length > CELLS) return false;
+            const b = new Board([], s.ban === true);
+            for (const [i, p] of s.moves.entries()) {
+                const c = i % 2 ? WHITE : BLACK;
+                if (!Number.isInteger(p) || p < 0 || p >= CELLS || b.b[p] || b.banned(p, c)) return false;
+                b.put(p, c);
+                if (b.five(p)) return false;   // 끝난 판은 저장하지 않는다
+            }
+            g = { vs: s.vs, level: s.level, ban: s.ban === true, one: s.one, moves: s.moves, undos: Math.min(UNDOS, count(s.undos)), undone: s.undone === true, practice: s.practice === true, over: null };
+            bd = b;
+            return true;
+        }
+
+        const store = () => {
+            if (g.over) { try { localStorage.removeItem(GAME); } catch { /* 무시 */ } return; }
+            const { vs, level, ban, one, moves, undos, undone, practice } = g;
+            save(GAME, { vs, level, ban, one, moves, undos, undone, practice });
+        };
+
+        function begin(swap) {
+            stopThinking();
+            let one = BLACK;
+            if (swap && (g.vs === 'two' || cfg.first === 'turn')) one = 3 - g.one;
+            else if (cfg.vs === 'ai' && cfg.first === 'ai') one = WHITE;
+            g = { vs: cfg.vs, level: cfg.level, ban: cfg.ban, one, moves: [], undos: 0, undone: false, practice: false, over: null };
+            bd = new Board([], g.ban);
+            store();
+            openPlay();
+        }
+
+        function openPlay() {
+            ghost = -1;
+            document.body.classList.add('playing');
+            $('setup').hidden = true;
+            $('play').hidden = false;
+            scrollTo(0, 0);
+            draw();
+            callAI();
+        }
+
+        function openSetup() {
+            stopThinking();
+            document.body.classList.remove('playing');
+            $('play').hidden = true;
+            $('setup').hidden = false;
+            scrollTo(0, 0);
+            drawSetup();
+        }
+
+        function place(p) {
+            const s = colorNow();
+            if (g.over || p < 0 || bd.b[p]) return false;
+            if (bd.banned(p, s)) { say('거기는 3-3이라 흑이 둘 수 없어요.'); return false; }
+            bd.put(p, s);
+            g.moves.push(p);
+            g.undone = false;
+            ghost = -1;
+            g.over = judge();
+            fresh = !g.over;
+            clack();
+            if (g.over) finish();
+            store();
+            draw();
+            return true;
+        }
+
+        function finish() {
+            view = g.moves.length;
+            markGameCompleted('omok');
+            if (g.practice) return;
+            const row = g.vs === 'two' ? record.two : record[g.level];
+            row[!g.over.win ? 'd' : g.over.win === g.one ? 'w' : 'l']++;
+            save(RECORD, record);
+        }
+
+        function human(p) {
+            if (!myTurn() || busy) return;
+            if (place(p)) callAI();
+        }
+
+        function undo() {
+            if (g.over || !canUndo()) return;
+            stopThinking();
+            const back = () => bd.take(g.moves.pop());
+            back();
+            if (g.vs === 'ai') { while (colorNow() !== g.one) back(); g.undos++; } else g.undone = true;
+            ghost = -1;
+            store();
+            draw();
+        }
+
+        function canUndo() {
+            if (g.over || !g.moves.length) return false;
+            if (g.vs === 'two') return !g.undone;
+            return g.undos < UNDOS && g.moves.length >= (g.one === BLACK ? 1 : 2);
+        }
+
+        // 끝난 판의 한 장면으로 돌아가서 다시 둔다. 승패 기록에는 넣지 않는다
+        function replayFrom(n) {
+            g = { ...g, moves: g.moves.slice(0, n), over: null, practice: true, undos: 0, undone: false };
+            bd = new Board(g.moves, g.ban);
+            store();
+            openPlay();
+        }
+
+        // ── 컴퓨터 ── 화면이 멈추지 않게 워커에서 생각한다
+        let worker = null, noWorker = false;
+        function stopThinking() {
+            if (!busy) return;
+            busy = 0;
+            worker?.terminate();
+            worker = null;
+        }
+
+        function callAI() {
+            if (g.vs !== 'ai' || g.over || colorNow() === g.one) return;
+            const id = busy = Math.floor(performance.now() * 1000) + 1, from = performance.now();
+            const answer = (p) => {
+                // 너무 빨리 두면 어디에 뒀는지 놓치므로 조금 기다린다
+                setTimeout(() => {
+                    if (busy !== id) return;
+                    busy = 0;
+                    if (!place(p)) { g.over = { win: 0, line: [] }; finish(); store(); draw(); }
+                }, Math.max(0, 450 - (performance.now() - from)));
+            };
+            const here = () => setTimeout(() => { if (busy === id) answer(think(g.moves, g.level, g.ban, 400)); }, 50);
+            draw();
+            if (noWorker) return here();
+            try {
+                if (!worker) {
+                    const code = `${$('engine').textContent}\nonmessage = (e) => { const m = e.data; postMessage({ id: m.id, p: think(m.moves, m.level, m.ban, m.time) }); };`;
+                    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+                    worker = new Worker(url);
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                }
+                worker.onmessage = (e) => { if (e.data.id === busy) answer(e.data.p); };
+                worker.onerror = () => { noWorker = true; worker = null; if (busy === id) here(); };
+                worker.postMessage({ id, moves: g.moves, level: g.level, ban: g.ban, time: 1100 });
+            } catch { noWorker = true; here(); }
+        }
+
+        // ── 소리 ──
+        let audio = null;
+        function clack() {
+            try { if ('vibrate' in navigator) navigator.vibrate(12); } catch { /* 진동이 없는 기기 */ }
+            if (cfg.mute || !audio) return;
+            const t = audio.currentTime;
+            for (const [f, vol, len] of [[1150, 0.3, 0.045], [420, 0.35, 0.09]]) {
+                const o = audio.createOscillator(), v = audio.createGain();
+                o.type = 'triangle';
+                o.frequency.setValueAtTime(f, t);
+                o.frequency.exponentialRampToValueAtTime(f * 0.6, t + len);
+                v.gain.setValueAtTime(vol, t);
+                v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+                o.connect(v).connect(audio.destination);
+                o.start(t); o.stop(t + len);
+            }
+        }
+        addEventListener('pointerdown', () => {
+            try {
+                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state !== 'running') audio.resume().catch(() => { /* 다음에 누를 때 다시 */ });
+            } catch { /* 소리가 없는 기기 */ }
+        });
+
+        // ── 그리기 ──
+        const xy = (p) => [10 + (p % N) * 20, 10 + Math.floor(p / N) * 20];
+        const GRID = (() => {
+            let d = '';
+            for (let i = 0; i < N; i++) d += `M10 ${10 + i * 20}H290M${10 + i * 20} 10V290`;
+            const dots = [3, 7, 11].flatMap((r) => [3, 7, 11].map((c) => `<circle cx="${10 + c * 20}" cy="${10 + r * 20}" r="2.4" fill="#6b4a1e"/>`)).join('');
+            return `<defs><radialGradient id="gb" cx=".34" cy=".3" r=".75"><stop offset="0" stop-color="#6a6f7c"/><stop offset=".65" stop-color="#14161c"/></radialGradient><radialGradient id="gw" cx=".34" cy=".3" r=".8"><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#d9d4c7"/></radialGradient></defs><path d="${d}" fill="none" stroke="#6b4a1e" stroke-width=".8"/>${dots}`;
+        })();
+
+        function stone(p, s, extra = '') {
+            const [x, y] = xy(p);
+            return `<g ${extra}><circle cx="${x + 0.6}" cy="${y + 1}" r="9.1" fill="#3a2608" opacity=".35"/><circle cx="${x}" cy="${y}" r="9.1" fill="url(#${s === BLACK ? 'gb' : 'gw'})" stroke="${s === BLACK ? '#000' : '#5b5648'}" stroke-width=".7"/></g>`;
+        }
+
+        function drawBoard() {
+            const shown = g.over ? g.moves.slice(0, view) : g.moves, done = g.over && view === g.moves.length;
+            let html = GRID;
+            shown.forEach((p, i) => {
+                const s = i % 2 ? WHITE : BLACK, [x, y] = xy(p), now = i === shown.length - 1;
+                html += stone(p, s, now && fresh ? 'class="last"' : '');
+                if (g.over) html += `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8.4" font-weight="700" fill="${now ? (s === BLACK ? '#ffb3a8' : '#b91c1c') : s === BLACK ? '#fff' : '#141a2a'}">${i + 1}</text>`;
+                else if (now) html += `<circle cx="${x}" cy="${y}" r="3.2" fill="#e2321f" stroke="#fff" stroke-width=".8"/>`;
+            });
+            if (done) for (const p of g.over.line) { const [x, y] = xy(p); html += `<circle cx="${x}" cy="${y}" r="9.4" fill="none" stroke="#e2321f" stroke-width="2.4"/>`; }
+            if (myTurn() && g.ban && colorNow() === BLACK) for (let p = 0; p < CELLS; p++) if (!bd.b[p] && bd.near[p] && bd.banned(p, BLACK)) {
+                const [x, y] = xy(p);
+                html += `<path d="M${x - 4} ${y - 4}l8 8m0-8l-8 8" stroke="#b91c1c" stroke-width="2" stroke-linecap="round"/>`;
+            }
+            if (ghost >= 0 && myTurn() && !busy) {
+                const [x, y] = xy(ghost);
+                if (!bd.b[ghost]) html += `<path d="M${x} 0V300M0 ${y}H300" stroke="#b91c1c" stroke-width="1.3" opacity=".75"/>${stone(ghost, colorNow(), 'opacity=".72"')}`;
+                html += `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" rx="4" fill="none" stroke="#b91c1c" stroke-width="1.8"/>`;
+            }
+            $('board').innerHTML = html;   // 숫자와 정해 둔 색만 들어간다
+            fresh = false;
+        }
+
+        const say = (text, end) => { $('say').textContent = text; $('say').classList.toggle('end', !!end); };
+
+        function draw() {
+            const s = colorNow(), score = g.vs === 'two' ? record.two : record[g.level];
+            $('sides').replaceChildren(...[g.one, 3 - g.one].map((c, i) => {
+                const box = el('div', `side${c === WHITE ? ' white' : ''}${!g.over && c === s ? ' turn' : ''}`);
+                const t = el('span', '', nameOf(c));
+                t.append(el('small', '', `${stoneName(c)}${c === BLACK ? ' · 먼저' : ''}${g.vs === 'ai' && i ? ` · ${LEVELS[g.level][0]}` : ''}`));
+                const b = el('b', '', String(i ? score.l : score.w));
+                b.setAttribute('aria-label', `이긴 판 ${b.textContent}`);
+                box.append(el('i'), t, b);
+                return box;
+            }));
+            drawBoard();
+            const acts = $('acts');
+            if (g.over) {
+                const w = g.over.win;
+                say(!w ? '비겼어요.' : g.vs === 'two' ? `${nameOf(w)} 승리! ${g.moves.length}수` : w === g.one ? `이겼어요! ${g.moves.length}수` : `컴퓨터가 이겼어요. ${g.moves.length}수`, true);
+                const focus = document.activeElement?.dataset?.nav;
+                const nav = el('div', 'nav');
+                const step = (label, name, to) => {
+                    const b = el('button', 'plain', label);
+                    b.setAttribute('aria-label', name);
+                    b.dataset.nav = name;
+                    b.disabled = to === view;
+                    b.onclick = () => { view = to; draw(); };
+                    return b;
+                };
+                nav.append(step('⏮\uFE0E', '처음', 0), step('◀\uFE0E', '한 수 전', Math.max(0, view - 1)), el('span', '', `${view} / ${g.moves.length}수`), step('▶\uFE0E', '한 수 다음', Math.min(g.moves.length, view + 1)), step('⏭\uFE0E', '마지막', g.moves.length));
+                const row = el('div', 'acts'), from = el('button', 'plain', '이 장면부터'), again = el('button', 'go', '한 판 더');
+                from.disabled = view === g.moves.length;
+                from.onclick = () => replayFrom(view);
+                again.onclick = () => begin(true);
+                row.append(from, again);
+                acts.replaceChildren(nav, row);
+                if (focus) acts.querySelector(`[data-nav="${focus}"]:not(:disabled)`)?.focus();
+                return;
+            }
+            const who = g.vs === 'two' ? `${nameOf(s)} (${stoneName(s)}) 차례예요.` : '내 차례예요.';
+            say(busy ? '컴퓨터가 생각하고 있어요…' : ghost >= 0 && !bd.b[ghost] ? '여기에 둘까요? 한 번 더 누르거나 두기를 누르세요.' : `${who}${g.moves.length < 2 ? ' 판을 눌러 자리를 고르세요.' : ''}${g.practice ? ' (연습이라 기록에 안 남아요)' : ''}`);
+            const row = el('div', 'acts'), u = el('button', 'plain', g.vs === 'ai' ? `무르기 ${UNDOS - g.undos}` : '무르기'), ok = el('button', 'go', '두기');
+            u.disabled = !canUndo();
+            u.onclick = undo;
+            ok.disabled = !!busy || ghost < 0 || !!bd.b[ghost];
+            ok.onclick = () => human(ghost);
+            row.append(u, ok);
+            acts.replaceChildren(row);
+        }
+
+        // ── 누르기 ──
+        const board = $('board');
+        const cellAt = (e) => {
+            const r = board.getBoundingClientRect(), at = (v, size) => Math.min(N - 1, Math.max(0, Math.round((v / size * 300 - 10) / 20)));
+            return at(e.clientY - r.top, r.height) * N + at(e.clientX - r.left, r.width);
+        };
+        const aim = (p) => { if (p !== ghost) { ghost = p; ghostAt = performance.now(); draw(); } };
+        let press = null;
+        board.addEventListener('pointerdown', (e) => {
+            if (!myTurn() || busy || e.button > 0) return;
+            const p = cellAt(e);
+            // 두 번째로 누른 것인지. 손이 떨려 연달아 닿은 것은 치지 않는다
+            press = { p, again: e.pointerType === 'mouse' || (p === ghost && performance.now() - ghostAt > 250) };
+            try { board.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+            aim(p);
+        });
+        board.addEventListener('pointermove', (e) => {
+            if (!myTurn() || busy || (!press && e.pointerType !== 'mouse')) return;
+            const p = cellAt(e);
+            if (press && p !== press.p) press.again = false;
+            aim(p);
+        });
+        board.addEventListener('pointerup', (e) => {
+            const go = press?.again && cellAt(e) === press.p, p = press?.p;
+            press = null;
+            if (go) human(p);
+        });
+        board.addEventListener('pointercancel', () => { press = null; });
+        board.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !press && ghost >= 0 && !g.over) { ghost = -1; draw(); } });
+        board.addEventListener('keydown', (e) => {
+            const move = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+            if (move && g.over) { e.preventDefault(); view = Math.min(g.moves.length, Math.max(0, view + (move[1] || move[0]))); return draw(); }
+            if (!myTurn() || busy) return;
+            if (move) {
+                e.preventDefault();
+                const p = ghost >= 0 ? ghost : g.moves.at(-1) ?? 7 * N + 7, clamp = (v) => Math.min(N - 1, Math.max(0, v));
+                const q = ghost < 0 && !g.moves.length ? p : clamp(Math.floor(p / N) + move[0]) * N + clamp(p % N + move[1]);
+                aim(q);
+                say(`위에서 ${Math.floor(q / N) + 1}, 왼쪽에서 ${q % N + 1}. ${bd.b[q] ? `${stoneName(bd.b[q])}돌` : bd.banned(q, colorNow()) ? '3-3이라 못 둬요' : '빈 자리'}`);
+            } else if ((e.key === 'Enter' || e.key === ' ') && ghost >= 0) { e.preventDefault(); human(ghost); }
+        });
+
+        // ── 준비 화면 ──
+        function seg(id, items, now, set) {
+            const box = $(id), focus = [...box.children].indexOf(document.activeElement);
+            box.replaceChildren(...items.map(([v, label]) => {
+                const b = el('button', '', label);
+                b.setAttribute('aria-pressed', String(v === now));
+                b.onclick = () => { set(v); keep(); drawSetup(); };
+                return b;
+            }));
+            if (focus >= 0) box.children[focus].focus();
+        }
+
+        function drawSetup() {
+            seg('vs', [['ai', '컴퓨터'], ['two', '둘이서']], cfg.vs, (v) => { cfg.vs = v; });
+            $('aiBox').hidden = cfg.vs !== 'ai';
+            $('twoHint').hidden = cfg.vs === 'ai';
+            seg('level', Object.entries(LEVELS).map(([k, [name]]) => [k, name]), cfg.level, (v) => { cfg.level = v; });
+            const r = record[cfg.level];
+            $('levelHint').textContent = `${LEVELS[cfg.level][1]}.${r.w + r.l + r.d ? ` 지금까지 ${r.w}승 ${r.l}패${r.d ? ` ${r.d}무` : ''}` : ''}`;
+            seg('first', [['me', '나'], ['ai', '컴퓨터'], ['turn', '번갈아']], cfg.first, (v) => { cfg.first = v; });
+            seg('ban', [[false, '자유롭게'], [true, '흑 3-3 금지']], cfg.ban, (v) => { cfg.ban = v; });
+            $('banHint').textContent = cfg.ban ? '먼저 두는 흑이 너무 유리하지 않게, 열린 3을 한 번에 두 개 만드는 자리는 흑이 못 둬요.' : '어디에나 둘 수 있어요.';
+        }
+
+        const drawMute = () => { $('sound').textContent = cfg.mute ? '🔇' : '🔊'; $('sound').setAttribute('aria-label', cfg.mute ? '소리 켜기' : '소리 끄기'); };
+        $('sound').onclick = () => { cfg.mute = !cfg.mute; keep(); drawMute(); };
+        $('help').onclick = () => document.querySelector('.rules-fab').click();
+        $('menu').onclick = openSetup;
+        $('start').onclick = () => begin(false);
+        drawMute();
+        if (restore()) openPlay(); else openSetup();
+    </script>
 </body>
 
 </html>
