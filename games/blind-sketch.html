@@ -1,97 +1,994 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>블라인드 메모리 - 미니게임 천국</title>
-<meta name="description" content="화면 안보고 설명만 듣고 그리세요">
-<link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
-<link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
-<link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}body{background:var(--bg);font-family:'Pretendard',sans-serif;color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
-.back{position:absolute;top:20px;left:20px;z-index:10}
-h1{font-size:1.8rem;margin:40px 0 5px;background:linear-gradient(135deg,#119789,#1393a9);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.screen{display:none;text-align:center;width:90%;max-width:500px}
-.screen.active{display:block}
-.btn{background:linear-gradient(135deg,#14b8a6,#06b6d4);border:none;color:var(--text);padding:14px 50px;font-size:1.2rem;font-weight:700;border-radius:50px;cursor:pointer;margin:10px 0}
-.word-display{font-size:3rem;font-weight:900;padding:40px;background:var(--tint-1);border-radius:24px;border:2px solid rgba(20,184,166,.3);margin:20px 0}
-canvas{width:100%;aspect-ratio:1/1;height:auto;border-radius:20px;border:2px solid rgba(255,255,255,.1);background:#1e293b;touch-action:none}
-.toggle-blind{background:#e11d48;border:none;color:#fff;padding:12px 30px;font-size:1rem;font-weight:700;border-radius:50px;cursor:pointer;margin:10px}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>블라인드 메모리 - 미니게임 천국</title>
+    <meta name="description" content="설명만 듣고 안 보이는 화면에 그리는 그림 게임. 모두 같은 횟수로 그리고, 끝나면 그림 전시회와 순위가 나와요">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <style>
+        :root {
+            --accent: #0f766e;
+            --accent-soft: #ccfbf1;
+            --accent-ink: #115e59;
+        }
+
+        .game-container { max-width: 560px; }
+        [hidden] { display: none !important; }
+        button { font-family: inherit; }
+        button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px solid var(--focus, #a5b4fc); outline-offset: 2px; }
+
+        .card {
+            padding: 1rem;
+            margin-bottom: 0.8rem;
+            border-radius: var(--r-lg);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow-sm);
+        }
+        .card h2 { margin: 16px 0 8px; font-size: 0.92rem; font-weight: 700; color: var(--text-2); }
+        .start-sticky { border-radius: var(--r-md); }
+        .lead { color: var(--text-2); line-height: 1.55; word-break: keep-all; }
+        .note { margin-top: 0.5rem; font-size: 0.88rem; line-height: 1.55; color: var(--muted); text-align: center; word-break: keep-all; }
+
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chips button {
+            min-height: 44px;
+            max-width: 100%;
+            padding: 6px 14px;
+            border-radius: 22px;
+            border: 1px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 0.95rem;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+            cursor: pointer;
+        }
+        .chips button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+        .chips button:disabled { opacity: 0.4; cursor: default; }
+
+        .people { display: flex; align-items: center; justify-content: center; gap: 18px; }
+        .people button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.4rem; font-weight: 700; cursor: pointer; }
+        .people button:disabled { opacity: 0.4; cursor: default; }
+        .people b { min-width: 3em; font-size: 1.5rem; text-align: center; }
+        .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .names input {
+            width: 100%;
+            min-height: 44px;
+            padding: 0 12px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 16px;
+        }
+
+        .btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            padding: 0 12px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn.big { width: 100%; min-height: 58px; font-size: 1.15rem; }
+        .btn:disabled { opacity: 0.45; cursor: default; }
+        .row { display: flex; gap: 8px; margin: 0.6rem 0; }
+        .link {
+            display: block;
+            width: 100%;
+            min-height: 44px;
+            border: 0;
+            background: none;
+            color: var(--text-2);
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+
+        .status { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 0.6rem; font-weight: 700; }
+        .status span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .status span:last-child { flex: none; color: var(--text-2); }
+
+        .pass { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 290px; text-align: center; }
+        .pass .ico { font-size: 3.4rem; line-height: 1.2; }
+        .pass b { display: block; max-width: 100%; margin: 0.6rem 0 0.4rem; font-size: 1.8rem; overflow-wrap: anywhere; }
+
+        .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+        .rank li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+        .rank .no { font-weight: 800; text-align: center; }
+        .rank .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+        .rank .pts { font-weight: 800; font-variant-numeric: tabular-nums; }
+        .rank small { grid-column: 2 / -1; font-size: 0.84rem; color: var(--muted); }
+        .headline { margin: 0 0 1rem; text-align: center; font-size: 1.25rem; font-weight: 800; overflow-wrap: anywhere; }
+        .awards { display: grid; gap: 6px; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); line-height: 1.5; overflow-wrap: anywhere; }
+
+        /* ── 그리기 ── */
+        .secret { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; min-height: 290px; text-align: center; }
+        .secret b { font-size: 2.3rem; line-height: 1.3; word-break: keep-all; }
+        #pad, #picture, #viewer-canvas { display: block; width: 100%; aspect-ratio: 1; border: 2px solid var(--line); border-radius: var(--r-lg); background: #fff; }
+        #pad { width: min(100%, max(240px, calc(100dvh - 370px))); margin: 0 auto; background: #134e4a; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+        .time { min-height: 1.5em; margin-bottom: 0.4rem; text-align: center; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .time.soon { color: var(--bad); }
+        .colors { display: flex; justify-content: center; gap: 10px; margin: 0.7rem 0 0; }
+        .colors button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+        .colors button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent); }
+        .call { margin: 0.2rem 0 0.4rem; text-align: center; font-size: 1.35rem; font-weight: 800; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+        #look .note { margin: 0 0 0.7rem; }
+        #look .note:empty { display: none; }
+        #frame, #hidden-frame { max-width: 400px; margin: 0 auto 0.8rem; }
+        #hidden-frame { display: flex; align-items: center; justify-content: center; aspect-ratio: 1.4; border-radius: var(--r-lg); background: #134e4a; font-size: 5rem; }
+        #mark h2:first-child { margin-top: 0; }
+
+        /* ── 전시회 ── */
+        .works { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: 0.8rem 0; }
+        .work { position: relative; min-width: 0; padding: 8px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: center; cursor: pointer; }
+        .work[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+        .work canvas { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 6px; border-radius: 6px; background: #fff; }
+        .work b, .work span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .work span { font-size: 0.86rem; }
+        .work i { position: absolute; top: 10px; right: 10px; font-size: 1.5rem; font-style: normal; }
+        #viewer { width: min(92vw, 460px); margin: auto; padding: 1rem; border: 0; border-radius: var(--r-lg); background: var(--surface); color: var(--text); text-align: center; }
+        #viewer::backdrop { background: rgba(2, 6, 23, 0.6); }
+        #viewer b { display: block; margin: 0.7rem 0 0.1rem; font-size: 1.3rem; }
+        #viewer p { color: var(--text-2); overflow-wrap: anywhere; }
+    </style>
     <script src="../scripts/game-common.js?v=be68ff81"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
 </head>
+
 <body>
-<a href="../index.html" class="back back-button">← 메인</a>
-<h1>🙈 블라인드 메모리</h1>
-<div class="screen active" id="start-screen">
-<p style="color:var(--muted);margin:20px 0">제시어를 보여드립니다. 설명을 듣는 사람은<br>화면을 보지 않고 손가락 감각만으로 그립니다!</p>
-<button class="btn" onclick="newRound()">제시어 뽑기!</button>
-</div>
-<div class="screen" id="word-screen">
-<p style="color:var(--muted);margin-bottom:10px">이 단어를 설명해주세요!</p>
-<div class="word-display" id="the-word"></div>
-<button class="btn" onclick="startDraw()">그리기 시작!</button>
-</div>
-<div class="screen" id="draw-screen">
-<p style="color:var(--muted);margin-bottom:10px" id="draw-hint">화면을 보지 마세요! 설명만 듣고 그려보세요!</p>
-<canvas class="stage" id="canvas" width="500" height="500"></canvas>
-<div style="margin-top:15px">
-<button class="toggle-blind" id="blind-btn" onclick="toggleBlind()">👁️ 공개하기</button>
-<button class="btn" onclick="newRound()">다음 라운드</button>
-</div>
-</div>
-<script>
-const words=['햄버거','고양이','비행기','해바라기','눈사람','자전거','피자','로봇','공룡','무지개','우산','선글라스','케이크','기타','별','달','구름','나비','자동차','커피잔','집','나무','물고기','카메라','시계'];
-let drawing=false,lastX=0,lastY=0,isBlind=true;
-const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
-function newRound(){
-hideAll();document.getElementById('word-screen').classList.add('active');
-document.getElementById('the-word').textContent=words[Math.floor(Math.random()*words.length)];
-}
-function startDraw(){
-hideAll();document.getElementById('draw-screen').classList.add('active');
-ctx.fillStyle='#1e293b';ctx.fillRect(0,0,500,500);isBlind=true;
-canvas.style.filter='blur(20px)';
-document.getElementById('blind-btn').textContent='👁️ 공개하기';
-document.getElementById('draw-hint').textContent='화면을 보지 마세요! 설명만 듣고 그려보세요!';
-}
-function toggleBlind(){
-isBlind=!isBlind;canvas.style.filter=isBlind?'blur(20px)':'none';
-document.getElementById('blind-btn').textContent=isBlind?'👁️ 공개하기':'🙈 다시 가리기';
-document.getElementById('draw-hint').textContent=isBlind?'화면을 보지 마세요!':'짜잔! 결과를 확인하세요!';
-}
-function hideAll(){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'))}
-function toCanvasPos(e){
-const r=canvas.getBoundingClientRect();
-return{x:(e.clientX-r.left)*(canvas.width/r.width),y:(e.clientY-r.top)*(canvas.height/r.height)};
-}
-canvas.addEventListener('pointerdown',e=>{drawing=true;const p=toCanvasPos(e);lastX=p.x;lastY=p.y});
-canvas.addEventListener('pointermove',e=>{
-if(!drawing)return;const p=toCanvasPos(e);
-const x=p.x,y=p.y;
-ctx.strokeStyle='#06b6d4';ctx.lineWidth=4;ctx.lineCap='round';
-ctx.beginPath();ctx.moveTo(lastX,lastY);ctx.lineTo(x,y);ctx.stroke();
-lastX=x;lastY=y;
-});
-canvas.addEventListener('pointerup',()=>drawing=false);
-canvas.addEventListener('pointerleave',()=>drawing=false);
-</script>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">🙈 블라인드 메모리</h1>
+        </header>
+
+        <main>
+            <!-- 준비 -->
+            <section id="setup">
+                <div class="card">
+                    <p class="lead">한 명이 말로 설명하고, 그리는 사람은 가려진 화면에 설명만 듣고 그려요. 끝나면 그림 전시회가 열려요.</p>
+                    <h2>몇 명이서?</h2>
+                    <div class="people">
+                        <button type="button" id="minus" aria-label="한 명 줄이기">−</button>
+                        <b id="count" aria-live="polite"></b>
+                        <button type="button" id="plus" aria-label="한 명 늘리기">+</button>
+                    </div>
+                    <div class="names" id="names"></div>
+                    <div id="roster"></div>
+                    <div id="chip-box"></div>
+                </div>
+                <div class="start-sticky"><button type="button" class="btn main big" id="start">시작하기</button></div>
+                <p class="note" id="setup-note"></p>
+            </section>
+
+            <!-- 진행 -->
+            <section id="game" hidden>
+                <div class="status" aria-live="polite"><span id="who"></span><span id="round"></span></div>
+
+                <div id="pass" hidden>
+                    <div class="card pass">
+                        <div class="ico" id="pass-ico"></div>
+                        <b id="pass-name"></b>
+                        <p class="lead" id="pass-text"></p>
+                    </div>
+                    <button type="button" class="btn main big" id="ready"></button>
+                </div>
+
+                <div id="secret" hidden>
+                    <div class="card secret">
+                        <p class="note">그리는 사람에게 보여 주지 마세요</p>
+                        <b id="word"></b>
+                        <p class="lead" id="secret-note"></p>
+                    </div>
+                    <button type="button" class="btn main big" id="go">외웠어요, 넘기기</button>
+                    <button type="button" class="link" id="swap">다른 제시어로 바꾸기 (한 번)</button>
+                </div>
+
+                <div id="draw" hidden>
+                    <p class="time" id="time" role="timer"></p>
+                    <canvas id="pad" aria-label="가려진 그림판. 손가락으로 그리세요"></canvas>
+                    <div class="colors" id="colors" role="group" aria-label="색"></div>
+                    <div class="row">
+                        <button type="button" class="btn" id="undo">↩ 지우기</button>
+                        <button type="button" class="btn" id="peek"></button>
+                    </div>
+                    <button type="button" class="btn main big" id="done">다 그렸어요</button>
+                </div>
+
+                <div id="look" hidden>
+                    <p class="call" id="call" aria-live="polite"></p>
+                    <p class="note" id="look-note"></p>
+                    <div id="hidden-frame" aria-hidden="true">🙈</div>
+                    <div id="frame"><canvas id="picture" aria-label="완성한 그림"></canvas></div>
+                    <div class="card" id="mark" hidden>
+                        <h2>누가 가장 먼저 맞혔나요? (맞힌 사람 1점 · 설명한 사람 1점)</h2>
+                        <div class="chips" id="winners"></div>
+                        <h2>얼마나 닮았나요? (그린 사람이 별만큼)</h2>
+                        <div class="chips" id="stars"></div>
+                    </div>
+                    <button type="button" class="btn main big" id="look-go"></button>
+                </div>
+
+                <div id="gallery" hidden>
+                    <p class="call">🖼️ 최고의 그림을 다 같이 골라요</p>
+                    <div class="works" id="gallery-list"></div>
+                    <button type="button" class="btn main big" id="best-go"></button>
+                    <button type="button" class="link" id="best-skip">안 고르고 순위 보기</button>
+                </div>
+
+                <button type="button" class="link" id="quit">그만하기</button>
+            </section>
+
+            <!-- 끝 -->
+            <section id="final" hidden>
+                <div class="card" id="final-body" aria-live="polite"></div>
+                <p class="note">그림을 누르면 크게 보고 저장할 수 있어요.</p>
+                <div class="works" id="final-list"></div>
+                <button type="button" class="btn big" id="poster"></button>
+                <div class="row">
+                    <button type="button" class="btn main" id="copy">📋 결과 복사</button>
+                    <button type="button" class="btn" id="again">한 판 더</button>
+                </div>
+                <button type="button" class="link" id="home">처음으로</button>
+            </section>
+        </main>
+    </div>
+
+    <dialog id="viewer" aria-labelledby="viewer-word">
+        <canvas id="viewer-canvas" aria-hidden="true"></canvas>
+        <b id="viewer-word"></b>
+        <p id="viewer-name"></p>
+        <div class="row">
+            <button type="button" class="btn main" id="viewer-save"></button>
+            <button type="button" class="btn" id="viewer-close">닫기</button>
+        </div>
+    </dialog>
+
+    <script>
+        // ── 제시어 데이터 시작 ── (여기부터 '규칙 끝'까지는 화면 없이도 돌아간다)
+        const WORDS = {
+            easy: ['해', '초승달', '별', '구름', '우산', '사과', '바나나', '수박', '당근', '물고기', '나비', '달팽이', '꽃', '나무', '집', '자동차', '배', '하트', '안경', '모자', '양말', '풍선', '연필', '컵',
+                '숟가락', '촛불', '눈사람', '아이스크림', '사탕', '달걀 프라이', '버섯', '무지개', '번개', '깃발', '열쇠', '종', '왕관', '웃는 얼굴', '뱀', '애벌레', '산', '시계', '선물 상자', '피자 한 조각'],
+            normal: ['고양이', '토끼', '돼지', '코끼리', '기린', '오리', '펭귄', '거북이', '문어', '꽃게', '공룡', '자전거', '비행기', '기차', '로켓', '헬리콥터', '기타', '우주선', '텔레비전', '선풍기', '냉장고', '의자', '침대', '가위',
+                '주전자', '햄버거', '라면', '생일 케이크', '붕어빵', '김밥', '선인장', '야자수', '등대', '텐트', '미끄럼틀', '그네', '신호등', '로봇', '유령', '낙하산', '청진기', '확대경', '축구공', '줄넘기', '장화'],
+            hard: ['우산 쓴 개구리', '낚시하는 고양이', '자전거 타는 곰', '춤추는 문어', '피아노 치는 토끼', '선글라스 낀 해', '수영하는 돼지', '잠자는 사자', '물 뿜는 고래', '모자 쓴 달팽이', '달에 간 우주인', '눈사람과 강아지', '줄다리기', '소풍 도시락', '비 오는 날',
+                '캠핑장의 밤', '회전목마', '대관람차', '롤러코스터', '놀란 얼굴', '하품하는 사람', '재채기하는 사람', '머리 감는 사람', '셀카 찍는 사람', '라면 먹는 사람', '운동회 달리기', '물구나무서기', '줄 타는 광대', '보물 지도', '무인도',
+                '바닷속 풍경', '눈 덮인 산', '화산 폭발', '도깨비', '인어공주', '산타와 썰매', '허수아비', '미용실', '치과', '만원 버스', '결혼식', '불꽃놀이'],
+        };
+        const PROMPTS = Object.entries(WORDS).flatMap(([level, list]) => list.map((text) => ({ id: text, level, text })));
+        const deckOf = (level) => level === 'mix' ? PROMPTS : PROMPTS.filter((p) => p.level === level);
+
+        function shuffled(list, random = Math.random) {
+            const a = [...list];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        // 나온 제시어 목록(used)은 오래된 것이 앞이다. 다시 나오면 맨 뒤로 옮긴다.
+        const touch = (used, id) => [...used.filter((v) => v !== id), id];
+
+        // 안 나온 것부터 뽑고, 모두 나왔으면 가장 오래전에 나온 것들 가운데서 뽑는다.
+        // 이번 판에 나온 것(inGame)은 절대 다시 뽑지 않는다.
+        function drawPrompt(deck, used, inGame, random = Math.random) {
+            const left = deck.filter((p) => !inGame.has(p.id));
+            if (!left.length) return null;
+            const fresh = left.filter((p) => !used.includes(p.id));
+            if (fresh.length) return fresh[Math.floor(random() * fresh.length)];
+            const old = [...left].sort((a, b) => used.indexOf(a.id) - used.indexOf(b.id));
+            return old[Math.floor(random() * Math.ceil(old.length / 4))];
+        }
+
+        // 점수가 같으면 같은 등수
+        function ranked(list, value) {
+            const sorted = [...list].sort((a, b) => value(b) - value(a));
+            return sorted.map((p) => ({ p, value: value(p), no: 1 + sorted.filter((o) => value(o) > value(p)).length }));
+        }
+        // 어떤 점수가 가장 높은 사람들. 모두 0점이면 아무도 없다
+        function best(list, value) {
+            const top = Math.max(...list.map(value));
+            return top > 0 ? list.filter((p) => value(p) === top) : [];
+        }
+
+        // 모두 같은 횟수로 그린다. 설명은 그리는 사람 다음 사람이 한다. first는 판마다 한 칸씩 밀린다
+        const drawerAt = (turn, people, first = 0) => (first + turn) % people;
+        const tellerAt = (turn, people, first = 0) => (first + turn + 1) % people;
+        const roundsFit = (rounds, people, level) => rounds * people <= deckOf(level).length;
+
+        const BEST_BONUS = 2;
+        // 그린 사람은 별만큼, 알아맞힌 사람 1점, 누가 맞혔으면 설명한 사람도 1점
+        function scoreTurn(players, { drawer, teller, guessed, stars }) {
+            players[drawer].draw += stars;
+            if (guessed === null) return;
+            players[guessed].guess += 1;
+            players[teller].tell += 1;
+        }
+        const total = (p) => p.draw + p.guess + p.tell + p.bonus;
+        // ── 규칙 끝 ──
+
+        const KEY = 'blind-sketch:v1', USED_KEY = 'blind-sketch:used';
+        const MIN_PEOPLE = 2, MAX_PEOPLE = 8;
+        const PARTS = ['pass', 'secret', 'draw', 'look', 'gallery'];
+        const CHOICES = {
+            level: { title: '제시어', items: [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움'], ['mix', '섞어서']] },
+            time: { title: '그리는 시간', items: [[60, '60초'], [90, '90초'], [0, '제한 없음']] },
+            rounds: { title: '한 사람이 몇 번 그릴까요?', items: [[1, '1번'], [2, '2번'], [3, '3번']] },
+        };
+        const DEFAULTS = { level: 'easy', time: 90, rounds: 1 };
+        const canPick = (key, value) => key !== 'rounds' || roundsFit(value, state.people, state.level);
+        const pickedOf = (key) => canPick(key, state[key]) ? state[key] : 1;
+
+        const $ = (id) => document.getElementById(id);
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;   // 이름은 HTML로 해석하지 않는다
+            if (tag === 'button') node.type = 'button';
+            return node;
+        }
+
+        // ── 고른 것과 나온 제시어 기억하기 ──
+        function readJson(key) {
+            try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }   // 깨진 저장본은 무시
+        }
+        function writeJson(key, value) {
+            try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
+        }
+        const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+        const savedUsed = readJson(USED_KEY);
+        let used = Array.isArray(savedUsed) ? savedUsed.filter((v) => typeof v === 'string') : [];
+        function remember(id) { used = touch(used, id); writeJson(USED_KEY, used); }
+
+        const state = { ...DEFAULTS, people: 4, names: [] };
+        (function load() {
+            const raw = readJson(KEY);
+            if (!isObject(raw)) return;
+            for (const key of Object.keys(CHOICES)) if (CHOICES[key].items.some(([v]) => v === raw[key])) state[key] = raw[key];
+            if (Number.isInteger(raw.people) && raw.people >= MIN_PEOPLE && raw.people <= MAX_PEOPLE) state.people = raw.people;
+            if (Array.isArray(raw.names)) state.names = raw.names.slice(0, MAX_PEOPLE).map((n) => typeof n === 'string' ? n.slice(0, 12) : '');
+        })();
+        const save = () => writeJson(KEY, state);
+        const nameOf = (i) => (state.names[i] || '').trim() || `${i + 1}번`;
+
+        // ── 준비 화면 ──
+        function renderChips() {
+            const box = $('chip-box');
+            box.textContent = '';
+            for (const [key, { title, items }] of Object.entries(CHOICES)) {
+                const picked = pickedOf(key), chips = el('div', 'chips');
+                chips.setAttribute('role', 'group');
+                chips.setAttribute('aria-label', title);
+                for (const [value, label] of items) {
+                    const b = el('button', '', label);
+                    b.dataset.key = key;
+                    b.dataset.value = value;
+                    b.disabled = !canPick(key, value);
+                    b.setAttribute('aria-pressed', String(picked === value));
+                    b.onclick = () => {
+                        state[key] = value;
+                        save();
+                        renderSetup();
+                        box.querySelector(`[data-key="${key}"][data-value="${value}"]`).focus({ preventScroll: true });
+                    };
+                    chips.append(b);
+                }
+                box.append(el('h2', '', title), chips);
+            }
+        }
+
+        function renderPeople() {
+            $('count').textContent = `${state.people}명`;
+            $('minus').disabled = state.people <= MIN_PEOPLE;
+            $('plus').disabled = state.people >= MAX_PEOPLE;
+            const box = $('names');
+            while (box.children.length > state.people) box.lastChild.remove();
+            while (box.children.length < state.people) {
+                const i = box.children.length, input = el('input');
+                input.type = 'text';
+                input.maxLength = 12;
+                input.placeholder = `${i + 1}번`;
+                input.autocomplete = 'off';
+                input.setAttribute('aria-label', `${i + 1}번 이름`);
+                input.oninput = () => { state.names[i] = input.value; save(); roster.changed(); };
+                box.append(input);
+            }
+            [...box.children].forEach((input, i) => { if (input.value !== (state.names[i] || '')) input.value = state.names[i] || ''; });
+        }
+
+        const roster = Roster.attach({
+            mount: $('roster'),
+            get: () => state.names.slice(0, state.people).map((n) => (n || '').trim()).filter(Boolean),
+            set: (names) => {
+                state.names = names.slice(0, MAX_PEOPLE).map((n) => n.slice(0, 12));
+                if (names.length) state.people = Math.max(MIN_PEOPLE, state.names.length);
+                save();
+                renderSetup();
+                if (names.length > MAX_PEOPLE) gameAlert(`${MAX_PEOPLE}명까지 할 수 있어서 앞에서부터 ${MAX_PEOPLE}명만 넣었어요.`);
+            },
+            draft: false,   // 이름은 이 페이지가 스스로 기억한다
+        });
+        function changePeople(d) {
+            state.people = Math.min(MAX_PEOPLE, Math.max(MIN_PEOPLE, state.people + d));
+            save();
+            renderSetup();
+            roster.changed();
+        }
+        $('minus').addEventListener('click', () => changePeople(-1));
+        $('plus').addEventListener('click', () => changePeople(1));
+
+        // ── 화면 바꾸기 ──
+        // 한 번 누른 손가락이 다음 화면의 버튼까지 누르지 않게 잠깐 막는다
+        let readyAt = 0;
+        const blocked = () => performance.now() < readyAt;
+        const hold = (ms = 400) => { readyAt = performance.now() + ms; };
+        function tap(id, fn) {
+            $(id).addEventListener('click', () => {
+                if (blocked()) return;
+                hold();
+                fn();
+            });
+        }
+
+        let G = null;           // 지금 하는 판
+        let quitArmed = false;  // 잘못 눌러 판을 날리지 않게 두 번 눌러야 그만한다
+        function show(part) {
+            stopClock();
+            $('setup').hidden = part !== 'setup';
+            $('final').hidden = part !== 'final';
+            $('game').hidden = !PARTS.includes(part);
+            for (const id of PARTS) $(id).hidden = part !== id;
+            quitArmed = false;
+            $('quit').textContent = '그만하기';
+            window.scrollTo(0, 0);
+        }
+        function showPass(ico, name, text, label, next) {
+            show('pass');
+            $('pass-ico').textContent = ico;
+            $('pass-name').textContent = name;
+            $('pass-text').textContent = text;
+            $('ready').textContent = label;
+            onReady = next;
+        }
+        let onReady = null;
+        tap('ready', () => onReady());
+        function goSetup() {
+            G = null;
+            show('setup');
+            renderSetup();
+        }
+        $('quit').addEventListener('click', () => {
+            if (quitArmed) return goSetup();
+            quitArmed = true;
+            $('quit').textContent = '한 번 더 누르면 그만해요 (점수는 사라져요)';
+        });
+
+        // ── 소리 ── 첫 터치 뒤에만 켜지므로 버튼을 누를 때마다 깨운다
+        let audio = null;
+        function wakeAudio() {
+            try {
+                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state === 'suspended') audio.resume();
+            } catch { /* 소리 없이 진행 */ }
+        }
+        document.addEventListener('click', wakeAudio);
+        function beep(freq, at = 0, length = 0.14, volume = 0.16) {
+            if (!audio) return;
+            try {
+                const t = audio.currentTime + at, osc = audio.createOscillator(), gain = audio.createGain();
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(volume, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+                osc.connect(gain).connect(audio.destination);
+                osc.start(t);
+                osc.stop(t + length);
+            } catch { /* 소리 없이 진행 */ }
+        }
+        const cheer = () => [523, 659, 784].forEach((f, i) => beep(f, i * 0.09, 0.2));
+        const buzz = (pattern) => { if ('vibrate' in navigator) { try { navigator.vibrate(pattern); } catch { /* 무시 */ } } };
+
+        // ── 순위 ── 점수가 같으면 같은 등수
+        const medal = (no) => ['🥇', '🥈', '🥉'][no - 1] || `${no}등`;
+        function rankList(rows, detail) {
+            const list = el('ol', 'rank');
+            for (const { p, value, no } of rows) {
+                const li = el('li');
+                li.append(el('span', 'no', medal(no)), el('span', 'who', p.name), el('span', 'pts', `${value}점`), el('small', '', detail(p)));
+                list.append(li);
+            }
+            return list;
+        }
+        function headline(rows) {
+            const top = rows.filter((x) => x.no === 1).map((x) => x.p.name);
+            if (top.length === rows.length) return '모두 똑같아요! 다 같이 1등! 🎉';
+            return top.length > 3 ? `${top[0]} 외 ${top.length - 1}명 공동 1등! 🎉` : top.length > 1 ? `${top.join(', ')} 공동 1등! 🎉` : `${top[0]} 1등! 🎉`;
+        }
+
+        function renderSetup() {
+            renderPeople();
+            renderChips();
+            $('setup-note').textContent = `모두 ${pickedOf('rounds')}번씩, 그림 ${state.people * pickedOf('rounds')}장을 그리면 전시회가 열려요.`;
+        }
+
+        // ── 그림 ── 선은 0~1 비율로 저장해 어떤 크기로도 다시 그린다
+        const COLORS = [['#1f2937', '검정'], ['#dc2626', '빨강'], ['#2563eb', '파랑'], ['#16a34a', '초록'], ['#f59e0b', '노랑']];
+        const LINE = 0.016;
+        function paint(ctx, strokes, x, y, size) {
+            ctx.save();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(x, y, size, size);
+            ctx.beginPath();
+            ctx.rect(x, y, size, size);
+            ctx.clip();
+            ctx.lineCap = ctx.lineJoin = 'round';
+            ctx.lineWidth = LINE * size;
+            for (const { color, pts } of strokes) {
+                ctx.strokeStyle = ctx.fillStyle = color;
+                ctx.beginPath();
+                if (pts.length === 1) {   // 콕 찍은 점
+                    ctx.arc(x + pts[0][0] * size, y + pts[0][1] * size, LINE * size * 0.8, 0, Math.PI * 2);
+                    ctx.fill();
+                    continue;
+                }
+                pts.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](x + px * size, y + py * size));
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+        function fit(canvas) {
+            const size = Math.max(1, Math.round(canvas.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
+            if (canvas.width !== size) canvas.width = canvas.height = size;
+            return canvas.getContext('2d');
+        }
+        function paintOn(canvas, strokes) {
+            const ctx = fit(canvas);
+            paint(ctx, strokes, 0, 0, canvas.width);
+        }
+
+        // ── 진행 ──
+        let clock = 0, peekTimer = 0;
+        function stopClock() { clearInterval(clock); clearTimeout(peekTimer); }
+        let first = 0;   // 먼저 그리는 사람. 한 판 더 할 때마다 한 칸씩 민다
+
+        function begin() {
+            roster.remember();
+            const people = state.people;
+            G = {
+                level: state.level, time: state.time, turns: people * pickedOf('rounds'), turn: 0, first: first % people,
+                seen: new Set(),   // 이번 판에 나온 제시어
+                works: [],         // 전시회에 걸 그림 { word, drawer, strokes, stars }
+                best: null,
+                players: Array.from({ length: people }, (_, i) => ({ name: nameOf(i), draw: 0, guess: 0, tell: 0, bonus: 0 })),
+            };
+            startTurn();
+        }
+        const drawerNo = () => drawerAt(G.turn, G.players.length, G.first);
+        const tellerNo = () => tellerAt(G.turn, G.players.length, G.first);
+        const drawer = () => G.players[drawerNo()];
+        const teller = () => G.players[tellerNo()];
+
+        function startTurn() {
+            G.swapped = false;
+            $('who').textContent = `${drawer().name} 그리기`;
+            $('round').textContent = `${G.turn + 1}/${G.turns}`;
+            showPass('🗣️', teller().name, `이번에는 설명할 차례예요. ${drawer().name}님이 그려요. 제시어는 혼자서만 보세요.`, '나만 보고 있어요', () => { deal(); showSecret(); });
+        }
+        function deal() {
+            G.word = drawPrompt(deckOf(G.level), used, G.seen);
+            G.seen.add(G.word.id);
+            remember(G.word.id);
+        }
+        // 바꾸고 나서도 남은 차례에 쓸 제시어가 모자라지 않을 때만
+        const canSwap = () => !G.swapped && deckOf(G.level).length - G.seen.size >= G.turns - G.turn;
+        function showSecret() {
+            show('secret');
+            $('word').textContent = G.word.text;
+            $('secret-note').textContent = `제시어를 말하지 말고 모양과 위치만 설명하세요. 외웠으면 ${drawer().name}님에게 폰을 넘기세요.`;
+            $('swap').hidden = !canSwap();
+        }
+        function swap() {
+            G.swapped = true;
+            deal();
+            showSecret();
+        }
+        function toDrawer() {
+            const time = G.time ? ` 시간은 ${G.time}초예요.` : '';
+            showPass('🙈', drawer().name, `그릴 차례예요. 그림은 가려져서 안 보여요. ${teller().name}님의 설명만 듣고 그리세요.${time}`, '그리기 시작', startDraw);
+        }
+
+        // ── 가려진 채 그리기 ──
+        let D = null;   // { strokes, stroke, pointer, dot, color, peeking, peeked }
+        const pad = $('pad');
+        function startDraw() {
+            D = { strokes: [], stroke: null, pointer: null, dot: null, color: COLORS[0][0], peeking: false, peeked: false };
+            show('draw');
+            renderColors();
+            renderTools();
+            coverPad();
+            $('time').textContent = G.time ? `${G.time}초` : '';
+            if (!G.time) return;
+            const endAt = performance.now() + G.time * 1000;
+            let last = G.time;
+            clock = setInterval(() => {
+                const left = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
+                if (left === last) return;
+                last = left;
+                $('time').textContent = `${left}초`;
+                $('time').classList.toggle('soon', left <= 10);
+                if (left > 0 && left <= 5) beep(660);
+                if (!left) { beep(330, 0, 0.5); buzz(200); hold(900); endDraw('시간 끝!'); }
+            }, 100);
+        }
+        function renderColors() {
+            const box = $('colors');
+            box.textContent = '';
+            for (const [color, label] of COLORS) {
+                const b = el('button');
+                b.style.background = color;
+                b.setAttribute('aria-label', label);
+                b.setAttribute('aria-pressed', String(D.color === color));
+                b.onclick = () => {
+                    D.color = color;
+                    [...box.children].forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+                };
+                box.append(b);
+            }
+        }
+        function renderTools() {
+            $('undo').disabled = !D.strokes.length || D.peeking;
+            $('peek').disabled = D.peeked || !D.strokes.length;
+            $('peek').textContent = D.peeked ? '👀 봤어요' : '👀 슬쩍 보기';
+        }
+        // 덮개만 그린다. 보이는 것은 지금 손가락이 닿은 점 하나뿐
+        function coverPad() {
+            const ctx = fit(pad), size = pad.width;
+            ctx.fillStyle = '#134e4a';
+            ctx.fillRect(0, 0, size, size);
+            if (D.dot) {
+                ctx.fillStyle = D.color;
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = size * 0.006;
+                ctx.beginPath();
+                ctx.arc(D.dot[0] * size, D.dot[1] * size, size * 0.022, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = '#ccfbf1';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = `700 ${size * 0.05}px Pretendard, sans-serif`;
+                ctx.fillText(D.strokes.length ? `🙈 선 ${D.strokes.length}개를 그렸어요` : '🙈 여기에 그리세요', size / 2, size / 2);
+            }
+        }
+        const clamp = (v) => Math.min(1, Math.max(0, v));
+        function pointOf(e) {
+            const r = pad.getBoundingClientRect(), b = pad.clientLeft;
+            return [clamp((e.clientX - r.left - b) / pad.clientWidth), clamp((e.clientY - r.top - b) / pad.clientHeight)];
+        }
+        pad.addEventListener('pointerdown', (e) => {
+            if (!D || D.peeking || D.pointer !== null || blocked() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            e.preventDefault();
+            wakeAudio();
+            try { pad.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ }
+            D.pointer = e.pointerId;
+            D.dot = pointOf(e);
+            D.stroke = { color: D.color, pts: [D.dot] };
+            D.strokes.push(D.stroke);
+            renderTools();
+            coverPad();
+        });
+        pad.addEventListener('pointermove', (e) => {
+            if (!D || e.pointerId !== D.pointer) return;
+            D.dot = pointOf(e);
+            const [x, y] = D.stroke.pts.at(-1);
+            if (Math.hypot(D.dot[0] - x, D.dot[1] - y) > 0.004) D.stroke.pts.push(D.dot);
+            coverPad();
+        });
+        function liftPen(e) {
+            if (!D || D.pointer === null || (e && e.pointerId !== D.pointer)) return;
+            D.pointer = D.stroke = D.dot = null;
+            if (!$('draw').hidden) coverPad();
+        }
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(type, liftPen);
+        $('undo').addEventListener('click', () => {
+            if (D.peeking || D.pointer !== null) return;
+            D.strokes.pop();
+            renderTools();
+            coverPad();
+        });
+        $('peek').addEventListener('click', () => {
+            if (D.peeked || D.pointer !== null) return;
+            D.peeked = D.peeking = true;
+            renderTools();
+            paintOn(pad, D.strokes);
+            peekTimer = setTimeout(() => {
+                D.peeking = false;
+                renderTools();
+                coverPad();
+            }, 1500);
+        });
+
+        // ── 맞히기: 그린 사람 먼저 → 그림 공개 → 다른 사람 → 제시어 → 점수 ──
+        function endDraw(note = '') {
+            liftPen();
+            G.work = { word: G.word.text, drawer: drawer(), strokes: D.strokes, stars: 0 };
+            D = null;
+            show('look');
+            G.step = 'say';
+            G.stars = 0;
+            G.guessed = undefined;   // 아직 안 고름. '아무도'는 null
+            $('call').textContent = `${note ? `${note} ` : ''}${drawer().name}님, 뭘 그린 것 같아요?`;
+            $('look-note').textContent = '아직 그림은 비밀이에요. 그린 사람이 먼저 큰 소리로 말해 보세요.';
+            $('frame').hidden = true;
+            $('hidden-frame').hidden = false;
+            $('mark').hidden = true;
+            $('look-go').disabled = false;
+            $('look-go').textContent = '그림 공개';
+        }
+        function lookGo() {
+            if (G.step === 'say') {
+                G.step = 'guess';
+                $('hidden-frame').hidden = true;
+                $('frame').hidden = false;
+                paintOn($('picture'), G.work.strokes);
+                beep(523); beep(784, 0.12, 0.25);
+                $('call').textContent = '짜잔! 이 그림은 무엇일까요?';
+                $('look-note').textContent = G.players.length > 2 ? `아직 못 맞혔으면 다른 사람도 맞혀 보세요. ${teller().name}님은 쉿!` : `아직 못 맞혔으면 그림을 보고 한 번 더! ${teller().name}님은 쉿!`;
+                $('look-go').textContent = '제시어 보기';
+            } else if (G.step === 'guess') {
+                G.step = 'mark';
+                cheer();
+                $('call').textContent = `제시어는 ‘${G.work.word}’`;
+                $('look-note').textContent = '';
+                renderMark();
+                $('mark').hidden = false;
+                $('mark').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            } else finishTurn();
+        }
+        function renderMark() {
+            const people = $('winners'), stars = $('stars');
+            people.textContent = stars.textContent = '';
+            const chip = (box, label, on, pick) => {
+                const b = el('button', '', label);
+                b.setAttribute('aria-pressed', String(on));
+                b.onclick = () => {
+                    const at = [...box.children].indexOf(b);
+                    pick();
+                    renderMark();
+                    box.children[at].focus({ preventScroll: true });
+                };
+                box.append(b);
+            };
+            G.players.forEach((p, i) => { if (i !== tellerNo()) chip(people, i === drawerNo() ? `${p.name} (그린 사람)` : p.name, G.guessed === i, () => { G.guessed = i; }); });
+            chip(people, '아무도 못 맞힘', G.guessed === null, () => { G.guessed = null; });
+            for (const n of [1, 2, 3]) chip(stars, '⭐'.repeat(n), G.stars === n, () => { G.stars = n; });
+            [...stars.children].forEach((b, i) => b.setAttribute('aria-label', `별 ${i + 1}개`));
+            const ready = G.stars > 0 && G.guessed !== undefined;
+            $('look-go').disabled = !ready;
+            $('look-go').textContent = !ready ? '둘 다 골라 주세요' : G.turn + 1 < G.turns ? '다음' : '전시회 열기';
+        }
+        function finishTurn() {
+            scoreTurn(G.players, { drawer: drawerNo(), teller: tellerNo(), guessed: G.guessed, stars: G.stars });
+            G.work.stars = G.stars;
+            G.works.push(G.work);
+            G.turn++;
+            if (G.turn < G.turns) startTurn();
+            else showGallery();
+        }
+
+        // ── 그림 전시회 ──
+        function fillGallery(box, onPick, picked) {
+            box.textContent = '';
+            G.works.forEach((w) => {
+                const b = el('button', 'work'), canvas = el('canvas');
+                if (picked) b.setAttribute('aria-pressed', String(picked() === w));
+                canvas.setAttribute('aria-hidden', 'true');
+                b.append(canvas, el('b', '', w.word), el('span', '', w.drawer.name));
+                if (!picked && w === G.best) b.append(el('i', '', '🏆'));
+                b.onclick = () => {
+                    onPick(w);
+                    if (picked) [...box.children].forEach((o, i) => o.setAttribute('aria-pressed', String(picked() === G.works[i])));
+                };
+                box.append(b);
+                paintOn(canvas, w.strokes);
+            });
+        }
+        function showGallery() {
+            show('gallery');
+            $('who').textContent = '그림 전시회';
+            $('round').textContent = `${G.works.length}장`;
+            G.pick = null;
+            const label = () => { $('best-go').disabled = !G.pick; $('best-go').textContent = G.pick ? `‘${G.pick.word}’에 +${BEST_BONUS}점` : '마음에 드는 그림을 고르세요'; };
+            fillGallery($('gallery-list'), (w) => { G.pick = G.pick === w ? null : w; label(); }, () => G.pick);
+            label();
+            cheer();
+        }
+        function pickBest(work) {
+            if (work) { G.best = work; work.drawer.bonus += BEST_BONUS; }
+            showFinal();
+        }
+
+        // ── 끝 ──
+        const listNames = (list) => list.length > 3 ? `${list[0].name} 외 ${list.length - 1}명` : list.map((p) => p.name).join(', ');
+        const detailOf = (p) => [`그림 ${p.draw}`, `맞히기 ${p.guess}`, `설명 ${p.tell}`, p.bonus && `최고의 그림 ${p.bonus}`].filter(Boolean).join(' · ');
+        function awards() {
+            const eye = best(G.players, (p) => p.guess), tell = best(G.players, (p) => p.tell);
+            return [G.best && `🏆 최고의 그림: ${G.best.drawer.name}의 ‘${G.best.word}’`, eye.length && `👀 눈치왕: ${listNames(eye)}`, tell.length && `🗣️ 설명왕: ${listNames(tell)}`].filter(Boolean);
+        }
+        function showFinal() {
+            show('final');
+            const rows = ranked(G.players, total), box = $('final-body');
+            box.textContent = '';
+            box.append(el('p', 'headline', headline(rows)), rankList(rows, detailOf));
+            if (awards().length) {
+                const node = el('div', 'awards');
+                node.append(...awards().map((t) => el('div', '', t)));
+                box.append(node);
+            }
+            fillGallery($('final-list'), openViewer);
+            cheer();
+            markGameCompleted('blind-sketch');
+            // 사파리는 누른 순간 바로 공유해야 하므로 포스터를 미리 만들어 둔다
+            prepare($('poster'), '🖼️ 전시회 그림 저장', drawPoster, () => 'blind-exhibition.png');
+        }
+        function resultText() {
+            return ['🙈 블라인드 메모리 결과', ...ranked(G.players, total).map(({ p, value, no }) => `${medal(no)} ${p.name} ${value}점`), ...awards(), location.origin + location.pathname].join('\n');
+        }
+
+        // ── 그림 저장 ──
+        function cut(ctx, text, width) {
+            if (ctx.measureText(text).width <= width) return text;
+            let s = [...text];
+            while (s.length && ctx.measureText(`${s.join('')}…`).width > width) s.pop();
+            return `${s.join('')}…`;
+        }
+        const FONT = 'Pretendard, sans-serif';
+        function drawFramed(ctx, work, x, y, size) {
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(x - size * 0.025, y - size * 0.025, size * 1.05, size * 1.05);
+            paint(ctx, work.strokes, x, y, size);
+        }
+        function drawPoster() {
+            const n = G.works.length, cols = n <= 2 ? n : n <= 8 ? 2 : n <= 15 ? 3 : 4, W = 1200, pad = 60, gap = 50;
+            const size = Math.min(700, (W - pad * 2 - gap * (cols - 1)) / cols), rowH = size + 130, rows = Math.ceil(n / cols);
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = 220 + rows * rowH + 70;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#f0fdfa';
+            ctx.fillRect(0, 0, W, canvas.height);
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#134e4a';
+            ctx.font = `800 68px ${FONT}`;
+            ctx.fillText('안 보고 그린 그림 전시회', W / 2, 115);
+            ctx.font = `500 32px ${FONT}`;
+            ctx.fillStyle = '#4b5563';
+            ctx.fillText(todayKey().replaceAll('-', '.'), W / 2, 168);
+            G.works.forEach((w, i) => {
+                const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols);
+                const left = (W - inRow * size - (inRow - 1) * gap) / 2;
+                const x = left + (i % cols) * (size + gap), y = 220 + row * rowH;
+                drawFramed(ctx, w, x, y, size);
+                const s = cols > 2 ? 30 : 38;
+                ctx.fillStyle = '#111827';
+                ctx.font = `800 ${s}px ${FONT}`;
+                ctx.fillText(cut(ctx, `${w === G.best ? '🏆 ' : ''}${w.word}`, size), x + size / 2, y + size + 58);
+                ctx.fillStyle = '#4b5563';
+                ctx.font = `500 ${s - 6}px ${FONT}`;
+                ctx.fillText(cut(ctx, w.drawer.name, size), x + size / 2, y + size + 98);
+            });
+            ctx.fillStyle = '#4b5563';
+            ctx.font = `500 28px ${FONT}`;
+            ctx.fillText('미니게임 천국 · 블라인드 메모리', W / 2, canvas.height - 34);
+            return canvas;
+        }
+        function drawSingle(work) {
+            const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+            canvas.width = 1080;
+            canvas.height = 1260;
+            ctx.fillStyle = '#f0fdfa';
+            ctx.fillRect(0, 0, 1080, 1260);
+            drawFramed(ctx, work, 90, 80, 900);
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#111827';
+            ctx.font = `800 64px ${FONT}`;
+            ctx.fillText(cut(ctx, work.word, 940), 540, 1115);
+            ctx.fillStyle = '#4b5563';
+            ctx.font = `500 38px ${FONT}`;
+            ctx.fillText(cut(ctx, `${work.drawer.name} · 안 보고 그림`, 940), 540, 1180);
+            return canvas;
+        }
+        // 이미지를 먼저 만들고, 다 되면 저장 버튼을 켠다. 그사이 다른 것을 열었으면 버린다
+        async function prepare(button, label, draw, filename) {
+            const token = button.token = {};
+            button.disabled = true;
+            button.textContent = '이미지 만드는 중…';
+            button.onclick = null;
+            let blob = null;
+            try {
+                await document.fonts?.ready;
+                if (button.token !== token || !G) return;
+                blob = await new Promise((done) => draw().toBlob(done, 'image/png'));
+            } catch { /* 아래에서 실패로 처리 */ }
+            if (button.token !== token) return;
+            button.textContent = blob ? label : '이미지를 만들지 못했어요';
+            button.disabled = !blob;
+            if (blob) button.onclick = () => saveToGallery(blob, filename());
+        }
+        const viewer = $('viewer');
+        function openViewer(work) {
+            $('viewer-word').textContent = work.word;
+            $('viewer-name').textContent = `${work.drawer.name} · ${'⭐'.repeat(work.stars)}`;
+            viewer.showModal();
+            paintOn($('viewer-canvas'), work.strokes);
+            prepare($('viewer-save'), '이 그림 저장', () => drawSingle(work), () => 'blind-sketch.png');
+        }
+        $('viewer-close').addEventListener('click', () => viewer.close());
+        viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); });
+
+        window.addEventListener('resize', () => {
+            if (!G) return;
+            if (D && !$('draw').hidden) { if (D.peeking) paintOn(pad, D.strokes); else coverPad(); }
+            if (!$('look').hidden && !$('frame').hidden) paintOn($('picture'), G.work.strokes);
+            for (const id of ['gallery-list', 'final-list']) {
+                if (!$(id).offsetParent) continue;
+                [...$(id).querySelectorAll('canvas')].forEach((c, i) => paintOn(c, G.works[i].strokes));
+            }
+        });
+
+        tap('start', begin);
+        tap('swap', swap);
+        tap('go', toDrawer);
+        tap('done', () => endDraw());
+        tap('look-go', lookGo);
+        tap('best-go', () => pickBest(G.pick));
+        tap('best-skip', () => pickBest(null));
+        tap('again', () => { first++; begin(); });
+        tap('home', goSetup);
+        $('copy').addEventListener('click', () => Roster.copyText(resultText()));
+
+        renderSetup();
+    </script>
+
     <script type="application/json" id="game-rules">
-{
- "title": "블라인드 메모리",
- "goal": "화면을 보지 않고 설명만 듣고 그림을 그리세요.",
- "steps": [
-  "한 명이 제시어를 확인합니다. 그리는 사람은 보면 안 됩니다.",
-  "그리는 사람은 화면을 보지 않은 채 손끝 감각만으로 그립니다.",
-  "설명하는 사람은 제시어를 말하지 않고 모양만 설명합니다.",
-  "다 그렸으면 공개하기를 눌러 결과를 함께 봅니다."
- ],
- "tips": [
-  "화면은 기본적으로 흐려져 있습니다. 공개 전까지 몰래 보지 마세요."
- ],
- "players": "2~8인",
- "time": "약 5분"
-}
-</script>
+    {
+        "title": "블라인드 메모리",
+        "goal": "설명만 듣고 안 보이는 화면에 그림을 그려 점수를 모으세요.",
+        "steps": [
+            "그리는 사람의 다음 사람이 제시어를 혼자 보고, 폰을 그리는 사람에게 넘겨요.",
+            "제시어를 말하지 않고 모양과 위치만 설명해요. 그리는 사람은 가려진 화면에 설명만 듣고 그려요.",
+            "다 그리면 그린 사람이 먼저 무엇인지 말하고, 그림을 공개한 뒤 다른 사람도 맞혀요. 설명한 사람은 맞힐 수 없어요.",
+            "제시어를 보고 가장 먼저 맞힌 사람과, 얼마나 닮았는지 별 1~3개를 골라요. 그린 사람은 별만큼, 맞힌 사람과 설명한 사람은 1점씩 받아요. 아무도 못 맞히면 별 점수만 있어요.",
+            "모두 같은 횟수로 그리면 전시회가 열려요. 최고의 그림을 고르면 그린 사람이 2점을 더 받고, 점수로 순위를 정해요."
+        ],
+        "tips": [
+            "그리는 동안 한 번, 1.5초 동안 슬쩍 볼 수 있어요. 시간은 멈추지 않아요.",
+            "제시어가 어려우면 설명하는 사람이 차례마다 한 번 바꿀 수 있어요.",
+            "나온 제시어는 이 기기가 기억해서, 다 나올 때까지 다시 나오지 않아요.",
+            "전시회 그림은 한 장씩, 또는 한꺼번에 이미지로 저장할 수 있어요."
+        ],
+        "players": "2~8인",
+        "time": "약 5~20분"
+    }
+    </script>
 </body>
+
 </html>
