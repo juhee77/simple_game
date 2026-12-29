@@ -5,10 +5,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>오늘의 도전 - 미니게임 천국</title>
-    <meta name="description" content="매일 바뀌는 3종을 끝내고 연속 기록 쌓기">
+    <meta name="description" content="머리 쓰기·손 빠르기·가볍게 하나씩, 매일 바뀌는 도전 3개와 오늘의 퍼즐 모아 보기">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
+    <script src="../scripts/daily.js?v=2cce527e"></script>
     <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
     <style>
         :root {
@@ -44,6 +46,8 @@
             -webkit-text-fill-color: transparent;
         }
 
+        h1 .emoji { -webkit-text-fill-color: initial; }
+
         .today { color: var(--muted); font-size: .88rem; margin-bottom: 18px; }
 
         .wrap { width: 100%; max-width: 460px; }
@@ -62,6 +66,9 @@
         .streak-box .label { display: block; font-size: .68rem; color: var(--muted); }
         .streak-box .value { font-size: 1.5rem; font-weight: 800; }
         #streak-now { color: var(--accent-ink); }
+
+        .streak-note { margin: -8px 4px 16px; font-size: .82rem; line-height: 1.5; color: var(--muted); text-align: center; word-break: keep-all; }
+        .streak-note.rescue { padding: 10px 14px; margin-top: 0; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
 
         .progress-row {
             display: flex;
@@ -108,8 +115,9 @@
 
         .card .icon { font-size: 2rem; width: 44px; text-align: center; flex-shrink: 0; }
         .card .body { flex: 1; min-width: 0; }
+        .card .kind { display: inline-block; font-size: .72rem; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
         .card .name { font-size: 1.05rem; font-weight: 800; }
-        .card .goal { font-size: .82rem; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+        .card .goal { font-size: .82rem; color: var(--muted); margin-top: 2px; line-height: 1.5; word-break: keep-all; }
 
         .card .state {
             font-size: .8rem;
@@ -163,12 +171,35 @@
             font-size: .8rem;
             line-height: 1.7;
         }
+
+        .copy-btn {
+            width: 100%; min-height: 48px; margin-top: 4px; border: none; border-radius: 14px;
+            background: var(--on-accent); color: #fff; font: inherit; font-size: .95rem; font-weight: 800; cursor: pointer;
+        }
+        .copy-btn:focus-visible, .card:focus-visible, .tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+        .puzzles { margin-top: 28px; }
+        .puzzles-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .puzzles h2 { font-size: 1.1rem; }
+        .puzzles-head span { font-size: .9rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+        .puzzles > p { margin: 2px 0 12px; font-size: .82rem; color: var(--muted); line-height: 1.5; }
+        .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .tile {
+            display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 60px; padding: 10px 12px;
+            border-radius: 14px; background: var(--panel); border: 1px solid var(--border); text-decoration: none; color: inherit;
+        }
+        .tile.done { border-color: rgba(74, 222, 128, .45); background: rgba(74, 222, 128, .09); }
+        .tile .icon { font-size: 1.4rem; flex: none; }
+        .tile > span:last-child { min-width: 0; }
+        .tile b { display: block; font-size: .88rem; line-height: 1.3; word-break: keep-all; }
+        .tile small { display: block; font-size: .76rem; color: var(--muted); line-height: 1.35; }
+        .tile.done small { color: var(--done-ink); font-weight: 700; }
     </style>
 </head>
 
 <body>
     <a href="../index.html" class="back back-button">← 메인</a>
-    <h1>🗓️ 오늘의 도전</h1>
+    <h1><span class="emoji">🗓️</span> 오늘의 도전</h1>
     <p class="today" id="today-label"></p>
 
     <div class="wrap">
@@ -178,9 +209,11 @@
             <div><span class="label">완료한 날</span><span class="value" id="total-days">0</span></div>
         </div>
 
+        <p class="streak-note" id="streak-note"></p>
+
         <div class="celebrate" id="celebrate">
             <div class="stamp">🏅</div>
-            <h2>오늘의 도장을 찍었습니다!</h2>
+            <h2>오늘의 도장을 찍었어요!</h2>
             <p id="celebrate-desc"></p>
         </div>
 
@@ -190,6 +223,13 @@
         </div>
 
         <div id="challenge-list"></div>
+        <button class="copy-btn" id="copy" type="button" hidden>📋 오늘 결과 복사</button>
+
+        <section class="puzzles" aria-labelledby="puzzles-title">
+            <div class="puzzles-head"><h2 id="puzzles-title">📅 오늘의 퍼즐 모아 보기</h2><span id="puzzles-count"></span></div>
+            <p>날마다 새로 나오고, 누구에게나 똑같은 퍼즐이에요.</p>
+            <div class="tiles" id="puzzles"></div>
+        </section>
 
         <div class="history">
             <h3>최근 7일</h3>
@@ -197,9 +237,8 @@
         </div>
 
         <p class="note">
-            도전 3종은 <strong>날짜마다 정해져</strong> 있어 매일 바뀝니다. 같은 날이면 어느 기기에서든 같은 세 개가 나옵니다.<br>
-            각 게임을 <strong>한 판 끝내면</strong> 자동으로 완료 처리됩니다. 이기지 못해도 끝까지 진행하면 인정됩니다
-            (지뢰찾기만 승리해야 합니다).
+            도전 3개는 <strong>날짜마다 정해져</strong> 있어 누구에게나 같아요.<br>
+            <strong>오늘의 퍼즐</strong>이 있는 게임은 그 퍼즐을, 나머지는 아무 판이나 끝까지 하면 완료돼요. 못 맞혀도 끝까지 했으면 인정하고, 지뢰찾기만 이겨야 해요.
         </p>
     </div>
 
@@ -208,191 +247,104 @@
  "title": "오늘의 도전",
  "players": "1인",
  "time": "약 10분",
- "goal": "매일 바뀌는 미니게임 3종을 모두 끝내고 연속 기록을 쌓으세요.",
+ "goal": "매일 바뀌는 게임 3개를 모두 끝내고 연속 기록을 쌓으세요.",
  "steps": [
-  "오늘의 도전 3종이 날짜에 따라 자동으로 정해집니다.",
-  "카드를 눌러 게임으로 이동한 뒤 한 판을 끝까지 진행합니다.",
-  "돌아오면 완료 표시가 자동으로 켜집니다. 따로 체크할 필요가 없습니다.",
-  "3종을 모두 끝내면 그날의 도장을 받고 연속 일수가 1 올라갑니다.",
-  "하루라도 건너뛰면 연속 일수는 다시 1부터 시작합니다."
+  "날마다 머리 쓰기, 손 빠르기, 가볍게에서 하나씩 3개가 나와요.",
+  "카드를 누르면 게임이 열려요. 오늘의 퍼즐이 있는 게임은 오늘 퍼즐이 바로 나와요.",
+  "끝내면 자동으로 기록돼요. '오늘의 도전으로'를 누르면 돌아와요.",
+  "3개를 모두 끝내면 도장을 받고 연속 일수가 1 올라가요.",
+  "하루를 놓쳐도 한 달에 한 번은 연속 기록을 지켜 줘요. 이틀 이상 이어 온 기록이면 자동으로 쓰여요."
  ],
  "tips": [
-  "대부분의 게임은 이기지 못해도 한 판을 끝내면 인정됩니다.",
-  "지뢰찾기만 예외로 승리해야 완료 처리됩니다.",
-  "기록은 이 기기에만 저장됩니다."
+  "아래 '오늘의 퍼즐 모아 보기'에서 매일 바뀌는 퍼즐을 모두 볼 수 있어요.",
+  "결과를 복사해 단톡방에 붙이면 같은 퍼즐로 겨룰 수 있어요.",
+  "기록은 이 기기에만 저장돼요."
  ]
 }
 </script>
 
     <script>
-        // 후보 풀은 '혼자서', '짧게', '끝이 분명한' 게임만 넣는다.
-        // 각 게임은 완료 시점에 markGameCompleted(slug)를 호출하도록 손봐 두었다.
-        const POOL = [
-            { slug: 'two-letter-guess', icon: '🟩', name: '두 글자 추리', goal: '두 글자 단어를 여섯 번 안에 맞히기' },
-            { slug: 'nonogram', icon: '🧩', name: '노노그램', goal: '숫자 힌트로 픽셀 그림 완성하기' },
-            { slug: 'sokoban', icon: '📦', name: '창고지기', goal: '상자를 목표 지점으로 밀어 넣기' },
-            { slug: 'math', icon: '🔢', name: '1분 산수', goal: '60초 안에 최대한 많이 계산하기' },
-            { slug: 'sequence', icon: '🎯', name: '순서 기억', goal: '빛나는 순서를 그대로 따라 누르기' },
-            { slug: 'stroop', icon: '🎨', name: '색상 혼란 테스트', goal: '단어 뜻 말고 글자 색 고르기' },
-            { slug: 'sliding-puzzle', icon: '🔢', name: '슬라이딩 퍼즐', goal: '빈칸을 밀어 숫자 정렬하기' },
-            { slug: 'memory', icon: '🃏', name: '카드 뒤집기', goal: '숨겨진 카드의 짝 모두 찾기' },
-            { slug: 'minesweeper', icon: '💣', name: '지뢰찾기', goal: '지뢰를 피해 모든 칸 열기' },
-            { slug: 'typing-racer', icon: '⌨️', name: '타이핑 레이서', goal: '문장을 정확하고 빠르게 치기' },
-            { slug: 'whack', icon: '🔨', name: '두더지 잡기', goal: '제한 시간 안에 최대한 많이 잡기' }
-        ].filter(g => !isGameBlocked(g.slug));   // 저작권 검토로 닫아 둔 게임은 빼고 뽑는다
+        // 후보·뽑기·연속 기록은 scripts/daily.js에 있다. 여기는 화면만 그린다.
+        const $ = (id) => document.getElementById(id);
+        const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+        const dateOf = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+        const linkOf = (game) => `${game.slug}.html?from=daily`;
+        let now = null;
 
-        const STATE_KEY = 'daily-hub-state';
-
-        // 날짜에서 안정적인 난수를 만든다. 같은 날이면 어느 기기에서든 같은 3종이 나온다.
-        function dateSeed(key) {
-            let h = 2166136261;
-            for (const ch of key) {
-                h ^= ch.charCodeAt(0);
-                h = Math.imul(h, 16777619);
-            }
-            return h >>> 0;
-        }
-
-        // 시드 기반 Fisher-Yates. Math.random을 쓰면 새로고침마다 바뀌어 버린다.
-        function pickThree(key) {
-            let seed = dateSeed(key);
-            const next = () => {
-                seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-                return seed / 4294967296;
-            };
-            const pool = [...POOL];
-            for (let i = pool.length - 1; i > 0; i--) {
-                const j = Math.floor(next() * (i + 1));
-                [pool[i], pool[j]] = [pool[j], pool[i]];
-            }
-            return pool.slice(0, 3);
-        }
-
-        function loadState() {
-            try {
-                const raw = localStorage.getItem(STATE_KEY);
-                const s = raw ? JSON.parse(raw) : null;
-                if (s && typeof s === 'object') {
-                    return {
-                        last: typeof s.last === 'string' ? s.last : null,
-                        streak: Number(s.streak) || 0,
-                        best: Number(s.best) || 0,
-                        history: Array.isArray(s.history) ? s.history.slice(-40) : []
-                    };
-                }
-            } catch { /* 접근이 막혀도 화면은 떠야 한다 */ }
-            return { last: null, streak: 0, best: 0, history: [] };
-        }
-
-        function saveState(s) {
-            try { localStorage.setItem(STATE_KEY, JSON.stringify(s)); } catch { /* 무시 */ }
-        }
-
-        function shiftDate(key, delta) {
-            const [y, m, d] = key.split('-').map(Number);
-            const dt = new Date(y, m - 1, d + delta);
-            return todayKey(dt);
-        }
-
-        // 오늘 3종을 모두 끝냈다면 도장을 찍는다. 하루 걸렀으면 연속 기록은 끊긴다.
-        function stampIfComplete(state, today, allDone) {
-            if (!allDone || state.last === today) return state;
-            state.streak = state.last === shiftDate(today, -1) ? state.streak + 1 : 1;
-            state.last = today;
-            if (state.streak > state.best) state.best = state.streak;
-            if (!state.history.includes(today)) state.history.push(today);
-            state.history = state.history.slice(-40);
-            saveState(state);
-            return state;
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
         }
 
         function render() {
-            const today = todayKey();
-            const picks = pickThree(today);
-            const doneFlags = picks.map(p => gameCompletedToday(p.slug));
-            const doneCount = doneFlags.filter(Boolean).length;
-            const allDone = doneCount === picks.length;
+            const s = now = Daily.status(), dt = dateOf(s.today), total = s.picks.length;
+            $('today-label').textContent = `${dt.getFullYear()}년 ${dt.getMonth() + 1}월 ${dt.getDate()}일 (${WEEK[dt.getDay()]})`;
+            $('streak-now').textContent = s.streak;
+            $('streak-best').textContent = s.state.best;
+            $('total-days').textContent = s.state.history.length;
 
-            const state = stampIfComplete(loadState(), today, allDone);
+            const note = $('streak-note');
+            note.classList.toggle('rescue', s.rescue);
+            note.textContent = s.rescue ? `🛟 어제는 쉬었네요. 오늘 3개를 끝내면 ${s.streak}일 연속 기록이 이어져요.`
+                : s.savedThisMonth ? '🛟 이번 달 연속 기록 지키기를 썼어요. 다음 달에 다시 생겨요.'
+                    : '🛟 하루 놓쳐도 이번 달에 한 번은 연속 기록을 지켜 줘요.';
 
-            const dt = new Date();
-            const weekday = ['일', '월', '화', '수', '목', '금', '토'][dt.getDay()];
-            document.getElementById('today-label').textContent =
-                `${dt.getFullYear()}년 ${dt.getMonth() + 1}월 ${dt.getDate()}일 (${weekday})`;
+            $('bar-fill').style.width = `${(s.done / total) * 100}%`;
+            $('progress-count').textContent = `${s.done} / ${total}`;
+            $('challenge-list').replaceChildren(...s.picks.map(({ game, kind, result }) => {
+                const card = el('a', result ? 'card done' : 'card');
+                card.href = linkOf(game);
+                const body = el('div', 'body');
+                body.append(el('span', 'kind', `${kind.icon} ${kind.label}`), el('div', 'name', game.name),
+                    el('div', 'goal', result?.text ? `오늘 결과 ${result.text}` : game.goal));
+                card.append(el('div', 'icon', game.icon), body, el('div', 'state', result ? '완료 ✓' : '도전 →'));
+                return card;
+            }));
 
-            document.getElementById('streak-now').textContent = state.streak;
-            document.getElementById('streak-best').textContent = state.best;
-            document.getElementById('total-days').textContent = state.history.length;
+            $('celebrate').classList.toggle('show', s.stamped);
+            $('celebrate-desc').textContent = s.streak > 1 ? `${s.streak}일 연속이에요. 내일도 새 도전 3개가 기다려요.` : '내일 다시 오면 새 도전 3개가 나와요.';
 
-            document.getElementById('bar-fill').style.width = `${(doneCount / picks.length) * 100}%`;
-            document.getElementById('progress-count').textContent = `${doneCount} / ${picks.length}`;
+            const solved = s.puzzles.filter((p) => p.result).length;
+            $('puzzles-count').textContent = `${solved} / ${s.puzzles.length}`;
+            $('puzzles').replaceChildren(...s.puzzles.map(({ game, result }) => {
+                const tile = el('a', result ? 'tile done' : 'tile'), text = el('span');
+                tile.href = linkOf(game);
+                text.append(el('b', '', game.name), el('small', '', result ? `✓ ${result.text || '완료'}` : '아직 안 했어요'));
+                tile.append(el('span', 'icon', game.icon), text);
+                return tile;
+            }));
+            $('copy').hidden = !s.done && !solved;
 
-            const list = document.getElementById('challenge-list');
-            list.innerHTML = '';
-            picks.forEach((p, i) => {
-                const card = document.createElement('a');
-                card.className = 'card' + (doneFlags[i] ? ' done' : '');
-                card.href = `${p.slug}.html`;
-
-                const icon = document.createElement('div');
-                icon.className = 'icon';
-                icon.textContent = p.icon;
-
-                const body = document.createElement('div');
-                body.className = 'body';
-                const name = document.createElement('div');
-                name.className = 'name';
-                name.textContent = p.name;
-                const goal = document.createElement('div');
-                goal.className = 'goal';
-                goal.textContent = p.goal;
-                body.append(name, goal);
-
-                const stateEl = document.createElement('div');
-                stateEl.className = 'state';
-                stateEl.textContent = doneFlags[i] ? '완료 ✓' : '도전하기 →';
-
-                card.append(icon, body, stateEl);
-                list.appendChild(card);
-            });
-
-            const celebrate = document.getElementById('celebrate');
-            celebrate.classList.toggle('show', allDone);
-            if (allDone) {
-                document.getElementById('celebrate-desc').textContent =
-                    state.streak > 1
-                        ? `${state.streak}일 연속입니다. 내일도 새 도전 3종이 기다립니다.`
-                        : '내일 다시 오면 새로운 도전 3종이 준비됩니다.';
-            }
-
-            renderHistory(state, today);
+            $('history-dots').replaceChildren(...[6, 5, 4, 3, 2, 1, 0].map((ago) => {
+                const key = Daily.shiftDate(s.today, -ago), day = dateOf(key);
+                const done = s.state.history.includes(key), saved = s.state.saved.includes(key);
+                const dot = el('div', done ? 'dot done' : 'dot');
+                dot.append(el('span', 'day', done ? '🏅' : saved ? '🛟' : day.getDate()), WEEK[day.getDay()]);
+                dot.setAttribute('aria-label', `${day.getMonth() + 1}월 ${day.getDate()}일 ${done ? '완료' : saved ? '연속 기록을 지킨 날' : '기록 없음'}`);
+                dot.setAttribute('role', 'img');
+                return dot;
+            }));
         }
 
-        function renderHistory(state, today) {
-            const dots = document.getElementById('history-dots');
-            dots.innerHTML = '';
-            const names = ['일', '월', '화', '수', '목', '금', '토'];
-            for (let i = 6; i >= 0; i--) {
-                const key = shiftDate(today, -i);
-                const [y, m, d] = key.split('-').map(Number);
-                const dt = new Date(y, m - 1, d);
-                const dot = document.createElement('div');
-                dot.className = 'dot' + (state.history.includes(key) ? ' done' : '');
-                const day = document.createElement('span');
-                day.className = 'day';
-                day.textContent = state.history.includes(key) ? '🏅' : d;
-                dot.append(day, names[dt.getDay()]);
-                dots.appendChild(dot);
-            }
+        function resultText() {
+            const s = now, dt = dateOf(s.today);
+            const line = ({ game, result }) => `${game.icon} ${game.name}${result ? ` ${result.text || '완료'}` : ' ⬜'}`;
+            const others = s.puzzles.filter((p) => p.result && !s.picks.some((q) => q.game === p.game));
+            return [
+                `🗓️ 오늘의 도전 ${dt.getMonth() + 1}월 ${dt.getDate()}일 ${s.done}/${s.picks.length}${s.streak > 1 ? ` · 🔥 ${s.streak}일 연속` : ''}`,
+                ...s.picks.map(line),
+                ...(others.length ? ['', '📅 더 푼 오늘의 퍼즐', ...others.map(line)] : []),
+                location.origin + location.pathname
+            ].join('\n');
         }
+        $('copy').addEventListener('click', () => { render(); Roster.copyText(resultText()); });
 
         // 게임을 하고 뒤로 돌아왔을 때 곧바로 반영되도록 한다.
         // 캐시에서 복원된 페이지는 load가 다시 돌지 않으므로 pageshow도 함께 듣는다.
         window.addEventListener('pageshow', render);
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) render();
-        });
-
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
         render();
     </script>
 </body>

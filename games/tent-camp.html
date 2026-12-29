@@ -192,7 +192,7 @@
             .cell, .cell.tent.new::before, .modal, #grid.done .cell.tent::before, .cell.hint { animation: none !important; transition: none !important; }
         }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
 </head>
 <body>
 
@@ -539,7 +539,9 @@ function saveProgress() {
     store.set(PROGRESS_KEY, Object.fromEntries(keys.map(k => [k, all[k]])));
 }
 function loadProgress(key) { return store.get(PROGRESS_KEY, {})[key] || null; }
-function savePref() { store.set(PREF_KEY, { mode, stageNo, randomSize, tool: activeTool }); }
+// 오늘의 도전에서 들어와 오늘 퍼즐을 연 것은 고른 탭으로 치지 않는다
+const modeToSave = () => (openedFromDaily() && mode === 'daily' ? store.get(PREF_KEY, {}).mode : mode);
+function savePref() { store.set(PREF_KEY, { mode: modeToSave(), stageNo, randomSize, tool: activeTool }); }
 const stagesDone = () => new Set(store.get(STAGE_KEY, []));
 
 function startPuzzle(puzzle, fresh = false) {
@@ -891,7 +893,7 @@ function checkSolution() {
     lastTent = -1;
     refreshAll();
     [...$('grid').querySelectorAll('.cell.tent')].forEach((d, i) => { d.style.setProperty('--d', `${(i % 12) * 0.05}s`); });
-    markGameCompleted('tent-camp');
+    markGameCompleted('tent-camp', { puzzle: current.kind === 'daily' ? current.key.slice('daily-'.length) : null, text: formatElapsed(elapsed) + (hintsUsed ? ` (힌트 ${hintsUsed}번)` : '') });   // 오늘의 도전
     let isNewRecord = false;
     if (hintsUsed === 0) isNewRecord = saveBestRecord(bestKey(), elapsed);
     if (current.kind === 'stage') {
@@ -988,8 +990,9 @@ document.addEventListener('keydown', (e) => {
     if (RANDOM_SPECS[pref.randomSize]) randomSize = pref.randomSize;
     if (Number.isInteger(pref.stageNo) && pref.stageNo >= 1 && pref.stageNo <= STAGE_COUNT) stageNo = pref.stageNo;
     stageNo = Math.min(stageNo, maxOpenStage());
+    if (openedFromDaily()) mode = 'daily';   // 아래 setTool이 설정을 저장하기 전에
     setTool(pref.tool === 'mark' ? 'mark' : 'tent');
-    setMode(['stage', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'stage');
+    setMode(openedFromDaily() ? 'daily' : ['stage', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'stage');
 })();
 
     </script>

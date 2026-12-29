@@ -23,6 +23,7 @@ const ASSETS = [
     'scripts/room-client.js',
     'scripts/walk-map.js',
     'scripts/roster.js',
+    'scripts/daily.js',
     'styles/main.css',
     'styles/game-common.css',
     'styles/pretendard.css',
