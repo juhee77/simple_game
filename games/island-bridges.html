@@ -183,7 +183,7 @@
             .bridge.new, .modal, #board.done .island circle, .hint-ring, .deny { animation: none !important; }
         }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
 </head>
 <body>
 
@@ -522,7 +522,9 @@ function saveProgress() {
     store.set(PROGRESS_KEY, Object.fromEntries(keys.map(k => [k, all[k]])));
 }
 function loadProgress(key) { return store.get(PROGRESS_KEY, {})[key] || null; }
-function savePref() { store.set(PREF_KEY, { mode, stageNo, randomSize }); }
+// 오늘의 도전에서 들어와 오늘 퍼즐을 연 것은 고른 탭으로 치지 않는다
+const modeToSave = () => (openedFromDaily() && mode === 'daily' ? store.get(PREF_KEY, {}).mode : mode);
+function savePref() { store.set(PREF_KEY, { mode: modeToSave(), stageNo, randomSize }); }
 const stagesDone = () => new Set(store.get(STAGE_KEY, []));
 
 function startPuzzle(puzzle, fresh = false) {
@@ -871,7 +873,7 @@ function checkSolution() {
     stopTimer();
     selected = -1; lastEdge = -1;
     render();
-    markGameCompleted('island-bridges');
+    markGameCompleted('island-bridges', { puzzle: current.kind === 'daily' ? current.key.slice('daily-'.length) : null, text: formatElapsed(elapsed) + (hintsUsed ? ` (힌트 ${hintsUsed}번)` : '') });   // 오늘의 도전
     let isNewRecord = false;
     if (hintsUsed === 0) isNewRecord = saveBestRecord(bestKey(), elapsed);
     if (current.kind === 'stage') {
@@ -968,7 +970,7 @@ document.addEventListener('keydown', (e) => {
     if (RANDOM_SPECS[pref.randomSize]) randomSize = pref.randomSize;
     if (Number.isInteger(pref.stageNo) && pref.stageNo >= 1 && pref.stageNo <= STAGE_COUNT) stageNo = pref.stageNo;
     stageNo = Math.min(stageNo, maxOpenStage());
-    setMode(['stage', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'stage');
+    setMode(openedFromDaily() ? 'daily' : ['stage', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'stage');
 })();
 
     </script>

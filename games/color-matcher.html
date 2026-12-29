@@ -182,7 +182,7 @@
         .minis.tall .split { height: 56px; }
         .marks { margin-top: 0.5rem; text-align: center; font-size: 1.5rem; letter-spacing: 0.1em; }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
     <script src="../scripts/roster.js?v=bbbd7f64"></script>
 </head>
 
@@ -388,8 +388,9 @@
             const d = raw.daily;
             if (typeof d?.date === 'string' && Array.isArray(d.guesses) && d.guesses.length <= DAILY_ROUNDS && d.guesses.every(isColor)) state.daily = { date: d.date, guesses: d.guesses };
         })();
+        const tabBefore = state.tab;   // 오늘의 도전에서 들어와 '오늘' 탭을 연 것은 고른 탭으로 치지 않는다
         function save() {
-            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
+            try { localStorage.setItem(KEY, JSON.stringify({ ...state, tab: openedFromDaily() && state.tab === 'daily' ? tabBefore : state.tab })); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
         }
         const nameOf = (i) => (state.names[i] || '').trim() || `${i + 1}번`;
         const bestKey = (how) => `color-matcher:best:${how}`;
@@ -738,7 +739,8 @@
                 }
             }
             G.saved = true;
-            markGameCompleted('color-matcher');
+            const mine = sum(G.players[0].scores);
+            markGameCompleted('color-matcher', { puzzle: G.mode === 'daily' ? G.date : null, text: `${mine}/${full}점` });
         }
 
         function resultText() {
@@ -791,6 +793,7 @@
             $('quit').textContent = G.mode === 'daily' ? '한 번 더 누르면 나가요 (낸 색까지 저장돼요)' : '한 번 더 누르면 그만해요';
         });
 
+        if (openedFromDaily()) state.tab = 'daily';
         renderSetup();
     </script>
 

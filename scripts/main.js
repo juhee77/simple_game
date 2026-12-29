@@ -42,6 +42,21 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => (typeof gameAlert === 'function' ? gameAlert(msg) : alert(msg)), 300);
     }
 
+    // ── 오늘의 도전 진행 상황 (로고 옆). 게임에서 뒤로 돌아오면 다시 센다 ──
+    const dailyChip = $('#daily-chip');
+    if (dailyChip && typeof Daily === 'object') {
+        const showDaily = () => {
+            const s = Daily.status(), total = s.picks.length;
+            $('#daily-chip-text').textContent = `오늘 ${s.stamped ? total : s.done}/${total}${s.streak > 1 ? ` 🔥${s.streak}` : ''}`;
+            dailyChip.setAttribute('aria-label', `오늘의 도전 ${total}개 중 ${s.stamped ? total : s.done}개 완료${s.streak > 1 ? `, ${s.streak}일 연속` : ''}`);
+            dailyChip.classList.toggle('done', s.stamped);
+            dailyChip.hidden = false;
+        };
+        showDaily();
+        window.addEventListener('pageshow', showDaily);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) showDaily(); });
+    }
+
     // ── 카드 꾸미기: 각 카드를 <div class="game-item">로 감싸고 칩·별을 붙인다 ──
     // 별 버튼은 링크(<a>) 안에 넣을 수 없어 카드 옆 형제로 둔다.
     const items = [...document.querySelectorAll('.game-card')].map((card) => {

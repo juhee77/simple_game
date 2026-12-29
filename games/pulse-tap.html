@@ -207,7 +207,7 @@
         .tune b { min-width: 7.5em; text-align: center; font-size: 1.1rem; }
         .tune button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 1.3rem; font-weight: 700; cursor: pointer; }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
     <script src="../scripts/roster.js?v=bbbd7f64"></script>
 </head>
 
@@ -765,8 +765,9 @@
                 for (const lv of Object.keys(LEVELS)) if (Number.isFinite(raw.daily.best?.[lv])) state.daily.best[lv] = raw.daily.best[lv];
             }
         })();
+        const tabBefore = state.tab;   // 오늘의 도전에서 들어와 '오늘' 탭을 연 것은 고른 탭으로 치지 않는다
         function save() {
-            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
+            try { localStorage.setItem(KEY, JSON.stringify({ ...state, tab: openedFromDaily() && state.tab === 'daily' ? tabBefore : state.tab })); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
         }
         function fixOffset(v) { return Math.max(-0.15, Math.min(0.45, Math.round(v * 1000) / 1000)); }
         const nameOf = (i) => (state.names[i] || '').trim() || `${i + 1}번`;
@@ -1347,7 +1348,7 @@
             R.play.stop();
             R = null;
             me.result = { score: judge.score, count: { ...judge.count }, maxCombo: judge.maxCombo, full: judge.fullCombo, errors: judge.errors };
-            markGameCompleted('pulse-tap');
+            markGameCompleted('pulse-tap', { puzzle: G.mode === 'daily' ? G.date : null, text: `${judge.score}점 (${LEVELS[G.level].name})`, rank: judge.score });
             hold(900);   // 마지막 음을 치던 손가락이 단추를 누르지 않게
             showResult(me);
         }
@@ -1564,6 +1565,7 @@
         for (const id of ['home', 'home-solo']) tap(id, goSetup);
         for (const id of ['copy-solo', 'copy-duel']) $(id).addEventListener('click', () => Roster.copyText(resultText()));
 
+        if (openedFromDaily()) state.tab = 'daily';
         renderSetup();
     </script>
 

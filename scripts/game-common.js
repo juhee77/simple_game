@@ -379,19 +379,64 @@ function createStartCover(host, onStart, label = '게임 시작') {
 // ── 오늘의 도전 ────────────────────────────────────────────
 // 허브(daily-challenge)가 "이 게임을 오늘 실제로 끝냈는지" 알아야 하는데,
 // 게임마다 페이지가 따로라 상태를 공유할 방법이 없다. 그래서 각 게임이
-// 완료 시점에 여기로 날짜를 남기고, 허브는 그 날짜만 읽는다.
+// 완료 시점에 여기로 날짜와 결과를 남기고, 허브(scripts/daily.js)는 그것만 읽는다.
 // 자기 신고 버튼 대신 실제 완료를 신호로 쓰기 위한 장치다.
 function todayKey(date = new Date()) {
     const pad = (n) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function markGameCompleted(slug) {
-    try { localStorage.setItem(`daily-play:${slug}`, todayKey()); } catch { /* 저장 실패는 무시 */ }
+// 날짜별로 무엇을 끝냈는지: { '2026-12-29': { nonogram: { puzzle: true, text: '3:12', rank: null } } }
+function dailyPlays() {
+    try {
+        const all = JSON.parse(localStorage.getItem('daily-plays'));
+        return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+    } catch { return {}; }
+}
+
+// 한 판을 끝냈을 때 부른다.
+//   puzzle  날마다 바뀌는 퍼즐이 있는 게임만 쓴다. 오늘 퍼즐을 끝냈으면 그 퍼즐의 날짜('2026-12-29'), 다른 판이면 null
+//   text    결과 한 줄 ('3:12', '24점'). 오늘의 도전 화면과 복사한 글에 나온다
+//   rank    클수록 좋은 점수. 주면 그날 가장 좋은 결과를, 안 주면 처음 결과를 남긴다
+function markGameCompleted(slug, { puzzle, text = '', rank = null } = {}) {
+    const today = todayKey();
+    const isPuzzle = typeof puzzle === 'string';
+    const day = isPuzzle ? puzzle : today;   // 풀다가 자정이 지나면 그 퍼즐의 날짜로 남긴다
+    try {
+        const all = dailyPlays();
+        const old = all[day]?.[slug];
+        const better = !old || (isPuzzle && !old.puzzle) || (isPuzzle === !!old.puzzle && rank !== null && rank > (old.rank ?? -Infinity));
+        if (better) {
+            all[day] = { ...all[day], [slug]: { puzzle: isPuzzle, text: String(text), rank } };
+            const keep = Object.keys(all).sort().slice(-40);
+            localStorage.setItem('daily-plays', JSON.stringify(Object.fromEntries(keep.map((k) => [k, all[k]]))));
+        }
+        localStorage.setItem(`daily-play:${slug}`, today);
+    } catch { /* 저장 실패는 무시 */ }
+    if (openedFromDaily() && puzzle !== null) showDailyReturn();
 }
 
 function gameCompletedToday(slug) {
     try { return localStorage.getItem(`daily-play:${slug}`) === todayKey(); } catch { return false; }
+}
+
+// 오늘의 도전 화면에서 들어왔는지 (주소에 ?from=daily). 방 초대 링크로 연 것이면 아니다.
+function openedFromDaily() {
+    return new URLSearchParams(location.search).get('from') === 'daily' && !/^#room=/.test(location.hash);
+}
+
+// 끝난 게임 위에 '오늘의 도전으로' 돌아가는 알약을 잠깐 띄운다. 결과 창이 뒤로가기 버튼을 덮는 게임이 많아서다.
+function showDailyReturn() {
+    document.getElementById('daily-return')?.remove();
+    const a = document.createElement('a');
+    a.id = 'daily-return';
+    a.href = 'daily-challenge.html';
+    a.textContent = '✅ 기록했어요 · 오늘의 도전으로 →';
+    a.style.cssText = 'position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:10000;'
+        + 'padding:12px 18px;border-radius:999px;background:#147036;color:#fff;font-size:.92rem;font-weight:800;line-height:1.2;'
+        + 'white-space:nowrap;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.28)';
+    document.body.appendChild(a);
+    setTimeout(() => a.remove(), 12000);
 }
 
 // ── 규칙 안내 ──────────────────────────────────────────────
@@ -616,7 +661,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // 메인의 '카테고리로 돌아가기' 버튼도 .back-btn이라 여기 걸리면 엉뚱한 주소로 이동한다.
     const onGamePage = /\/games\/[^/]+\.html$/.test(location.pathname);
     const backBtn = onGamePage ? document.querySelector('.back-button, .back-btn, .back') : null;
-    if (backBtn) {
+    const dailyBack = onGamePage && openedFromDaily() ? document.querySelector('a[href="../index.html"]') : null;
+    if (dailyBack) {
+        // 오늘의 도전에서 왔으면 그리로 돌려보낸다. 집 모양 아이콘만 있는 버튼은 화살표로 바꾼다
+        const iconOnly = !dailyBack.textContent.trim();
+        dailyBack.href = 'daily-challenge.html';
+        dailyBack.textContent = iconOnly ? '←' : '← 오늘의 도전';
+        dailyBack.setAttribute('aria-label', '오늘의 도전으로 돌아가기');
+    } else if (backBtn) {
         backBtn.addEventListener('click', (e) => {
             const lastCategory = localStorage.getItem('lastCategory');
             if (lastCategory) {

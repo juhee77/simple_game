@@ -283,7 +283,7 @@
             .cell, .cell.filled, .cell.revealed, .modal { animation: none !important; transition: none !important; }
         }
     </style>
-    <script src="../scripts/game-common.js?v=f639a428"></script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
 </head>
 <body>
 
@@ -846,7 +846,9 @@ function saveProgress() {
     // 지난 날의 오늘의 퍼즐 진행은 필요 없다
     Object.keys(all).forEach(k => { if (k.startsWith('daily-') && k !== dailyKey()) delete all[k]; });
     store.set(PROGRESS_KEY, all);
-    store.set(MODE_KEY, { mode, pictureSize, randomSize, pictureId: current.picture?.id });
+    // 오늘의 도전에서 들어와 오늘 퍼즐을 연 것은 고른 탭·그림으로 치지 않는다
+    const visit = openedFromDaily() && mode === 'daily' ? store.get(MODE_KEY, {}) : null;
+    store.set(MODE_KEY, { mode: visit ? visit.mode : mode, pictureSize, randomSize, pictureId: visit ? visit.pictureId : current.picture?.id });
 }
 function loadProgress(key) {
     return store.get(PROGRESS_KEY, {})[key] || null;
@@ -1284,7 +1286,7 @@ function checkSolution() {
     }
     finished = true;
     stopTimer();
-    markGameCompleted('nonogram');   // 오늘의 도전
+    markGameCompleted('nonogram', { puzzle: current.kind === 'daily' ? current.key.slice('daily-'.length) : null, text: formatElapsed(elapsed) + (hintsUsed ? ` (힌트 ${hintsUsed}번)` : '') });   // 오늘의 도전
     // 남은 빈칸은 X로 정리해서 그림만 남긴다
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
         if (board[r][c] === 0) board[r][c] = 2;
@@ -1440,7 +1442,7 @@ document.addEventListener('keydown', (e) => {
     const pref = store.get(MODE_KEY, {});
     if (SIZES.includes(pref.pictureSize)) pictureSize = pref.pictureSize;
     if (SIZES.includes(pref.randomSize)) randomSize = pref.randomSize;
-    setMode(['picture', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'picture');
+    setMode(openedFromDaily() ? 'daily' : ['picture', 'random', 'daily'].includes(pref.mode) ? pref.mode : 'picture');
 })();
 
     </script>
