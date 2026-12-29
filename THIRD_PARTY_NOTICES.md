@@ -1,7 +1,7 @@
 # Third-Party Notices
 
 This project avoids bundling third-party image assets with unclear provenance.
-Apart from the Pretendard font files (see Fonts), nothing below is vendored into the repository:
+Apart from the Pretendard font files (see Fonts) and the public-domain map outlines in `flight-map.html` (see Map tiles and data), nothing below is vendored into the repository:
 every library, font and map tile is loaded at runtime from the public CDN or service listed.
 
 ## Libraries
@@ -45,6 +45,11 @@ exported map images (PNG) and timelapse GIFs.
   Map data is available under the Open Database License (ODbL): https://www.openstreetmap.org/copyright.
   Tiles are used under the OSM Foundation Tile Usage Policy (https://operations.osmfoundation.org/policies/tiles/),
   which permits light use only; switch to a commercial or self-hosted tile provider if traffic grows.
+
+`flight-map.html` loads no map tiles. It has these public-domain data sets built in, simplified:
+
+- **Natural Earth** 1:10m (countries, lakes, state/province lines) — https://www.naturalearthdata.com/about/terms-of-use/
+- **OurAirports** (airport coordinates) — https://ourairports.com/data/
 
 `menu.html` links out to Kakao Map search (an external link only; no map is embedded).
 
