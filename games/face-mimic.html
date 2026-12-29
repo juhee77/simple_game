@@ -1,153 +1,791 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>네온 표정 따라하기 - 미니게임 천국</title>
-<meta name="description" content="이모지 표정을 따라하고 넘기세요">
-<link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
-<link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
-<link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}body{background:var(--bg);font-family:'Pretendard',sans-serif;color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
-.back{position:absolute;top:20px;left:20px;z-index:10}
-h1{font-size:1.8rem;margin:40px 0 5px;background:linear-gradient(135deg,#eb489d,#ec4899);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-@keyframes pop {
-    0% { transform: scale(0.5); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
-}
-.face-card{width:90%;max-width:400px;min-height:300px;background:var(--tint-2);border-radius:30px;border:3px solid #ec4899;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:20px auto;font-size:8rem;color:var(--text);box-shadow:0 0 30px rgba(236, 72, 153, 0.09)}
-.expr-btn{font-size:3rem;padding:20px;border-radius:20px;background:var(--tint-1);border:2px solid var(--line);cursor:pointer;transition:all .3s;text-align:center; color: var(--text)}
-.expr-btn:hover{border-color:#ec4899;transform:scale(1.05)}
-.btn{background:linear-gradient(135deg,#f472b6,#ec4899);border:none;color:var(--text);padding:14px 40px;font-size:1.1rem;font-weight:700;border-radius:50px;cursor:pointer;margin:15px;box-shadow:0 0 20px rgba(236, 72, 153, 0.14);transition:all .3s}
-.btn:hover{transform:translateY(-2px);box-shadow:0 5px 25px rgba(236, 72, 153, 0.23)}
-.gallery{display:none}
-</style>
-    <script src="../scripts/game-common.js?v=be68ff81"></script>
-</head>
-<body>
-<a href="../index.html" class="back back-button">← 메인</a>
-<h1>🤪 네온 표정 따라하기</h1>
-<div id="setup" style="text-align:center;width:90%;max-width:400px;margin-top:40px">
-    <div style="font-size:4rem;margin-bottom:20px">🎭</div>
-    <p style="color:var(--muted);margin:15px 0">상대의 표정을 보고 어떤 이모지였는지 맞히세요!</p>
-    <div style="margin-bottom:20px">
-        <label style="display:block;color:var(--muted);font-size:0.8rem;margin-bottom:5px">참가자 수 (2~30명)</label>
-        <input id="player-count" type="number" value="4" min="2" max="30" style="padding:15px;border-radius:15px;border:2px solid #ec4899;background:var(--tint-1);color:var(--text);width:100%;text-align:center;font-size:1.2rem;outline:none">
-    </div>
-    <button class="btn" onclick="startGame()">도전 시작!</button>
-</div>
-
-<div id="game" style="display:none;width:100%;max-width:400px;text-align:center;margin-top:20px;padding:10px">
-    <div id="player-label" style="font-size:1.5rem;font-weight:700;color:#bd156d;margin-bottom:10px">플레이어 1의 차례</div>
-    <div id="phase-container"></div>
-</div>
-
-<div id="game-over" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:var(--veil);flex-direction:column;align-items:center;justify-content:center;z-index:100;text-align:center">
-    <div style="font-size:5rem;margin-bottom:20px">❌😵</div>
-    <h2 style="font-size:2.5rem;color:#c21616;margin-bottom:10px">오답입니다!</h2>
-    <p style="font-size:1.2rem;color:var(--muted);margin-bottom:30px" id="loser-msg"></p>
-    <button class="btn" onclick="location.reload()" style="background:white;color:black">다시 도전</button>
-</div>
-
-<script>
-// sort(()=>Math.random()-.5)는 균등 분포가 아니므로 Fisher-Yates로 섞는다
-function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-const emojis=['😂','😍','🤔','😱','😎','🤩','😡','🙄','🥳','🥺','😴','👽','🤡','👻','🦁','🐶'];
-let totalPlayers=4, currentPlayer=1, targetEmoji='', phase='show';
-
-function startGame(){
-    totalPlayers = Math.min(30, Math.max(2, +document.getElementById('player-count').value || 4));
-    document.getElementById('setup').style.display = 'none';
-    const game = document.getElementById('game');
-    game.style.display = 'block';
-    game.style.visibility = 'visible';
-    game.style.opacity = '1';
-    nextTurn();
-}
-
-function nextTurn(){
-    phase = 'show';
-    targetEmoji = emojis[Math.floor(Math.random()*emojis.length)];
-    render();
-}
-
-function render(){
-    const container = document.getElementById('phase-container');
-    const label = document.getElementById('player-label');
-    if(!container || !label) return;
-    
-    if(phase === 'show') {
-        label.textContent = `플레이어 ${currentPlayer}의 차례 (표정 짓기)`;
-        container.innerHTML = `
-            <div class="face-card" style="font-size:8rem;margin:20px auto;animation:pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)">${targetEmoji}</div>
-            <p class="info" style="color:var(--muted);margin-bottom:15px">위 표정을 지은 채로 다음 사람에게 폰을 넘기세요!</p>
-            <button class="btn" onclick="goToPass()">흉내 완료 & 넘기기</button>
-        `;
-    } else if(phase === 'pass') {
-        const nextP = (currentPlayer % totalPlayers) + 1;
-        label.textContent = `다음 플레이어에게 전달하세요`;
-        container.innerHTML = `
-            <div style="font-size:5rem;margin:40px 0">📱➡👤</div>
-            <p class="info" style="color:var(--muted);margin-bottom:15px">플레이어 ${nextP}님이 폰을 받으면 확인을 눌러주세요.</p>
-            <button class="btn" onclick="goToGuess()">받았습니다!</button>
-        `;
-    } else if(phase === 'guess') {
-        const nextP = (currentPlayer % totalPlayers) + 1;
-        label.textContent = `플레이어 ${nextP}의 차례 (정답 맞히기)`;
-        
-        let options = [targetEmoji];
-        while(options.length < 4) {
-            let rand = emojis[Math.floor(Math.random()*emojis.length)];
-            if(!options.includes(rand)) options.push(rand);
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>네온 표정 따라하기 - 미니게임 천국</title>
+    <meta name="description" content="표정만 보고 어떤 이모지·상황인지 다 같이 맞히는 파티 게임. 모두 같은 횟수로 하고 점수로 순위를 가려요">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <style>
+        :root {
+            --accent: #be185d;
+            --accent-soft: #fce7f3;
+            --accent-ink: #9d174d;
         }
-        options = shuffleArray(options);
-        
-        container.innerHTML = `
-            <p class="info" style="color:var(--muted);margin-bottom:15px">이전 플레이어가 지었던 표정은 무엇일까요?</p>
-            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:15px;margin-top:10px">
-                ${options.map(opt => `<div class="expr-btn" onclick="checkAnswer('${opt}')" style="font-size:3rem;padding:20px">${opt}</div>`).join('')}
-            </div>
-        `;
-    }
-}
 
-function goToPass(){
-    phase = 'pass';
-    render();
-}
+        .game-container { max-width: 560px; }
+        [hidden] { display: none !important; }
+        button { font-family: inherit; }
+        button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px solid var(--focus, #a5b4fc); outline-offset: 2px; }
 
-function goToGuess(){
-    phase = 'guess';
-    render();
-}
+        .card {
+            padding: 1rem;
+            margin-bottom: 0.8rem;
+            border-radius: var(--r-lg);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow-sm);
+        }
+        .card h2 { margin: 16px 0 8px; font-size: 0.92rem; font-weight: 700; color: var(--text-2); }
+        .start-sticky { border-radius: var(--r-md); }
+        .lead { color: var(--text-2); line-height: 1.55; word-break: keep-all; }
+        .note { margin-top: 0.5rem; font-size: 0.88rem; line-height: 1.55; color: var(--muted); text-align: center; word-break: keep-all; }
 
-function checkAnswer(selected){
-    if(selected === targetEmoji) {
-        currentPlayer = (currentPlayer % totalPlayers) + 1;
-        nextTurn();
-    } else {
-        const nextP = (currentPlayer % totalPlayers) + 1;
-        document.getElementById('loser-msg').textContent = `플레이어 ${nextP}님이 틀렸습니다! 정답은 ${targetEmoji} 였습니다.`;
-        document.getElementById('game-over').style.display = 'flex';
-    }
-}
-</script>
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chips button {
+            min-height: 44px;
+            max-width: 100%;
+            padding: 6px 14px;
+            border-radius: 22px;
+            border: 1px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 0.95rem;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+            cursor: pointer;
+        }
+        .chips button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+        .chips button:disabled { opacity: 0.4; cursor: default; }
+
+        .people { display: flex; align-items: center; justify-content: center; gap: 18px; }
+        .people button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.4rem; font-weight: 700; cursor: pointer; }
+        .people button:disabled { opacity: 0.4; cursor: default; }
+        .people b { min-width: 3em; font-size: 1.5rem; text-align: center; }
+        .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .names input {
+            width: 100%;
+            min-height: 44px;
+            padding: 0 12px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface-2);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 16px;
+        }
+
+        .btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            padding: 0 12px;
+            border-radius: var(--r-md);
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn.big { width: 100%; min-height: 58px; font-size: 1.15rem; }
+        .btn:disabled { opacity: 0.45; cursor: default; }
+        .row { display: flex; gap: 8px; margin: 0.6rem 0; }
+        .link {
+            display: block;
+            width: 100%;
+            min-height: 44px;
+            border: 0;
+            background: none;
+            color: var(--text-2);
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+
+        .status { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 0.6rem; font-weight: 700; }
+        .status span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .status span:last-child { flex: none; color: var(--text-2); }
+
+        .pass { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 290px; text-align: center; }
+        .pass .ico { font-size: 3.4rem; line-height: 1.2; }
+        .pass b { display: block; max-width: 100%; margin: 0.6rem 0 0.4rem; font-size: 1.8rem; overflow-wrap: anywhere; }
+
+        .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+        .rank li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+        .rank .no { font-weight: 800; text-align: center; }
+        .rank .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+        .rank .pts { font-weight: 800; font-variant-numeric: tabular-nums; }
+        .rank small { grid-column: 2 / -1; font-size: 0.84rem; color: var(--muted); }
+        .headline { margin: 0 0 1rem; text-align: center; font-size: 1.25rem; font-weight: 800; overflow-wrap: anywhere; }
+        .awards { display: grid; gap: 6px; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); line-height: 1.5; overflow-wrap: anywhere; }
+
+        /* ── 표정 ── */
+        .secret { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; min-height: 320px; text-align: center; }
+        .secret .face { font-size: 7rem; line-height: 1.15; }
+        .secret b { font-size: 1.25rem; word-break: keep-all; }
+        .secret b.scene { margin: 1rem 0; font-size: 1.75rem; line-height: 1.4; text-wrap: balance; }
+        .call { min-height: 1.4em; margin: 0.2rem 0 0.7rem; text-align: center; font-size: 1.4rem; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
+        .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 0.8rem; }
+        .choice {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-height: 138px;
+            padding: 30px 10px 12px;
+            border-radius: var(--r-lg);
+            border: 2px solid var(--line);
+            background: var(--surface);
+            color: var(--text);
+            text-align: center;
+        }
+        button.choice { cursor: pointer; }
+        .choice i { position: absolute; top: 8px; left: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-style: normal; font-weight: 800; line-height: 30px; }
+        .choice .icon { font-size: 3.2rem; line-height: 1.15; }
+        .choice .cap { font-size: 0.86rem; color: var(--text-2); word-break: keep-all; }
+        .choice .scene { font-size: 1.08rem; font-weight: 700; line-height: 1.4; word-break: keep-all; text-wrap: balance; }
+        .choice.right { border-color: var(--ok); background: var(--ok-soft); }
+        .choice.right i { background: var(--ok); color: #fff; }
+        .choice.wrong { border-color: var(--bad); background: var(--bad-soft); }
+        .choice.dim { opacity: 0.5; }
+        .verdict:empty { display: none; }
+        .verdict { margin-bottom: 0.8rem; text-align: center; font-weight: 700; color: var(--text-2); overflow-wrap: anywhere; }
+        #mark h2 { margin-top: 0; }
+        #all { margin-top: 10px; }
+    </style>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
+</head>
+
+<body>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">🤪 네온 표정 따라하기</h1>
+        </header>
+
+        <main>
+            <!-- 준비 -->
+            <section id="setup">
+                <div class="card">
+                    <p class="lead" id="lead"></p>
+                    <h2>몇 명이서?</h2>
+                    <div class="people">
+                        <button type="button" id="minus" aria-label="한 명 줄이기">−</button>
+                        <b id="count" aria-live="polite"></b>
+                        <button type="button" id="plus" aria-label="한 명 늘리기">+</button>
+                    </div>
+                    <div class="names" id="names"></div>
+                    <div id="roster"></div>
+                    <div id="chip-box"></div>
+                </div>
+                <div class="start-sticky"><button type="button" class="btn main big" id="start">시작하기</button></div>
+                <p class="note" id="setup-note"></p>
+            </section>
+
+            <!-- 진행 -->
+            <section id="game" hidden>
+                <div class="status" aria-live="polite"><span id="who"></span><span id="round"></span></div>
+
+                <div id="pass" hidden>
+                    <div class="card pass">
+                        <div class="ico" id="pass-ico"></div>
+                        <b id="pass-name"></b>
+                        <p class="lead" id="pass-text"></p>
+                    </div>
+                    <button type="button" class="btn main big" id="ready"></button>
+                </div>
+
+                <div id="secret" hidden>
+                    <div class="card secret" id="secret-body"></div>
+                    <button type="button" class="btn main big" id="go"></button>
+                    <button type="button" class="link" id="swap">다른 제시어로 바꾸기 (한 번)</button>
+                </div>
+
+                <div id="choose" hidden>
+                    <p class="call" id="call" aria-live="polite"></p>
+                    <div class="choices" id="choices"></div>
+                    <p class="verdict" id="verdict"></p>
+                    <div class="card" id="mark" hidden>
+                        <h2 id="mark-title"></h2>
+                        <div class="chips" id="winners"></div>
+                        <button type="button" class="btn" id="all" style="width:100%"></button>
+                        <p class="note" id="mark-note"></p>
+                    </div>
+                    <button type="button" class="btn main big" id="choose-go"></button>
+                </div>
+
+                <button type="button" class="link" id="quit">그만하기</button>
+            </section>
+
+            <!-- 끝 -->
+            <section id="final" hidden>
+                <div class="card" id="final-body" aria-live="polite"></div>
+                <div class="row">
+                    <button type="button" class="btn main" id="copy">📋 결과 복사</button>
+                    <button type="button" class="btn" id="again">한 판 더</button>
+                </div>
+                <button type="button" class="link" id="home">처음으로</button>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // ── 제시어 데이터 시작 ── (여기부터 '규칙 끝'까지는 화면 없이도 돌아간다)
+        // 느낌이 비슷한 것끼리 묶어 둔다. 보기를 만들 때 같은 묶음에서 헷갈리는 것을 고른다.
+        const FACE_SETS = {
+            웃음: ['😂 배꼽 잡고 웃기', '😊 수줍은 눈웃음', '😆 눈 질끈 감고 웃기', '😁 이가 다 보이게 웃기', '🥳 신나서 파티', '😅 식은땀 흘리며 웃기'],
+            사랑: ['😍 한눈에 반함', '😘 윙크하며 뽀뽀', '🥰 사랑에 푹 빠짐', '😋 맛있어서 혀 날름', '🤩 연예인을 본 눈', '😚 눈 감고 뽀뽀'],
+            여유: ['😎 멋진 척', '😏 한쪽 입꼬리만 씨익', '😌 세상 편안함', '🤭 입 가리고 키득', '😇 착한 척', '😉 찡긋 윙크'],
+            화남: ['😡 머리끝까지 화남', '😤 콧김 씩씩', '🤬 욕 나오기 직전', '😠 눈썹 찌푸리기', '🙄 눈 위로 굴리기', '😒 못마땅한 눈'],
+            슬픔: ['😭 펑펑 울기', '😢 눈물 한 방울', '🥺 애원하는 눈', '😞 풀이 죽음', '😩 더는 못 하겠음', '😖 얼굴 잔뜩 구기기'],
+            놀람: ['😱 비명 지르기', '😨 겁에 질림', '😳 얼굴이 빨개짐', '😮 입이 떡 벌어짐', '🤯 머리가 터질 듯', '😬 이 악물고 어색'],
+            몸: ['😴 쿨쿨 자기', '🥱 크게 하품', '🥵 더워서 녹음', '🥶 추워서 덜덜', '🤢 속이 울렁', '🤧 재채기'],
+            아리송: ['🤔 곰곰이 생각', '🧐 뚫어지게 살피기', '🤨 한쪽 눈썹 올리기', '😜 윙크하며 메롱', '🤪 정신 나간 표정', '😐 아무 표정 없음', '🤐 입에 지퍼'],
+        };
+        const SCENE_SETS = {
+            참기: ['상사에게 혼나는데 웃음이 터질 때', '조용한 도서관에서 방귀를 참을 때', '수업 시간에 짝꿍이 자꾸 웃길 때', '친구 이에 낀 고춧가루를 봤을 때', '사진 찍는데 눈 깜빡임을 참을 때',
+                '재채기가 나올 듯 말 듯 할 때', '화장실이 급한데 줄이 길 때', '재미없는 농담에 웃어 줘야 할 때', '비밀을 말하고 싶어 입이 근질거릴 때', '코에 모기가 앉았는데 움직일 수 없을 때'],
+            당황: ['모르는 사람에게 반갑게 인사했을 때', '버스에서 졸다가 종점까지 갔을 때', '단톡방에 잘못 보낸 걸 깨달았을 때', '계산하려는데 지갑이 없을 때', '화장실에 휴지가 없는 걸 알았을 때',
+                '발표하려는데 머릿속이 하얘졌을 때', '이름이 기억 안 나는 사람이 아는 척할 때', '조용한 회의에서 배가 꼬르륵거릴 때', '넘어졌는데 모두 쳐다볼 때', '혼자 춤추다가 들켰을 때'],
+            맛: ['엄청 신 레몬을 씹었을 때', '너무 매운데 안 매운 척할 때', '뜨거운 국물을 벌컥 마셨을 때', '콜라인 줄 알고 간장을 마셨을 때', '상한 우유를 한 모금 마셨을 때',
+                '아이스크림에 머리가 띵할 때', '인생 최고의 고기를 한 입 먹었을 때', '맛없는 요리를 맛있는 척 먹을 때', '쓴 가루약이 혀에 붙었을 때', '고추냉이를 덩어리째 씹었을 때'],
+            기쁨: ['복권에 당첨된 걸 확인했을 때', '내일이 쉬는 날인 걸 깨달았을 때', '퇴근하기 5분 전', '옛날 옷에서 만 원을 찾았을 때', '시험이 취소됐다는 말을 들었을 때',
+                '통장에 월급이 들어왔을 때', '기다리던 택배가 도착했을 때', '응원하는 팀이 마지막에 역전했을 때', '강아지가 꼬리 흔들며 달려올 때', '마지막 치킨 조각이 내 차지일 때'],
+            억울: ['내가 안 했는데 혼날 때', '누가 내 아이스크림을 먹어 버렸을 때', '세 시간 쓴 글이 날아갔을 때', '앞에서 누가 새치기했을 때', '윗집이 밤새 쿵쿵거릴 때',
+                '한 시간 늦은 친구가 안 미안해할 때', '게임에서 1초 남기고 졌을 때', '영화 결말을 미리 들어 버렸을 때', '나만 빼고 놀러 간 사진을 봤을 때', '동생이 내 옷을 몰래 입고 나갔을 때'],
+            울컥: ['영화를 보다가 눈물이 날 때', '새 휴대폰을 떨어뜨려 금이 갔을 때', '내 생일인데 아무도 모를 때', '연휴 마지막 날 밤', '미용실 거울에서 망한 머리를 봤을 때',
+                '친한 친구가 멀리 이사 갈 때', '아이가 삐뚤빼뚤 쓴 편지를 줬을 때', '남은 줄 알았던 과자 봉지가 비었을 때', '좋아하는 사람이 다른 사람과 걸어갈 때', '깜짝 생일 파티를 받았을 때'],
+            무서움: ['귀신의 집에서 누가 발목을 잡았을 때', '한밤중 거울 속에서 뭔가 움직였을 때', '얼굴 앞에서 벌이 날아다닐 때', '놀이기구가 꼭대기에서 멈췄을 때', '엘리베이터가 덜컹 멈췄을 때',
+                '신발 안에서 벌레가 나왔을 때', '밤길에 뒤에서 발소리가 들릴 때', '주사 맞기 직전', '높은 다리에서 아래를 봤을 때', '늦잠 잔 걸 깨닫고 벌떡 일어났을 때'],
+            피곤: ['지루한 설명을 들으며 졸음을 참을 때', '월요일 아침 알람이 울릴 때', '밤새우고 출근했을 때', '낮잠에서 깼는데 몇 시인지 모를 때', '만원 지하철에 끼어 있을 때',
+                '산 정상이 아직도 멀었을 때', '마지막 팔굽혀펴기 하나가 남았을 때', '점심 먹고 난 오후 세 시', '한 시간째 통화가 안 끝날 때', '똑같은 이야기를 열 번째 들을 때'],
+            설렘: ['좋아하는 사람에게 답장이 왔을 때', '첫 데이트 상대를 기다릴 때', '새로 한 머리를 알아봐 줬을 때', '누가 내 칭찬을 하는 걸 엿들었을 때', '1등 해 놓고 별거 아닌 척할 때',
+                '내가 만든 요리가 맛있다고 할 때', '새 신발을 신고 처음 나왔을 때', '멋지다는 말에 아닌 척할 때', '새 시계를 은근히 자랑할 때', '무대에서 멋지게 노래할 때'],
+            아픔: ['얼음물에 발을 담갔을 때', '뜨거운 탕에 천천히 들어갈 때', '새끼발가락을 문틀에 찧었을 때', '발에 쥐가 났을 때', '한겨울에 버스를 기다릴 때',
+                '한여름에 에어컨이 고장 났을 때', '간지럼을 꾹 참을 때', '치과에서 입을 벌리고 있을 때', '눈에 비누 거품이 들어갔을 때', '등이 가려운데 손이 안 닿을 때'],
+        };
+        const PROMPTS = [
+            ...Object.entries(FACE_SETS).flatMap(([set, list]) => list.map((s) => { const at = s.indexOf(' '); return { id: s.slice(0, at), kind: 'face', set, icon: s.slice(0, at), text: s.slice(at + 1) }; })),
+            ...Object.entries(SCENE_SETS).flatMap(([set, list]) => list.map((s) => ({ id: s, kind: 'scene', set, icon: '', text: s }))),
+        ];
+        const deckOf = (kind) => kind === 'mix' ? PROMPTS : PROMPTS.filter((p) => p.kind === kind);
+
+        function shuffled(list, random = Math.random) {
+            const a = [...list];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        // 나온 제시어 목록(used)은 오래된 것이 앞이다. 다시 나오면 맨 뒤로 옮긴다.
+        const touch = (used, id) => [...used.filter((v) => v !== id), id];
+
+        // 안 나온 것부터 뽑고, 모두 나왔으면 가장 오래전에 나온 것들 가운데서 뽑는다.
+        // 이번 판에 나온 것(inGame)은 절대 다시 뽑지 않는다.
+        function drawPrompt(deck, used, inGame, random = Math.random) {
+            const left = deck.filter((p) => !inGame.has(p.id));
+            if (!left.length) return null;
+            const fresh = left.filter((p) => !used.includes(p.id));
+            if (fresh.length) return fresh[Math.floor(random() * fresh.length)];
+            const old = [...left].sort((a, b) => used.indexOf(a.id) - used.indexOf(b.id));
+            return old[Math.floor(random() * Math.ceil(old.length / 4))];
+        }
+
+        // 점수가 같으면 같은 등수
+        function ranked(list, value) {
+            const sorted = [...list].sort((a, b) => value(b) - value(a));
+            return sorted.map((p) => ({ p, value: value(p), no: 1 + sorted.filter((o) => value(o) > value(p)).length }));
+        }
+        // 어떤 점수가 가장 높은 사람들. 모두 0점이면 아무도 없다
+        function best(list, value) {
+            const top = Math.max(...list.map(value));
+            return top > 0 ? list.filter((p) => value(p) === top) : [];
+        }
+
+        // 섞어서 할 때는 이모지와 상황이 반반 나오게 종류를 먼저 고른다
+        function nextPrompt(kind, used, inGame, random = Math.random) {
+            if (kind !== 'mix') return drawPrompt(deckOf(kind), used, inGame, random);
+            const first = random() < 0.5 ? 'face' : 'scene', other = first === 'face' ? 'scene' : 'face';
+            const isFresh = (k) => deckOf(k).some((p) => !inGame.has(p.id) && !used.includes(p.id));
+            const pick = isFresh(first) || !isFresh(other) ? first : other;
+            return drawPrompt(deckOf(pick), used, inGame, random) || drawPrompt(deckOf(pick === first ? other : first), used, inGame, random);
+        }
+
+        // 보기 4개. close면 셋 다 느낌이 비슷한 것, 아니면 하나만 비슷하고 둘은 서로 다른 느낌.
+        // 이번 판에 이미 정답이었던 것은 뺄 수 있으니, 되도록 안 나온 것으로 채운다.
+        function makeChoices(prompt, level, inGame, random = Math.random) {
+            const rest = shuffled(PROMPTS.filter((p) => p.kind === prompt.kind && p !== prompt), random)
+                .sort((a, b) => inGame.has(a.id) - inGame.has(b.id));
+            const near = rest.filter((p) => p.set === prompt.set), far = rest.filter((p) => p.set !== prompt.set);
+            const list = near.slice(0, level === 'close' ? 3 : 1);
+            for (const p of far) if (list.length < 3 && !list.some((o) => o.set === p.set)) list.push(p);
+            return shuffled([prompt, ...list], random);
+        }
+
+        // 다 같이: 맞힌 사람은 1점씩, 표정 지은 사람은 절반 이상이 맞히면 2점, 한 명이라도 맞히면 1점
+        const actorPoints = (right, guessers) => !right ? 0 : right * 2 >= guessers ? 2 : 1;
+        // 넘기기: 맞히면 맞힌 사람 2점, 표정 지은 사람 1점
+        const PASS_POINTS = { guess: 2, act: 1 };
+        // 모두 같은 횟수로 표정을 짓는다. first는 판마다 한 칸씩 밀린다
+        const actorAt = (turn, people, first = 0) => (first + turn) % people;
+        const roundsFit = (rounds, people, kind) => rounds * people <= deckOf(kind).length;
+        // ── 규칙 끝 ──
+
+        const KEY = 'face-mimic:v1', USED_KEY = 'face-mimic:used';
+        const MIN_PEOPLE = 2, MAX_PEOPLE = 30;
+        const PARTS = ['pass', 'secret', 'choose'];
+        const CHOICES = {
+            mode: { title: '어떻게 맞힐까요?', items: [['together', '다 같이 손가락으로'], ['pass', '다음 사람이 혼자']] },
+            kind: { title: '제시어', items: [['mix', '섞어서'], ['face', '이모지만'], ['scene', '상황만']] },
+            level: { title: '보기', items: [['mix', '골고루'], ['close', '비슷한 것끼리 (어려움)']] },
+            rounds: { title: '한 사람이 표정을 몇 번?', items: [[1, '1번'], [2, '2번'], [3, '3번']] },
+        };
+        const DEFAULTS = { mode: 'together', kind: 'mix', level: 'mix', rounds: 1 };
+        // 둘이서는 맞힐 사람이 한 명뿐이라 넘기기만 된다
+        const canPick = (key, value) => key === 'mode' ? value === 'pass' || state.people > 2
+            : key === 'rounds' ? roundsFit(value, state.people, state.kind) : true;
+        // 골라 둔 것이 지금 인원으로 안 되면, 저장한 것은 그대로 두고 될 수 있는 것으로 대신한다
+        const pickedOf = (key) => canPick(key, state[key]) ? state[key] : key === 'mode' ? 'pass' : 1;
+
+        const $ = (id) => document.getElementById(id);
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;   // 이름은 HTML로 해석하지 않는다
+            if (tag === 'button') node.type = 'button';
+            return node;
+        }
+
+        // ── 고른 것과 나온 제시어 기억하기 ──
+        function readJson(key) {
+            try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }   // 깨진 저장본은 무시
+        }
+        function writeJson(key, value) {
+            try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 시크릿 모드 등: 기억만 못 할 뿐이다 */ }
+        }
+        const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+        const savedUsed = readJson(USED_KEY);
+        let used = Array.isArray(savedUsed) ? savedUsed.filter((v) => typeof v === 'string') : [];
+        function remember(id) { used = touch(used, id); writeJson(USED_KEY, used); }
+
+        const state = { ...DEFAULTS, people: 4, names: [] };
+        (function load() {
+            const raw = readJson(KEY);
+            if (!isObject(raw)) return;
+            for (const key of Object.keys(CHOICES)) if (CHOICES[key].items.some(([v]) => v === raw[key])) state[key] = raw[key];
+            if (Number.isInteger(raw.people) && raw.people >= MIN_PEOPLE && raw.people <= MAX_PEOPLE) state.people = raw.people;
+            if (Array.isArray(raw.names)) state.names = raw.names.slice(0, MAX_PEOPLE).map((n) => typeof n === 'string' ? n.slice(0, 12) : '');
+        })();
+        const save = () => writeJson(KEY, state);
+        const nameOf = (i) => (state.names[i] || '').trim() || `${i + 1}번`;
+
+        // ── 준비 화면 ──
+        function renderChips() {
+            const box = $('chip-box');
+            box.textContent = '';
+            for (const [key, { title, items }] of Object.entries(CHOICES)) {
+                const picked = pickedOf(key), chips = el('div', 'chips');
+                chips.setAttribute('role', 'group');
+                chips.setAttribute('aria-label', title);
+                for (const [value, label] of items) {
+                    const b = el('button', '', label);
+                    b.dataset.key = key;
+                    b.dataset.value = value;
+                    b.disabled = !canPick(key, value);
+                    b.setAttribute('aria-pressed', String(picked === value));
+                    b.onclick = () => {
+                        state[key] = value;
+                        save();
+                        renderSetup();
+                        box.querySelector(`[data-key="${key}"][data-value="${value}"]`).focus({ preventScroll: true });
+                    };
+                    chips.append(b);
+                }
+                box.append(el('h2', '', title), chips);
+            }
+        }
+
+        function renderPeople() {
+            $('count').textContent = `${state.people}명`;
+            $('minus').disabled = state.people <= MIN_PEOPLE;
+            $('plus').disabled = state.people >= MAX_PEOPLE;
+            const box = $('names');
+            while (box.children.length > state.people) box.lastChild.remove();
+            while (box.children.length < state.people) {
+                const i = box.children.length, input = el('input');
+                input.type = 'text';
+                input.maxLength = 12;
+                input.placeholder = `${i + 1}번`;
+                input.autocomplete = 'off';
+                input.setAttribute('aria-label', `${i + 1}번 이름`);
+                input.oninput = () => { state.names[i] = input.value; save(); roster.changed(); };
+                box.append(input);
+            }
+            [...box.children].forEach((input, i) => { if (input.value !== (state.names[i] || '')) input.value = state.names[i] || ''; });
+        }
+
+        const roster = Roster.attach({
+            mount: $('roster'),
+            get: () => state.names.slice(0, state.people).map((n) => (n || '').trim()).filter(Boolean),
+            set: (names) => {
+                state.names = names.slice(0, MAX_PEOPLE).map((n) => n.slice(0, 12));
+                if (names.length) state.people = Math.max(MIN_PEOPLE, state.names.length);
+                save();
+                renderSetup();
+                if (names.length > MAX_PEOPLE) gameAlert(`${MAX_PEOPLE}명까지 할 수 있어서 앞에서부터 ${MAX_PEOPLE}명만 넣었어요.`);
+            },
+            draft: false,   // 이름은 이 페이지가 스스로 기억한다
+        });
+        function changePeople(d) {
+            state.people = Math.min(MAX_PEOPLE, Math.max(MIN_PEOPLE, state.people + d));
+            save();
+            renderSetup();
+            roster.changed();
+        }
+        $('minus').addEventListener('click', () => changePeople(-1));
+        $('plus').addEventListener('click', () => changePeople(1));
+
+        // ── 화면 바꾸기 ──
+        // 한 번 누른 손가락이 다음 화면의 버튼까지 누르지 않게 잠깐 막는다
+        let readyAt = 0;
+        const blocked = () => performance.now() < readyAt;
+        const hold = (ms = 400) => { readyAt = performance.now() + ms; };
+        function tap(id, fn) {
+            $(id).addEventListener('click', () => {
+                if (blocked()) return;
+                hold();
+                fn();
+            });
+        }
+
+        let G = null;           // 지금 하는 판
+        let quitArmed = false;  // 잘못 눌러 판을 날리지 않게 두 번 눌러야 그만한다
+        function show(part) {
+            stopClock();
+            $('setup').hidden = part !== 'setup';
+            $('final').hidden = part !== 'final';
+            $('game').hidden = !PARTS.includes(part);
+            for (const id of PARTS) $(id).hidden = part !== id;
+            quitArmed = false;
+            $('quit').textContent = '그만하기';
+            window.scrollTo(0, 0);
+        }
+        function showPass(ico, name, text, label, next) {
+            show('pass');
+            $('pass-ico').textContent = ico;
+            $('pass-name').textContent = name;
+            $('pass-text').textContent = text;
+            $('ready').textContent = label;
+            onReady = next;
+        }
+        let onReady = null;
+        tap('ready', () => onReady());
+        function goSetup() {
+            G = null;
+            show('setup');
+            renderSetup();
+        }
+        $('quit').addEventListener('click', () => {
+            if (quitArmed) return goSetup();
+            quitArmed = true;
+            $('quit').textContent = '한 번 더 누르면 그만해요 (점수는 사라져요)';
+        });
+
+        // ── 소리 ── 첫 터치 뒤에만 켜지므로 버튼을 누를 때마다 깨운다
+        let audio = null;
+        function wakeAudio() {
+            try {
+                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state === 'suspended') audio.resume();
+            } catch { /* 소리 없이 진행 */ }
+        }
+        document.addEventListener('click', wakeAudio);
+        function beep(freq, at = 0, length = 0.14, volume = 0.16) {
+            if (!audio) return;
+            try {
+                const t = audio.currentTime + at, osc = audio.createOscillator(), gain = audio.createGain();
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(volume, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+                osc.connect(gain).connect(audio.destination);
+                osc.start(t);
+                osc.stop(t + length);
+            } catch { /* 소리 없이 진행 */ }
+        }
+        const cheer = () => [523, 659, 784].forEach((f, i) => beep(f, i * 0.09, 0.2));
+        const buzz = (pattern) => { if ('vibrate' in navigator) { try { navigator.vibrate(pattern); } catch { /* 무시 */ } } };
+
+        // ── 순위 ── 점수가 같으면 같은 등수
+        const medal = (no) => ['🥇', '🥈', '🥉'][no - 1] || `${no}등`;
+        function rankList(rows, detail) {
+            const list = el('ol', 'rank');
+            for (const { p, value, no } of rows) {
+                const li = el('li');
+                li.append(el('span', 'no', medal(no)), el('span', 'who', p.name), el('span', 'pts', `${value}점`), el('small', '', detail(p)));
+                list.append(li);
+            }
+            return list;
+        }
+        function headline(rows) {
+            const top = rows.filter((x) => x.no === 1).map((x) => x.p.name);
+            if (top.length === rows.length) return '모두 똑같아요! 다 같이 1등! 🎉';
+            return top.length > 3 ? `${top[0]} 외 ${top.length - 1}명 공동 1등! 🎉` : top.length > 1 ? `${top.join(', ')} 공동 1등! 🎉` : `${top[0]} 1등! 🎉`;
+        }
+
+        function renderSetup() {
+            renderPeople();
+            renderChips();
+            $('lead').textContent = pickedOf('mode') === 'together'
+                ? '한 명이 표정을 짓고, 나머지는 보기 네 개 중에서 고른 번호만큼 동시에 손가락을 펴요.'
+                : '표정을 지은 채 폰을 넘기면, 받은 사람이 보기 네 개 중에서 골라요.';
+            const turns = state.people * pickedOf('rounds');
+            $('setup-note').textContent = `모두 ${pickedOf('rounds')}번씩, 표정 ${turns}번이면 끝나요.`;
+        }
+
+        // ── 진행 ──
+        let clock = 0;
+        function stopClock() { clearInterval(clock); }
+        let first = 0;   // 먼저 하는 사람. 한 판 더 할 때마다 한 칸씩 민다
+
+        function begin() {
+            roster.remember();
+            const people = state.people;
+            G = {
+                mode: pickedOf('mode'), kind: state.kind, level: state.level, turns: people * pickedOf('rounds'), turn: 0, first: first % people,
+                seen: new Set(),   // 이번 판에 나온 제시어
+                players: Array.from({ length: people }, (_, i) => ({ name: nameOf(i), act: 0, guess: 0, hits: 0 })),
+            };
+            startTurn();
+        }
+        const actor = () => G.players[actorAt(G.turn, G.players.length, G.first)];
+        const guesser = () => G.players[actorAt(G.turn + 1, G.players.length, G.first)];
+
+        function renderStatus(text) {
+            $('who').textContent = text;
+            $('round').textContent = `${G.turn + 1}/${G.turns}`;
+        }
+
+        function startTurn(note = '') {
+            G.swapped = false;
+            renderStatus(`${actor().name} 차례`);
+            showPass('🎭', actor().name, `${note}표정을 지을 차례예요. 폰을 받고 혼자서만 보세요.`, '나만 보고 있어요', () => { deal(); showSecret(); });
+        }
+
+        function deal() {
+            G.prompt = nextPrompt(G.kind, used, G.seen);
+            G.seen.add(G.prompt.id);
+            remember(G.prompt.id);
+        }
+        // 바꾸고 나서도 남은 차례에 쓸 제시어가 모자라지 않을 때만
+        const canSwap = () => !G.swapped && deckOf(G.kind).length - G.seen.size >= G.turns - G.turn;
+
+        function showSecret() {
+            show('secret');
+            const p = G.prompt, box = $('secret-body');
+            box.textContent = '';
+            box.append(el('p', 'note', '다른 사람에게 보여 주지 마세요'));
+            if (p.icon) box.append(el('div', 'face', p.icon));
+            box.append(el('b', p.icon ? '' : 'scene', p.text));
+            box.append(el('p', 'lead', G.mode === 'together' ? '말과 손은 쓰지 않고 표정만! 표정을 지은 채 아래 버튼을 누르고 폰을 모두에게 보여 주세요.' : `말과 손은 쓰지 않고 표정만! 표정을 지은 채 ${guesser().name}님에게 폰을 넘기세요.`));
+            $('swap').hidden = !canSwap();
+            $('go').textContent = G.mode === 'together' ? '표정 짓고 보기 보여 주기' : '표정 짓고 넘기기';
+        }
+
+        function swap() {
+            G.swapped = true;
+            deal();
+            showSecret();
+        }
+
+        function goChoose() {
+            if (G.mode === 'together') return showChoices();
+            renderStatus(`${guesser().name} 차례`);
+            showPass('📱', guesser().name, `${actor().name}님의 표정을 잘 보고, 폰을 받으면 눌러 주세요.`, '표정을 봤어요', showChoices);
+        }
+
+        function showChoices() {
+            show('choose');
+            G.choices = makeChoices(G.prompt, G.level, G.seen);
+            const together = G.mode === 'together', box = $('choices');
+            $('call').textContent = `${actor().name}님의 표정은?`;
+            box.textContent = '';
+            G.choices.forEach((p, i) => {
+                const node = el(together ? 'div' : 'button', 'choice');
+                node.append(el('i', '', String(i + 1)));
+                if (p.icon) node.append(el('span', 'icon', p.icon));
+                node.append(el('span', p.icon ? 'cap' : 'scene', p.text));
+                if (!together) node.onclick = () => { if (!blocked() && !G.answered) answer(p); };
+                box.append(node);
+            });
+            G.answered = false;
+            $('mark').hidden = true;
+            $('verdict').textContent = '';
+            $('choose-go').hidden = !together;
+            $('choose-go').disabled = false;
+            $('choose-go').textContent = '하나, 둘, 셋!';
+            G.step = 'count';
+        }
+
+        // 다 같이: 하나 둘 셋 → 손가락 → 정답 → 맞힌 사람 고르기 → 다음
+        function chooseGo() {
+            if (G.step === 'count') countDown();
+            else if (G.step === 'answer') reveal();
+            else finishTurn();
+        }
+        function countDown() {
+            const words = ['하나', '둘', '셋! 손가락을 펴세요 ✋'];
+            let i = 0;
+            $('choose-go').disabled = true;
+            const step = () => {
+                $('call').textContent = words[i];
+                beep(i < 2 ? 440 : 880, 0, i < 2 ? 0.14 : 0.35);
+                if (++i < words.length) return;
+                stopClock();
+                buzz(60);
+                G.step = 'answer';
+                hold(500);
+                $('choose-go').disabled = false;
+                $('choose-go').textContent = '정답 보기';
+            };
+            stopClock();
+            clock = setInterval(step, 750);
+            step();
+        }
+
+        function paintAnswer(picked) {
+            [...$('choices').children].forEach((node, i) => {
+                const p = G.choices[i];
+                node.classList.add(p === G.prompt ? 'right' : p === picked ? 'wrong' : 'dim');
+                if (node.tagName === 'BUTTON') node.disabled = true;
+            });
+        }
+
+        function reveal() {
+            paintAnswer();
+            cheer();
+            const no = G.choices.indexOf(G.prompt) + 1;
+            $('call').textContent = `정답은 ${no}번!`;
+            G.right = new Set();
+            const box = $('winners');
+            box.textContent = '';
+            G.players.forEach((p, i) => {
+                if (p === actor()) return;
+                const b = el('button', '', p.name);
+                b.setAttribute('aria-pressed', 'false');
+                b.onclick = () => { if (G.right.has(i)) G.right.delete(i); else G.right.add(i); renderWinners(); };
+                b.dataset.i = i;
+                box.append(b);
+            });
+            $('mark-title').textContent = `손가락 ${no}개를 편 사람을 모두 눌러 주세요`;
+            $('mark').hidden = false;
+            G.step = 'done';
+            renderWinners();
+            $('mark').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        function renderWinners() {
+            const total = G.players.length - 1, n = G.right.size, pts = actorPoints(n, total);
+            for (const b of $('winners').children) b.setAttribute('aria-pressed', String(G.right.has(Number(b.dataset.i))));
+            $('all').textContent = n === total ? '모두 지우기' : '모두 맞힘';
+            $('mark-note').textContent = `맞힌 사람 1점씩 · ${actor().name} ${pts}점`;
+            $('choose-go').textContent = `${n ? `${n}명 맞힘` : '아무도 못 맞힘'} · ${G.turn + 1 < G.turns ? '다음' : '결과 보기'}`;
+        }
+        function finishTurn() {
+            for (const i of G.right) { G.players[i].guess += 1; G.players[i].hits++; }
+            actor().act += actorPoints(G.right.size, G.players.length - 1);
+            nextTurn();
+        }
+
+        // 넘기기: 받은 사람이 하나를 누르면 바로 채점
+        function answer(p) {
+            G.answered = true;
+            const ok = p === G.prompt;
+            paintAnswer(p);
+            if (ok) {
+                guesser().guess += PASS_POINTS.guess;
+                guesser().hits++;
+                actor().act += PASS_POINTS.act;
+                cheer();
+            } else beep(180, 0, 0.35);
+            buzz(ok ? [30, 40, 60] : 200);
+            $('call').textContent = ok ? '딩동댕! 맞았어요 🎉' : '땡! 이 표정이었어요';
+            $('verdict').textContent = ok ? `${guesser().name} +${PASS_POINTS.guess}점 · ${actor().name} +${PASS_POINTS.act}점` : '이번에는 점수가 없어요. 게임은 계속돼요!';
+            G.step = 'next';
+            hold(700);
+            $('choose-go').hidden = false;
+            $('choose-go').textContent = G.turn + 1 < G.turns ? '다음' : '결과 보기';
+        }
+
+        function nextTurn() {
+            G.turn++;
+            if (G.turn < G.turns) startTurn();
+            else showFinal();
+        }
+
+        // ── 끝 ──
+        const total = (p) => p.act + p.guess;
+        const listNames = (list) => list.length > 3 ? `${list[0].name} 외 ${list.length - 1}명` : list.map((p) => p.name).join(', ');
+        const detailOf = (p) => `표정 ${p.act}점 · 맞히기 ${p.guess}점`;
+        function awards() {
+            const act = best(G.players, (p) => p.act), eye = best(G.players, (p) => p.hits);
+            return [act.length && `🎭 표정 연기왕: ${listNames(act)}`, eye.length && `👀 눈치왕: ${listNames(eye)} (${eye[0]?.hits}번 맞힘)`].filter(Boolean);
+        }
+        function showFinal() {
+            show('final');
+            const rows = ranked(G.players, total), box = $('final-body');
+            box.textContent = '';
+            box.append(el('p', 'headline', headline(rows)), rankList(rows, detailOf));
+            if (awards().length) {
+                const node = el('div', 'awards');
+                node.append(...awards().map((t) => el('div', '', t)));
+                box.append(node);
+            }
+            cheer();
+            markGameCompleted('face-mimic');
+        }
+        function resultText() {
+            return ['🤪 표정 따라하기 결과', ...ranked(G.players, total).map(({ p, value, no }) => `${medal(no)} ${p.name} ${value}점`), ...awards(), location.origin + location.pathname].join('\n');
+        }
+
+        tap('start', begin);
+        tap('swap', swap);
+        tap('go', goChoose);
+        tap('choose-go', () => G.step === 'next' ? nextTurn() : chooseGo());
+        $('all').addEventListener('click', () => {
+            const others = G.players.map((_, i) => i).filter((i) => G.players[i] !== actor());
+            G.right = new Set(G.right.size === others.length ? [] : others);
+            renderWinners();
+        });
+        tap('again', () => { first++; begin(); });
+        tap('home', goSetup);
+        $('copy').addEventListener('click', () => Roster.copyText(resultText()));
+
+        renderSetup();
+    </script>
+
     <script type="application/json" id="game-rules">
-{
- "title": "네온 표정 따라하기",
- "goal": "상대의 표정을 보고 원래 이모지를 맞히세요.",
- "steps": [
-  "한 명이 화면의 이모지를 혼자 확인합니다.",
-  "말 없이 표정으로만 그 이모지를 흉내 냅니다.",
-  "나머지가 보기 중에서 정답을 고릅니다.",
-  "맞히면 점수를 얻고 다음 사람에게 넘깁니다."
- ],
- "tips": [
-  "손이나 소리는 쓰지 않기로 하면 훨씬 어려워집니다."
- ],
- "players": "2~30인",
- "time": "약 5분"
-}
-</script>
+    {
+        "title": "네온 표정 따라하기",
+        "goal": "말없이 표정만 보고 어떤 이모지나 상황인지 맞혀 점수를 모으세요.",
+        "steps": [
+            "차례가 된 사람만 제시어를 보고, 말과 손은 쓰지 않고 표정을 지어요.",
+            "'다 같이 손가락으로'는 폰을 모두에게 보여 주고, 하나 둘 셋에 고른 번호만큼 동시에 손가락을 펴요. 정답을 본 뒤 맞힌 사람을 눌러 주세요.",
+            "맞힌 사람은 1점씩 받아요. 표정을 지은 사람은 절반 이상이 맞히면 2점, 한 명이라도 맞히면 1점이에요.",
+            "'다음 사람이 혼자'는 표정을 지은 채 폰을 넘겨요. 맞히면 맞힌 사람 2점, 표정 지은 사람 1점이에요.",
+            "모두 같은 횟수로 표정을 지으면 끝나고, 점수로 순위를 정해요. 틀려도 탈락하지 않아요."
+        ],
+        "tips": [
+            "제시어가 어려우면 자기 차례마다 한 번 바꿀 수 있어요.",
+            "나온 제시어는 이 기기가 기억해서, 다 나올 때까지 다시 나오지 않아요.",
+            "보기를 '비슷한 것끼리'로 바꾸면 훨씬 헷갈려요."
+        ],
+        "players": "2~30인",
+        "time": "약 5~10분"
+    }
+    </script>
 </body>
+
 </html>
