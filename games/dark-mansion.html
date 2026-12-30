@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ko" data-stage>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1020">
+    <title>깜깜 저택 - 미니게임 천국</title>
+    <meta name="description" content="폰 두 대로 하는 협동 게임. 탐험가는 지금 있는 방만, 길잡이는 지도만 보고 말로 맞춰 정전된 저택에서 빠져나와요">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <link rel="stylesheet" href="../styles/talk-coop.css?v=92cd5c8f">
+    <style>
+        :root { --go: #fbbf24; --go-ink: #1c1917; }
+
+        .candle { display: flex; align-items: center; gap: .6rem; margin-bottom: .7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .candle div { flex: 1; height: 12px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+        .candle i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #f97316, #fde047); }
+        .candle.low span:last-child { color: var(--bad); }
+
+        .room { position: relative; display: grid; grid-template: 58px 1fr 58px / 58px 1fr 58px; width: min(100%, 340px); aspect-ratio: 1; margin: 0 auto .8rem; border-radius: var(--r-lg); background: #2b1d14 repeating-linear-gradient(0deg, transparent 0 22px, rgba(0, 0, 0, .28) 22px 24px); border: 6px solid #4a3426; overflow: hidden; }
+        .room.scare { animation: shake .5s; }
+        @keyframes shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+        .rug { grid-area: 2 / 2; display: grid; place-content: center; text-align: center; border-radius: 18px; border: 5px double rgba(255, 255, 255, .35); background: #3a2a1e; color: #fff; }
+        .rug i { font-style: normal; font-size: 4.2rem; line-height: 1.15; }
+        .rug b { font-size: 1.2rem; text-shadow: 0 1px 4px #000; }
+        .rug small { font-size: .9rem; font-weight: 700; text-shadow: 0 1px 4px #000; }
+        .dark { position: absolute; inset: 0; pointer-events: none; }
+        .door { z-index: 1; display: grid; place-content: center; align-self: center; justify-self: center; width: 52px; height: 52px; border: 2px solid #d6a55c; border-radius: 12px; background: #7c4a21; color: #fff; font-size: 1.3rem; font-weight: 800; line-height: 1; cursor: pointer; }
+        .door small { display: block; font-size: .72rem; margin-top: 2px; }
+        .door:disabled { background: #2a2019; border-style: dashed; border-color: #7a6450; color: #d8c7b5; cursor: default; }
+        .d0 { grid-area: 1 / 2; } .d1 { grid-area: 2 / 3; } .d2 { grid-area: 3 / 2; } .d3 { grid-area: 2 / 1; }
+        .memo { padding: .8rem 1rem; border-radius: var(--r-md); background: #f5ecd7; color: #292017; line-height: 1.5; word-break: keep-all; }
+        .memo b { font-size: 1.05rem; }
+        .memo small { display: block; font-size: .85rem; color: #5b4a36; }
+        .finds { display: flex; justify-content: center; gap: .5rem; margin: .7rem 0; }
+        .finds i { display: grid; place-content: center; width: 40px; height: 40px; border-radius: 50%; border: 2px dashed var(--line-strong); font-style: normal; font-size: 1.25rem; }
+        .finds .got { border: 2px solid #4ade80; background: rgba(74, 222, 128, .18); }
+
+        .plan { display: grid; width: 100%; max-width: 440px; margin: 0 auto; }
+        .plan button { position: relative; display: grid; place-content: center; min-width: 0; aspect-ratio: 1; padding: 0; border: 2px solid #8a7354; border-radius: 8px; background: #efe3c8; color: #292017; font-size: 1.35rem; line-height: 1.1; cursor: pointer; }
+        .plan small { font-size: .72rem; font-weight: 800; }
+        .plan .ghost { background: #46305f; border-color: #b794f4; }
+        .plan .front { background: #bbf7d0; border-color: #16a34a; }
+        .plan .pin { outline: 4px solid var(--go); outline-offset: 0; z-index: 1; }
+        .plan span { background: #c9a978; }
+        .plan .v { margin: 0 32%; }
+        .plan .h { margin: 32% 0; align-self: center; height: 36%; }
+        .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .9rem; margin-top: .8rem; color: var(--text-2); font-size: .9rem; }
+        .ask { margin-top: 1rem; display: grid; gap: .45rem; padding-left: 1.2rem; line-height: 1.5; color: var(--text-2); font-size: .95rem; word-break: keep-all; }
+        .duo { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .9rem; }
+        .duo .btn { margin: 0; font-size: .98rem; min-height: 48px; padding: .4rem; }
+
+        @media (max-height: 740px) {
+            .busy .room { width: min(100%, 282px); }
+            .rug i { font-size: 3.2rem; }
+            .busy .card { padding: .8rem; }
+        }
+        @media (prefers-reduced-motion: reduce) { .room.scare { animation: none; } }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">🕯️ 깜깜 저택</h1>
+        </header>
+        <main>
+            <section id="home">
+                <p class="lead">정전된 저택에서 잃어버린 물건을 찾아 나오세요.<br>폰 두 대에서 이 페이지를 열고, 역할을 하나씩 고르세요.</p>
+                <div class="roles">
+                    <button type="button" id="as-explorer"><i>🕯️</i><b>탐험가</b><span>촛불에 비친 방 하나만 보여요</span></button>
+                    <button type="button" id="as-guide"><i>🗺️</i><b>길잡이</b><span>지도는 있지만 탐험가가 어디 있는지 몰라요</span></button>
+                </div>
+                <p class="note mid">두 폰은 저택 번호 네 자리로 짝을 맞춰요. 페이지만 열려 있으면 인터넷이 없어도 돼요. 길잡이는 여러 명이어도 좋아요.</p>
+                <button type="button" class="link" id="as-one">폰이 한 대뿐이에요</button>
+            </section>
+
+            <section id="brief" hidden>
+                <div class="card number">
+                    <span class="note" id="brief-lead"></span>
+                    <b id="number"></b>
+                    <em>짝 확인 그림 <span id="mate"></span></em>
+                </div>
+                <button type="button" class="btn" id="send">길잡이 폰으로 링크 보내기</button>
+                <div class="card" style="margin-top:1rem">
+                    <h2>어느 집으로 갈까요?</h2>
+                    <div class="chips" id="levels" role="group" aria-label="저택 고르기"></div>
+                    <p class="note" id="level-note" style="margin-top:.7rem"></p>
+                </div>
+                <button type="button" class="btn main" id="launch">촛불 켜고 들어가기</button>
+                <button type="button" class="link" data-home>처음으로</button>
+            </section>
+
+            <section id="walk" hidden>
+                <div class="candle" id="candle"><span aria-hidden="true">🕯️</span><div><i id="wax"></i></div><span id="left"></span></div>
+                <div class="room" id="room"></div>
+                <p class="say" id="say" role="status"></p>
+                <button type="button" class="btn" style="margin-bottom:.7rem" id="peek" hidden>🗺️ 지도 보기</button>
+                <div class="memo" id="memo"></div>
+                <div class="finds" id="finds"></div>
+                <button type="button" class="link" id="quit">그만하기</button>
+            </section>
+
+            <section id="join" hidden>
+                <div class="card">
+                    <h2>탐험가 화면의 저택 번호</h2>
+                    <input class="code" id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="저택 번호 네 자리" placeholder="0000">
+                    <button type="button" class="btn main" id="join-go" disabled>지도 펼치기</button>
+                    <p class="note" style="margin-top:.7rem">번호는 1, 2, 3 중 하나로 시작해요.</p>
+                </div>
+                <button type="button" class="link" data-home>처음으로</button>
+            </section>
+
+            <section id="guide" hidden>
+                <p class="lead" id="guide-lead" style="margin-bottom:.8rem"></p>
+                <div class="card">
+                    <div class="plan" id="plan"></div>
+                    <p class="say" id="pin-say" role="status"></p>
+                    <div class="duo"><button type="button" class="btn" id="turn">↻ 지도 돌리기</button><button type="button" class="btn" id="unpin">표시 지우기</button></div>
+                    <div class="legend"><span>👻 유령 방</span><span>🚪 현관</span><span>▬ 문</span></div>
+                </div>
+                <button type="button" class="btn main" id="close-map" hidden>방으로 돌아가기</button>
+                <div class="card" id="tips"><h2>이렇게 물어보세요</h2><ul class="ask" id="ask"></ul></div>
+                <button type="button" class="link" id="leave">다른 저택 번호 넣기</button>
+            </section>
+
+            <section id="over" hidden>
+                <div class="card end">
+                    <i id="end-ico"></i><b id="end-title"></b><p class="note" id="end-text"></p>
+                    <div class="stats"><div><span>찾은 물건</span><strong id="e-found"></strong></div><div><span>남은 촛불</span><strong id="e-left"></strong></div><div><span>유령 만남</span><strong id="e-ghost"></strong></div></div>
+                    <p class="note" id="end-best"></p>
+                </div>
+                <button type="button" class="btn main" id="again">같은 저택 한 번 더 (물건 위치만 바뀌어요)</button>
+                <button type="button" class="btn" id="fresh">새 저택으로</button>
+                <button type="button" class="link" data-home>역할 바꾸기</button>
+            </section>
+        </main>
+    </div>
+
+    <script type="application/json" id="game-rules">
+    {
+        "title": "깜깜 저택",
+        "goal": "탐험가와 길잡이가 말로만 맞춰, 촛불이 꺼지기 전에 물건을 모두 찾아 현관으로 나오세요.",
+        "steps": [
+            "폰 두 대에서 이 페이지를 열어요. 한 명은 탐험가, 나머지는 길잡이를 골라요. 서로 화면은 보지 않아요.",
+            "탐험가 화면에 나온 저택 번호 네 자리를 길잡이 폰에 넣어요. '짝 확인 그림'이 같으면 준비 끝이에요.",
+            "탐험가는 지금 방에 무엇이 있고 문이 어느 쪽에 있는지 말해 줘요. 길잡이는 지도에서 탐험가가 있는 방을 찾아요.",
+            "탐험가가 쪽지를 읽어 주면, 길잡이는 그 방까지 가는 길을 알려 줘요. 유령 방은 지도에만 보여요.",
+            "유령을 만나면 촛불이 30초만큼 줄고, 놀라서 아무 방으로나 달아나요. 어디인지 다시 찾아야 해요.",
+            "물건을 다 찾고 현관으로 나오면 성공이에요. 남은 촛불이 기록이 돼요."
+        ],
+        "tips": [
+            "길잡이는 지도의 방을 눌러 탐험가가 있는 곳을 표시해 두면 편해요.",
+            "'으스스한 소리'가 나면 문으로 이어진 옆방 중에 유령이 있어요. 지금 어디인지 찾는 단서도 돼요.",
+            "지도는 오래돼서, 막힌 문이 있을 수 있어요. 막혔으면 길잡이에게 꼭 알려 주세요.",
+            "유령의 성에서는 나침반이 없어요. 탐험가의 위쪽이 지도의 위쪽이 아닐 수 있으니 지도를 돌려 보세요."
+        ],
+        "players": "2~6인",
+        "time": "약 5~10분"
+    }
+    </script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
+    <script src="../scripts/talk-coop.js?v=3089ae14"></script>
+    <script>
+        // ── 규칙 시작 ── (여기부터 '규칙 끝'까지는 화면 없이도 돌아간다. Talk만 있으면 된다)
+        // 저택(방·문·유령·현관)은 번호로 정해져 두 폰이 똑같다.
+        // 출발하는 방, 찾을 물건, 막힌 문, 지도가 돌아간 정도는 탐험가 폰만 안다.
+        const LEVELS = {
+            1: { name: '작은 별장', size: 4, ghosts: 2, items: 2, blocked: 0, seconds: 300, rugs: true, turned: false },
+            2: { name: '오래된 저택', size: 5, ghosts: 4, items: 3, blocked: 3, seconds: 420, rugs: false, turned: false },
+            3: { name: '유령의 성', size: 6, ghosts: 6, items: 3, blocked: 5, seconds: 540, rugs: false, turned: true },
+        };
+        const SCARE = 30;   // 유령을 만나면 줄어드는 촛불(초)
+        const THINGS = {
+            piano: ['피아노', '🎹'], bed: ['침대', '🛏️'], bath: ['욕조', '🛁'], sofa: ['소파', '🛋️'], toilet: ['변기', '🚽'], painting: ['그림', '🖼️'],
+            clock: ['시계', '🕰️'], books: ['책 더미', '📚'], jar: ['항아리', '🏺'], cactus: ['선인장', '🌵'], scope: ['망원경', '🔭'], globe: ['지구본', '🌍'],
+        };
+        const RUGS = { red: ['빨간', '#b91c1c', '#fecaca'], blue: ['파란', '#1d4ed8', '#bfdbfe'], green: ['초록', '#15803d', '#bbf7d0'], yellow: ['노란', '#a16207', '#fde68a'] };
+        const ITEMS = [['👓', '할머니 안경'], ['🔔', '고양이 방울'], ['🥄', '은수저'], ['✉️', '오래된 편지'], ['💍', '반지'], ['🗝️', '다락방 열쇠'], ['🧸', '곰 인형'], ['🎩', '할아버지 모자']];
+        const isHouse = (code) => /^[123]\d{3}$/.test(code);
+        const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // 위, 오른쪽, 아래, 왼쪽
+        const edge = (a, b) => a < b ? `${a}-${b}` : `${b}-${a}`;
+        function besideOf(size, room, dir) {
+            const x = room % size + DIRS[dir][0], y = Math.floor(room / size) + DIRS[dir][1];
+            return x < 0 || y < 0 || x >= size || y >= size ? -1 : y * size + x;
+        }
+        // from에서 문을 지나 갈 수 있는 방까지의 걸음 수. avoid의 방과 shut의 문은 지나지 않는다
+        function steps(house, from, avoid = house.ghosts, shut = null) {
+            const dist = new Map([[from, 0]]), queue = [from];
+            for (const room of queue) for (let d = 0; d < 4; d++) {
+                const next = besideOf(house.size, room, d);
+                if (next < 0 || dist.has(next) || avoid.has(next) || !house.doors.has(edge(room, next)) || shut?.has(edge(room, next))) continue;
+                dist.set(next, dist.get(room) + 1);
+                queue.push(next);
+            }
+            return dist;
+        }
+        const linked = (house, room) => DIRS.map((_, d) => besideOf(house.size, room, d)).filter((n) => n >= 0 && house.doors.has(edge(room, n)));
+
+        function makeHouse(code) {
+            const level = LEVELS[code[0]], { size } = level, all = Array.from({ length: size * size }, (_, i) => i);
+            for (let attempt = 0; ; attempt++) {
+                const r = Talk.seeded(`dark-mansion:${code}:${attempt}`), house = { code, level, size, doors: new Set(), ghosts: new Set(), rooms: [] };
+                // 모든 방이 이어지게 문을 놓고, 돌아갈 길이 있게 몇 개 더 놓는다
+                const edges = [];
+                for (const a of all) for (const d of [1, 2]) { const b = besideOf(size, a, d); if (b >= 0) edges.push([a, b]); }
+                const group = [...all], root = (i) => group[i] === i ? i : (group[i] = root(group[i])), spare = [];
+                for (const [a, b] of Talk.shuffled(edges, r)) { if (root(a) === root(b)) spare.push([a, b]); else { group[root(a)] = root(b); house.doors.add(edge(a, b)); } }
+                for (const [a, b] of spare.slice(0, Math.round(spare.length * 0.6))) house.doors.add(edge(a, b));
+                // 현관은 바깥쪽 방. 유령은 길을 끊지 않는 곳에만, 서로 붙지 않게 둔다
+                house.exit = Talk.pick(all.filter((i) => i % size === 0 || i % size === size - 1 || i < size || i >= size * (size - 1)), r);
+                for (const i of Talk.shuffled(all, r)) {
+                    if (house.ghosts.size === level.ghosts) break;
+                    if (i === house.exit || linked(house, i).some((n) => house.ghosts.has(n) || n === house.exit)) continue;
+                    house.ghosts.add(i);
+                    if (steps(house, house.exit).size !== all.length - house.ghosts.size) house.ghosts.delete(i);
+                }
+                if (house.ghosts.size < level.ghosts) continue;
+                // 가구: 별장은 (가구, 양탄자) 짝이 모두 다르고, 큰 집은 같은 가구가 여러 방에 있다
+                const kinds = Talk.shuffled(Object.keys(THINGS), r), rest = all.filter((i) => i !== house.exit && !house.ghosts.has(i));
+                const looks = level.rugs
+                    ? Talk.shuffled(kinds.slice(0, 8).flatMap((k) => Talk.shuffled(Object.keys(RUGS), r).slice(0, 2).map((rug) => [k, rug])), r)
+                    : Talk.shuffled(rest.map((_, i) => [kinds[i % kinds.length], null]), r);
+                rest.forEach((i, n) => { house.rooms[i] = { thing: looks[n][0], rug: looks[n][1] }; });
+                return house;
+            }
+        }
+        const nearThings = (house, room) => linked(house, room).map((n) => house.rooms[n]?.thing).filter(Boolean);
+        // 지도에서 딱 한 방만 가리키는 쪽지. 그렇게 쓸 수 없는 방이면 null
+        function clueFor(house, room) {
+            const { thing, rug } = house.rooms[room], same = house.rooms.flatMap((v, i) => v?.thing === thing ? [i] : []);
+            if (rug) return { thing, rug, near: [] };
+            if (same.length === 1) return { thing, near: [] };
+            const mine = [...new Set(nearThings(house, room))].filter((k) => k !== thing);
+            const only = (near) => same.every((i) => i === room || !near.every((k) => nearThings(house, i).includes(k)));
+            for (const k of mine) if (only([k])) return { thing, near: [k] };
+            for (const a of mine) for (const b of mine) if (a < b && only([a, b])) return { thing, near: [a, b] };
+            return null;
+        }
+        const fits = (house, clue, i) => house.rooms[i]?.thing === clue.thing && (!clue.rug || house.rooms[i].rug === clue.rug) && clue.near.every((k) => nearThings(house, i).includes(k));
+
+        // 탐험가 폰에서만 정하는 것
+        function makeNight(house, r = Math.random) {
+            const { level } = house, safe = Talk.shuffled([...steps(house, house.exit).keys()].filter((i) => i !== house.exit), r);
+            const night = { targets: [], blocked: new Set(), turn: level.turned ? Talk.int(4, r) : 0 };
+            for (const e of Talk.shuffled([...house.doors], r)) {
+                if (night.blocked.size === level.blocked) break;
+                if (e.split('-').some((i) => house.ghosts.has(Number(i)))) continue;   // 유령 방 문이 막히면 알려 주는 셈이 된다
+                night.blocked.add(e);
+                if (steps(house, house.exit, house.ghosts, night.blocked).size !== safe.length + 1) night.blocked.delete(e);
+            }
+            const items = Talk.shuffled(ITEMS, r);
+            for (const room of safe) {
+                if (night.targets.length === level.items) break;
+                const clue = clueFor(house, room);
+                if (clue) night.targets.push({ room, clue, item: items[night.targets.length] });
+            }
+            const far = steps(house, night.targets[0].room, house.ghosts, night.blocked), rooms = safe.filter((i) => !night.targets.some((t) => t.room === i));
+            night.start = Talk.pick(rooms.filter((i) => far.get(i) >= 3).concat(rooms.filter((i) => far.get(i) === 2)).slice(0, 6), r) ?? rooms[0];
+            return night;
+        }
+        // 탐험가 화면의 방향(위 0, 오른쪽 1 …)을 지도의 방향으로
+        const toMap = (night, dir) => (dir + night.turn) % 4;
+        // ── 규칙 끝 ──
+
+        const KEY = 'dark-mansion:v1', SLUG = 'dark-mansion';
+        const { el, tap, beep, buzz } = Talk;
+        const $ = (id) => document.getElementById(id);
+        const state = { level: '1', guide: '' };
+        try {
+            const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+            if (raw && Object.hasOwn(LEVELS, raw.level)) state.level = String(raw.level);
+            if (raw && typeof raw.guide === 'string' && isHouse(raw.guide)) state.guide = raw.guide;
+        } catch { /* 깨진 저장본은 무시 */ }
+        function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 기억만 못 할 뿐이다 */ } }
+        const newCode = () => state.level + String(Talk.int(1000, Math.random)).padStart(3, '0');
+        const bestKey = () => `${SLUG}:best:${state.level}${solo ? ':solo' : ''}`;
+
+        let house = null, solo = false, G = null, quitArmed = false;
+        function show(part) {
+            for (const id of ['home', 'brief', 'walk', 'join', 'guide', 'over']) $(id).hidden = id !== part;
+            document.body.classList.toggle('busy', part === 'walk' || part === 'guide');
+            quitArmed = false;
+            $('quit').textContent = '그만하기';
+            window.scrollTo(0, 0);
+            Talk.awake(part === 'walk' || part === 'guide');
+        }
+        function stop() { clearInterval(G?.timer); G = null; }
+        function goHome() { stop(); solo = false; show('home'); }
+        for (const b of document.querySelectorAll('[data-home]')) tap(b, goHome);
+
+        // ── 탐험가: 준비 ──
+        function brief(code) {
+            house = makeHouse(code);
+            $('number').textContent = code;
+            $('mate').textContent = Talk.mateOf(SLUG, code);
+            $('brief-lead').textContent = solo ? '이번 저택 번호' : '길잡이 폰에 이 번호를 넣으세요';
+            $('send').hidden = solo;
+            const box = $('levels'), l = LEVELS[state.level], best = loadBestRecord(bestKey());
+            box.textContent = '';
+            for (const [key, { name }] of Object.entries(LEVELS)) {
+                const b = el('button', '', name);
+                b.setAttribute('aria-pressed', String(state.level === key));
+                b.onclick = () => { if (state.level === key) return; state.level = key; save(); brief(newCode()); box.querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); };
+                box.append(b);
+            }
+            $('level-note').textContent = `방 ${l.size * l.size}개 · 찾을 물건 ${l.items}개 · 유령 ${l.ghosts} · 촛불 ${l.seconds / 60}분.${l.blocked ? ' 막힌 문이 있을 수 있어요.' : ''}${l.turned ? ' 나침반이 없어서 지도와 방향이 다를 수 있어요.' : ''} 집을 바꾸면 번호도 바뀌어요.${best === null ? '' : ` 최고 기록: 촛불 ${Talk.clock(best)} 남김`}`;
+            show('brief');
+        }
+        tap($('as-explorer'), () => { solo = false; brief(newCode()); });
+        tap($('as-one'), () => { solo = true; brief(newCode()); });
+        $('send').addEventListener('click', () => Talk.sendLink(`guide=${house.code}`, '깜깜 저택', `길잡이 자리예요. 저택 번호 ${house.code}`));
+
+        // ── 탐험가: 걷기 ──
+        tap($('launch'), () => {
+            stop();
+            const night = makeNight(house);
+            G = { night, at: night.start, from: null, got: 0, ghosts: 0, left: house.level.seconds, last: performance.now(), busy: false, seen: false };
+            pinned = -1;
+            view = 0;
+            $('peek').hidden = !solo;
+            $('finds').replaceChildren(...night.targets.map(() => el('i', '', '?')));
+            $('say').className = 'say';
+            $('say').textContent = '여기가 어디지? 보이는 것을 말해 주세요.';
+            renderRoom();
+            renderMemo();
+            show('walk');
+            burn();
+            G.timer = setInterval(burn, 200);
+        });
+        function burn() {
+            const now = performance.now(), before = G.left;
+            G.left = Math.max(0, G.left - Math.min(1, (now - G.last) / 1000));   // 화면이 꺼져 있던 동안은 세지 않는다
+            G.last = now;
+            shine();
+            if (G.left < 30 && Math.ceil(G.left) !== Math.ceil(before)) beep(520, 0, 0.06, 0.06, 'square');
+            if (G.left <= 0) finish(false);
+        }
+        function shine() {
+            const part = G.left / house.level.seconds;
+            $('wax').style.width = `${part * 100}%`;
+            $('left').textContent = Talk.clock(Math.ceil(G.left));
+            $('candle').classList.toggle('low', G.left < 60);
+            const dark = $('room').querySelector('.dark'), flicker = Math.random() * 4;
+            if (dark) dark.style.background = `radial-gradient(circle at 50% 50%, transparent ${22 + part * 26 + flicker}%, rgba(3, 5, 14, .86) ${62 + part * 34}%)`;
+        }
+        const doorAt = (dir) => {
+            const next = besideOf(house.size, G.at, toMap(G.night, dir));
+            if (next < 0 || !house.doors.has(edge(G.at, next))) return null;
+            return { next, shut: G.night.blocked.has(edge(G.at, next)) };
+        };
+        const ARROWS = ['▲', '▶', '▼', '◀'], SIDES = ['위쪽', '오른쪽', '아래쪽', '왼쪽'];
+        function renderRoom() {
+            const box = $('room'), rug = el('div', 'rug'), here = house.rooms[G.at];
+            box.textContent = '';
+            if (G.at === house.exit) rug.append(el('i', '', '🚪'), el('b', '', '현관'));
+            else {
+                rug.append(el('i', '', THINGS[here.thing][1]), el('b', '', THINGS[here.thing][0]));
+                if (here.rug) { rug.style.background = RUGS[here.rug][1]; rug.append(el('small', '', `${RUGS[here.rug][0]} 양탄자`)); }
+            }
+            box.append(rug, el('div', 'dark'));
+            for (let dir = 0; dir < 4; dir++) {
+                const door = doorAt(dir);
+                if (!door) continue;
+                const b = el('button', `door d${dir}`, door.shut ? '🪵' : G.from === door.next ? '↩' : ARROWS[dir]);
+                b.append(el('small', '', door.shut ? '막힘' : G.from === door.next ? '온 길' : '문'));
+                b.setAttribute('aria-label', `${SIDES[dir]} ${door.shut ? '막힌 문' : G.from === door.next ? '문, 방금 온 길' : '문'}`);
+                b.disabled = door.shut;
+                b.onclick = () => go(dir);
+                box.append(b);
+            }
+            shine();
+        }
+        const withIga = (word) => word + ((word.charCodeAt(word.length - 1) - 0xAC00) % 28 ? '이' : '가');   // 피아노가, 그림이
+        function renderMemo() {
+            const t = G.night.targets[G.got], memo = $('memo');
+            memo.textContent = '';
+            if (!t) { memo.append(el('small', '', '물건을 다 찾았어요!'), el('b', '', '🚪 이제 현관으로 나가세요.')); return; }
+            const { clue, item } = t, near = clue.near.map((k) => THINGS[k][0]);
+            memo.append(el('small', '', `쪽지 ${G.got + 1} · ${item[0]} ${item[1]}`),
+                el('b', '', near.length ? `“${withIga(THINGS[clue.thing][0])} 있는 방에 뒀단다. 문으로 이어진 옆방에 ${near.join(', ')}도 있지.”` : clue.rug ? `“${withIga(THINGS[clue.thing][0])} 있고, ${RUGS[clue.rug][0]} 양탄자가 깔린 방에 뒀단다.”` : `“${withIga(THINGS[clue.thing][0])} 있는 방에 뒀단다.”`));
+        }
+        function say(text, tone = '') { $('say').textContent = text; $('say').className = `say ${tone}`; }
+        function go(dir) {
+            if (!G || G.busy || $('walk').hidden || !Talk.ready()) return;
+            const door = doorAt(dir);
+            if (!door || door.shut) return;
+            Talk.hold(180);
+            [0, 0.12].forEach((t, i) => beep(i ? 110 : 130, t, 0.07, 0.16, 'triangle'));
+            if (house.ghosts.has(door.next)) return scare();
+            G.from = G.at;
+            G.at = door.next;
+            const t = G.night.targets[G.got];
+            let text = '', tone = '';
+            if (t && t.room === G.at) {
+                const mark = $('finds').children[G.got];
+                mark.textContent = t.item[0];
+                mark.className = 'got';
+                G.got++;
+                text = `${t.item[0]} ${t.item[1]} 찾았어요!`;
+                tone = 'good';
+                [660, 880, 1100].forEach((f, i) => beep(f, i * 0.09, 0.2));
+                buzz(40);
+                renderMemo();
+            } else if (G.at === house.exit) {
+                if (G.got === G.night.targets.length) return finish(true);
+                text = '여기가 현관이에요. 아직 찾을 물건이 남았어요.';
+            }
+            renderRoom();
+            if (linked(house, G.at).some((n) => house.ghosts.has(n))) {
+                text += `${text ? ' ' : ''}옆방 어딘가에서 으스스한 소리가 나요…`;
+                beep(240, 0.15, 0.7, 0.05, 'sine', 180);
+            }
+            say(text, tone);
+        }
+        function scare() {
+            const game = G, box = $('room'), rug = el('div', 'rug');
+            G.busy = true;
+            G.ghosts++;
+            G.left = Math.max(0, G.left - SCARE);
+            rug.style.background = '#46305f';
+            rug.append(el('i', '', '👻'), el('b', '', '까꿍!'));
+            box.replaceChildren(rug, el('div', 'dark'));
+            box.classList.remove('scare');
+            void box.offsetWidth;
+            box.classList.add('scare');
+            beep(300, 0, 0.5, 0.2, 'sawtooth', 900);
+            buzz([80, 40, 120]);
+            say(`유령이다! 촛불이 ${SCARE}초만큼 줄었어요.`, 'bad');
+            setTimeout(() => {
+                if (G !== game) return;
+                // 놀라서 달아난 곳: 지금 있던 방에서 떨어진, 목표가 아닌 방
+                const far = steps(house, G.at), goal = G.night.targets[G.got]?.room;
+                const rooms = [...far].filter(([i, n]) => n >= 2 && i !== house.exit && i !== goal).map(([i]) => i);
+                G.at = Talk.pick(rooms.length ? rooms : [...far.keys()].filter((i) => i !== house.exit && i !== goal), Math.random);
+                G.from = null;
+                G.busy = false;
+                renderRoom();
+                say('놀라서 아무 방으로나 달아났어요. 여긴 또 어디지?');
+            }, 1500);
+        }
+        document.addEventListener('keydown', (e) => {
+            const dir = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key);
+            if (dir < 0 || !G || $('walk').hidden || document.querySelector('.rules-overlay:not([hidden]), dialog[open]')) return;
+            e.preventDefault();
+            go(dir);
+        });
+        function finish(win) {
+            const g = G, left = Math.ceil(g.left), total = g.night.targets.length;
+            stop();
+            show('over');
+            Talk.hold(700);
+            $('end-ico').textContent = win ? '🌅' : '👻';
+            $('end-title').textContent = win ? (g.ghosts ? '무사히 저택을 빠져나왔어요!' : '유령을 한 번도 안 만나고 나왔어요!') : '촛불이 꺼졌어요';
+            $('end-text').textContent = win ? '할머니가 아주 좋아하세요. 유령들은 다음에 또 놀러 오래요.' : '걱정 마세요. 유령들이 손을 꼭 잡고 현관까지 데려다줬어요. 어디서 길이 엇갈렸는지 이야기해 보세요.';
+            $('e-found').textContent = `${g.got}/${total}`;
+            $('e-left').textContent = Talk.clock(left);
+            $('e-ghost').textContent = `${g.ghosts}번`;
+            $('end-best').textContent = '';
+            if (win) {
+                const best = loadBestRecord(bestKey());
+                saveBestRecord(bestKey(), left, false);
+                $('end-best').textContent = best === null || left > best ? `${house.level.name} 최고 기록이에요!` : `${house.level.name} 최고 기록: 촛불 ${Talk.clock(best)} 남김`;
+                [523, 659, 784, 1047].forEach((f, i) => beep(f, i * 0.14, 0.3));
+            } else beep(220, 0, 0.8, 0.12, 'sine', 120);
+            markGameCompleted(SLUG);
+        }
+        tap($('again'), () => brief(house.code));
+        tap($('fresh'), () => brief(newCode()));
+        $('quit').addEventListener('click', () => {
+            if (quitArmed) return goHome();
+            quitArmed = true;
+            $('quit').textContent = '한 번 더 누르면 그만해요';
+        });
+
+        // ── 길잡이: 지도 ──
+        let view = 0, pinned = -1;   // 지도를 시계 방향으로 돌린 횟수, 표시한 방
+        const setCode = Talk.codeBox($('code'), $('join-go'), isHouse, openGuide);
+        tap($('as-guide'), () => { setCode(state.guide); show('join'); });
+        tap($('leave'), () => { setCode(''); show('join'); });
+        function openGuide(code) {
+            stop();
+            solo = false;
+            state.guide = code;
+            save();
+            house = makeHouse(code);
+            view = 0;
+            pinned = -1;
+            openMap();
+        }
+        const ASKS = {
+            1: ['“방에 뭐가 있어요? 양탄자는 무슨 색이에요?”', '“쪽지에 뭐라고 적혀 있어요?”', '“위쪽 문으로 가요. 오른쪽은 유령이니까 절대 안 돼요!”'],
+            2: ['“방에 뭐가 있어요? 문은 어느 쪽에 있어요?” 같은 가구가 두 방에 있으니 문을 꼭 비교하세요.', '“한 칸 가서 뭐가 있는지 알려 줘요.” 그래도 모르겠으면 옆방을 보고 맞춰요.', '“막힌 문은 없어요?” 막힌 문은 지도에 안 나와요.'],
+            3: ['“방에 뭐가 있어요? 문은 어느 쪽에 있어요?”', '탐험가의 위쪽이 지도의 위쪽이 아닐 수 있어요. 두세 칸 걸어 보게 한 다음 지도를 돌려서 맞추세요.', '“막힌 문은 없어요?” 막힌 문은 지도에 안 나와요.'],
+        };
+        function openMap() {
+            $('guide-lead').textContent = solo ? $('memo').querySelector('b').textContent : `저택 번호 ${house.code} · 짝 확인 그림 ${Talk.mateOf(SLUG, house.code)}`;
+            $('close-map').hidden = !solo;
+            $('leave').hidden = $('tips').hidden = solo;
+            $('ask').replaceChildren(...ASKS[house.code[0]].map((t) => el('li', '', t)));
+            renderPlan();
+            show('guide');
+        }
+        tap($('peek'), () => { if (!G.busy) openMap(); });
+        tap($('close-map'), () => show('walk'));
+        $('turn').addEventListener('click', () => { view = (view + 1) % 4; renderPlan(); });
+        $('unpin').addEventListener('click', () => { pinned = -1; renderPlan(); });
+        const nameOf = (i) => i === house.exit ? '현관' : house.ghosts.has(i) ? '유령 방' : `${house.rooms[i].rug ? `${RUGS[house.rooms[i].rug][0]} 양탄자 ` : ''}${THINGS[house.rooms[i].thing][0]} 방`;
+        function renderPlan() {
+            const n = house.size, plan = $('plan'), spot = (i) => { let x = i % n, y = Math.floor(i / n); for (let k = 0; k < view; k++) [x, y] = [n - 1 - y, x]; return [x, y]; };
+            plan.textContent = '';
+            plan.style.gridTemplateColumns = Array.from({ length: n * 2 - 1 }, (_, i) => i % 2 ? '10px' : 'minmax(0, 1fr)').join(' ');
+            plan.style.gridTemplateRows = Array.from({ length: n * 2 - 1 }, (_, i) => i % 2 ? '10px' : 'auto').join(' ');
+            const cells = Array.from({ length: n * n }, (_, i) => { const [x, y] = spot(i); return { i, x, y }; }).sort((a, b) => a.y - b.y || a.x - b.x);
+            for (const { i, x, y } of cells) {
+                const ghost = house.ghosts.has(i), front = i === house.exit, b = el('button', ghost ? 'ghost' : front ? 'front' : '', ghost ? '👻' : front ? '🚪' : THINGS[house.rooms[i].thing][1]);
+                if (house.rooms[i]?.rug) { b.style.background = RUGS[house.rooms[i].rug][2]; b.append(el('small', '', RUGS[house.rooms[i].rug][0])); }
+                b.classList.toggle('pin', i === pinned);
+                b.style.gridArea = `${y * 2 + 1} / ${x * 2 + 1}`;
+                b.dataset.room = i;
+                b.setAttribute('aria-label', nameOf(i));
+                b.setAttribute('aria-pressed', String(i === pinned));
+                b.onclick = () => { pinned = pinned === i ? -1 : i; renderPlan(); plan.querySelector(`[data-room="${i}"]`).focus({ preventScroll: true }); };
+                plan.append(b);
+            }
+            for (const e of house.doors) {
+                const [a, b] = e.split('-').map((i) => spot(Number(i))), bar = el('span', a[1] === b[1] ? 'h' : 'v');
+                bar.style.gridArea = `${a[1] + b[1] + 1} / ${a[0] + b[0] + 1}`;
+                plan.append(bar);
+            }
+            $('pin-say').textContent = pinned < 0 ? '탐험가가 있는 방을 눌러 표시하세요' : `📍 ${nameOf(pinned)}`;
+            $('unpin').disabled = pinned < 0;
+        }
+
+        function fromLink() {
+            const code = location.hash.match(/^#guide=([123]\d{3})$/)?.[1];
+            if (!code) return;
+            history.replaceState(history.state, '', location.pathname + location.search);
+            openGuide(code);
+        }
+        window.addEventListener('hashchange', fromLink);
+        fromLink();
+    </script>
+</body>
+</html>

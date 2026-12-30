@@ -76,7 +76,7 @@
     <div class="game-badge">{장르/분류}</div>
 </a>
 ```
-- **카테고리 태그(`data-category`)**: `solo`(혼자), `duo`(둘이서), `multi`(파티), `pass`(폰 넘기기), `classic`(퍼즐), `sim`(3D/시뮬), `utility`(도구) 중 해당되는 태그들을 공백으로 구분하여 기입.
+- **카테고리 태그(`data-category`)**: `solo`(혼자), `duo`(둘이서), `multi`(파티), `talk`(말로 협동: 서로 다른 화면을 보고 말로만 맞추는 게임), `pass`(폰 넘기기), `classic`(퍼즐), `sim`(3D/시뮬), `utility`(도구) 중 해당되는 태그들을 공백으로 구분하여 기입.
 
 ### 3.2 🌟 `data-date` 기반 자동 NEW 뱃지 규칙 (핵심)
 - 게임 카드에 추가 시점의 날짜인 **`data-date="YYYY-MM-DD"`** 속성을 반드시 지정합니다.
