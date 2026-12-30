@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f2f4f8">
+    <title>쌍둥이 괴물 찾기 - 미니게임 천국</title>
+    <meta name="description" content="각자 폰에 뜬 서로 다른 괴물들 중에 모두가 똑같이 가진 한 마리를 말로만 설명해서 찾는 협동 게임">
+    <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
+    <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
+    <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
+    <link rel="stylesheet" href="../styles/talk-coop.css?v=92cd5c8f">
+    <style>
+        :root { --go: #6d28d9; --go-ink: #ffffff; }
+        .show { display: flex; justify-content: center; gap: .4rem; margin-bottom: .6rem; }
+        .show svg { width: 88px; height: 88px; }
+        .hud { display: flex; justify-content: space-between; gap: .6rem; margin-bottom: .7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .mons { display: grid; gap: .6rem; grid-template-columns: repeat(2, 1fr); max-width: 440px; margin: 0 auto; }
+        .mons.six, .mons.nine { grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+        .mons button { min-width: 0; padding: .3rem; border: 3px solid var(--line); border-radius: var(--r-lg); background: var(--surface); cursor: pointer; }
+        .mons svg { display: block; width: 100%; aspect-ratio: 1; }
+        .mons [aria-pressed="true"] { border-color: var(--go); background: #f3edff; }
+        .mons button:disabled { cursor: default; opacity: .4; }
+        .mons .yes:disabled { opacity: 1; border-color: var(--ok); background: var(--ok-soft); }
+        @media (max-height: 740px) {
+            .busy .mons.four { max-width: 300px; }
+            .busy .mons.nine { max-width: 340px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">👾 쌍둥이 괴물 찾기</h1>
+        </header>
+        <main>
+            <section id="home">
+                <div class="show" id="parade" aria-hidden="true"></div>
+                <p class="lead">각자 폰에 서로 다른 괴물들이 떠요.<br>그중 딱 한 마리만 모두에게 똑같이 있어요. 화면은 보여 주지 말고 말로만 찾으세요.</p>
+                <button type="button" class="btn main" id="make">번호 만들기</button>
+                <button type="button" class="btn" id="enter">받은 번호 넣기</button>
+                <p class="note mid" style="margin-top:1rem">2~6명이 폰을 한 대씩 들고 해요. 번호 네 자리만 맞추면 되고, 페이지만 열려 있으면 인터넷이 없어도 돼요.</p>
+            </section>
+
+            <section id="join" hidden>
+                <div class="card">
+                    <h2>친구 화면의 놀이 번호</h2>
+                    <input class="code" id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="놀이 번호 네 자리" placeholder="0000">
+                    <button type="button" class="btn main" id="join-go" disabled>들어가기</button>
+                </div>
+                <button type="button" class="link" data-home>처음으로</button>
+            </section>
+
+            <section id="brief" hidden>
+                <div class="card number">
+                    <span class="note">모두 같은 번호여야 해요</span>
+                    <b id="number"></b>
+                    <em>짝 확인 그림 <span id="mate"></span></em>
+                </div>
+                <button type="button" class="btn" id="send">친구에게 링크 보내기</button>
+                <div class="card" style="margin-top:1rem">
+                    <h2>나는 몇 번째 사람인가요?</h2>
+                    <div class="chips" id="seats" role="group" aria-label="내 자리"></div>
+                    <p class="note" style="margin-top:.7rem">서로 다른 자리를 고르세요. 자리마다 다른 괴물이 떠요.</p>
+                </div>
+                <button type="button" class="btn main" id="launch">하나, 둘, 셋! 시작</button>
+                <p class="note mid" style="margin-top:.6rem">다 같이 숫자를 세고 동시에 누르세요.</p>
+                <button type="button" class="link" data-home>처음으로</button>
+            </section>
+
+            <section id="play" hidden>
+                <div class="hud"><span id="round"></span><span id="time"></span></div>
+                <div class="mons" id="mons" role="group" aria-label="내 괴물들"></div>
+                <p class="say" id="say" role="status"></p>
+                <button type="button" class="btn main" id="go"></button>
+                <button type="button" class="link" id="quit">그만하기</button>
+            </section>
+
+            <section id="over" hidden>
+                <div class="card end">
+                    <i>🎉</i><b id="end-title"></b><p class="note" id="end-text"></p>
+                    <div class="stats"><div><span>걸린 시간</span><strong id="e-time"></strong></div><div><span>헷갈림</span><strong id="e-miss"></strong></div><div><span>합계</span><strong id="e-sum"></strong></div></div>
+                    <p class="note" id="end-best"></p>
+                </div>
+                <button type="button" class="btn main" id="again">한 판 더</button>
+                <p class="note mid" style="margin-top:.6rem">번호가 모두 똑같이 다음 번호로 바뀌어요.</p>
+                <button type="button" class="link" data-home>처음으로</button>
+            </section>
+        </main>
+    </div>
+
+    <script type="application/json" id="game-rules">
+    {
+        "title": "쌍둥이 괴물 찾기",
+        "goal": "모두의 화면에 똑같이 있는 괴물 한 마리를 말로만 설명해서 찾으세요. 여덟 문제를 빨리 풀수록 좋아요.",
+        "steps": [
+            "각자 폰에서 이 페이지를 열어요. 한 명이 번호를 만들고, 나머지는 그 번호를 넣어요. '짝 확인 그림'이 같으면 돼요.",
+            "서로 다른 자리(첫 번째, 두 번째…)를 고르고, 하나 둘 셋에 같이 시작을 눌러요.",
+            "화면은 보여 주지 말고, 내 괴물이 어떻게 생겼는지 말해요. 모두에게 있는 괴물은 딱 한 마리예요.",
+            "찾았다 싶으면 그 괴물을 고르고 '이 괴물이야!'를 눌러요. 틀리면 10초가 더해져요.",
+            "모두 맞히면 같이 다음 문제로 넘어가요. 뒤로 갈수록 더 닮은 괴물이 많이 나와요."
+        ],
+        "tips": [
+            "색부터 말하고, 눈 개수, 뿔, 입, 무늬 차례로 좁혀 가면 빨라요.",
+            "'이 빠진 애', '더듬이 난 애'처럼 별명을 붙이면 더 재미있어요.",
+            "두 사람의 괴물이 전부 똑같으면 같은 자리를 고른 거예요. 처음으로 돌아가 자리를 바꾸세요.",
+            "시간은 폰마다 따로 재요. 폰끼리는 신호를 주고받지 않아서 인터넷 없이도 돼요."
+        ],
+        "players": "2~6인 (각자 폰)",
+        "time": "약 5분"
+    }
+    </script>
+    <script src="../scripts/game-common.js?v=be68ff81"></script>
+    <script src="../scripts/talk-coop.js?v=3089ae14"></script>
+    <script>
+        // ── 규칙 시작 ── (여기부터 '규칙 끝'까지는 화면 없이도 돌아간다. Talk만 있으면 된다)
+        // 괴물은 생김새 번호 일곱 개의 묶음이다: 색, 몸, 눈, 머리, 입, 무늬, 팔
+        const PARTS = [6, 4, 4, 6, 5, 4, 3];
+        const SEATS = 6;
+        // 문제마다 [한 사람이 보는 마릿수, 옆 괴물과 다른 곳 수의 최소, 최대]
+        const ROUNDS = [[4, 3, 4], [4, 2, 3], [6, 2, 3], [6, 2, 2], [6, 1, 2], [6, 1, 2], [9, 1, 2], [9, 1, 1]];
+        const born = (r) => PARTS.map((n) => Talk.int(n, r));
+        function changed(m, count, r) {
+            const next = [...m];
+            for (const p of Talk.shuffled(PARTS.map((_, i) => i), r).slice(0, count)) next[p] = (next[p] + 1 + Talk.int(PARTS[p] - 1, r)) % PARTS[p];
+            return next;
+        }
+        // 모든 자리에 함께 있는 괴물은 하나뿐이고, 나머지는 어느 두 자리에도 겹치지 않는다.
+        // 닮은 괴물은 주로 정답 아닌 괴물에서 바꿔 만든다. 정답에서만 바꾸면 '모두와 조금씩 닮은 괴물'이 늘 정답이라 말없이도 찍을 수 있다.
+        function makeRound(code, round) {
+            const r = Talk.seeded(`twin-monsters:${code}:${round}`), [count, low, high] = ROUNDS[round], twin = born(r), used = new Set([twin.join('')]);
+            const seats = Array.from({ length: SEATS }, () => {
+                const mine = [twin];
+                while (mine.length < count) {
+                    const m = changed(mine.length > 1 && r() < 0.8 ? Talk.pick(mine.slice(1), r) : twin, low + Talk.int(high - low + 1, r), r), key = m.join('');
+                    if (used.has(key)) continue;
+                    used.add(key);
+                    mine.push(m);
+                }
+                return Talk.shuffled(mine, r);
+            });
+            return { twin, seats };
+        }
+        const nextCode = (code) => String((Number(code) + 3571) % 10000).padStart(4, '0');   // 만 개를 다 돌아야 처음 번호로 온다
+        // ── 규칙 끝 ──
+
+        const COLORS = [['#ef6a6a', '#b43a3a'], ['#f2b632', '#a87408'], ['#58b368', '#2c7a3c'], ['#5b9bea', '#2a62ab'], ['#a77be0', '#6b3fae'], ['#f49ac1', '#b8507f']];
+        const COLOR_NAMES = ['빨간', '노란', '초록', '파란', '보라', '분홍'];
+        const INK = '#241b35';
+        function draw([color, body, eyes, head, mouth, skin, arms]) {
+            const [fill, dark] = COLORS[color], line = `stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"`;
+            const shape = [
+                'M50 24c21 0 29 17 29 36c0 17-10 27-29 27s-29-10-29-27c0-19 8-36 29-36z',                                    // 달걀
+                'M29 26h42a8 8 0 0 1 8 8v45a8 8 0 0 1-8 8H29a8 8 0 0 1-8-8V34a8 8 0 0 1 8-8z',                              // 네모
+                'M50 22c5 0 8 4 11 10l19 44c3 7-1 11-8 11H28c-7 0-11-4-8-11l19-44c3-6 6-10 11-10z',                          // 세모
+                'M21 88V52c0-18 12-28 29-28s29 10 29 28v36l-10-8l-9 8l-10-8l-10 8l-9-8z',                                    // 치맛자락 유령
+            ][body];
+            const tops = [
+                '',
+                `<path d="M34 32L26 12l17 13zM66 32l8-20l-17 13z" fill="#fff4d6" ${line}/>`,                                                       // 뿔
+                `<path d="M42 27L34 10M58 27l8-17" fill="none" ${line}/><circle cx="34" cy="9" r="4.5" fill="#fde047" ${line}/><circle cx="66" cy="9" r="4.5" fill="#fde047" ${line}/>`,   // 더듬이
+                `<path d="M37 28l-3-15l9 9l7-14l7 14l9-9l-3 15" fill="${INK}" ${line}/>`,                                                         // 삐죽 머리
+                `<path d="M50 25V12" fill="none" ${line}/><path d="M50 13c-5-9-15-7-13-1c1 5 9 4 13 1zM50 13c5-9 15-7 13-1c-1 5-9 4-13 1z" fill="#65c466" ${line}/>`,                       // 새싹
+                `<path d="M33 28h34M39 27V9h22v18" fill="${INK}" ${line}/><path d="M39 21h22" stroke="#ef4444" stroke-width="4"/>`,               // 모자
+            ][head];
+            const eye = (x, y, s) => `<circle cx="${x}" cy="${y}" r="${s}" fill="#fff" ${line}/><circle cx="${x}" cy="${y + 1}" r="${s * 0.42}" fill="${INK}"/>`;
+            const looks = [eye(50, 46, 10), eye(40, 47, 7) + eye(60, 47, 7), eye(36, 50, 5.5) + eye(50, 41, 5.5) + eye(64, 50, 5.5), `<path d="M34 48q6-7 12 0M54 48q6-7 12 0" fill="none" ${line}/>`][eyes];
+            const lips = [
+                `<path d="M39 64q11 11 22 0" fill="none" ${line}/>`,                                                                               // 웃음
+                `<path d="M38 63h24q-2 12-12 12t-12-12z" fill="#7f1d1d" ${line}/><path d="M42 63h6v6h-6z" fill="#fff" stroke="${INK}" stroke-width="1.6"/>`,   // 이빨 하나
+                `<path d="M39 64h22" fill="none" ${line}/><path d="M51 64v6a4.5 4.5 0 0 0 9 0v-6z" fill="#fb7185" ${line}/>`,                       // 메롱
+                `<circle cx="50" cy="67" r="6" fill="#7f1d1d" ${line}/>`,                                                                          // 동그란 입
+                `<path d="M38 68l5-5l5 5l5-5l5 5l4-4" fill="none" ${line}/>`,                                                                      // 지그재그 입
+            ][mouth];
+            const marks = [
+                '',
+                `<g fill="${dark}"><circle cx="29" cy="62" r="3.6"/><circle cx="70" cy="60" r="3.6"/><circle cx="31" cy="76" r="3.6"/><circle cx="50" cy="81" r="3.2"/><circle cx="68" cy="75" r="3.6"/></g>`,   // 점
+                `<g stroke="${dark}" stroke-width="4" stroke-linecap="round"><path d="M27 60h6M67 60h6M27 69h6M67 69h6M27 78h9M64 78h9"/></g>`,      // 줄
+                `<g fill="#ff7d96" stroke="${INK}" stroke-width="1.3"><ellipse cx="31" cy="60" rx="5" ry="3.6"/><ellipse cx="69" cy="60" rx="5" ry="3.6"/></g>`,           // 볼터치
+            ][skin];
+            const limbs = [
+                '',
+                `<path d="M22 64Q9 60 8 44M78 64q13-4 14-20" fill="none" ${line}/><circle cx="8" cy="42" r="4" fill="${fill}" ${line}/><circle cx="92" cy="42" r="4" fill="${fill}" ${line}/>`,   // 만세
+                `<path d="M22 60Q9 66 9 80M78 60q13 6 13 20" fill="none" ${line}/><circle cx="9" cy="82" r="4" fill="${fill}" ${line}/><circle cx="91" cy="82" r="4" fill="${fill}" ${line}/>`,   // 내린 팔
+            ][arms];
+            const box = document.createElement('div');
+            box.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${limbs}${head === 5 || head === 3 ? '' : tops}<path d="${shape}" fill="${fill}" ${line}/>${head === 5 || head === 3 ? tops : ''}${body === 2 ? `<g transform="translate(14 22) scale(.72)">${marks}</g>` : marks}${looks}${lips}</svg>`;
+            return box.firstChild;
+        }
+        // 화면을 읽어 주는 기능을 쓰는 사람도 할 수 있게 생김새를 말로 적는다
+        const describe = ([c, b, e, h, m, s, a]) => [`${COLOR_NAMES[c]} 괴물`, ['달걀 몸', '네모 몸', '세모 몸', '유령 몸'][b], ['눈 하나', '눈 둘', '눈 셋', '감은 눈'][e], ['민머리', '뿔', '더듬이', '삐죽 머리', '새싹', '모자'][h],
+            ['웃는 입', '이빨 하나', '메롱', '동그란 입', '지그재그 입'][m], ['무늬 없음', '점무늬', '줄무늬', '볼터치'][s], ['팔 없음', '만세', '내린 팔'][a]].join(', ');
+
+        const KEY = 'twin-monsters:v1', SLUG = 'twin-monsters', BEST = `${SLUG}:best`, SLIP = 10;
+        const SEAT_NAMES = ['첫 번째', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째'];
+        const { el, tap, beep, buzz } = Talk;
+        const $ = (id) => document.getElementById(id);
+        const isCode = (v) => /^\d{4}$/.test(v);
+
+        let code = '', seat = 0, G = null, quitArmed = false;
+        function show(part) {
+            for (const id of ['home', 'join', 'brief', 'play', 'over']) $(id).hidden = id !== part;
+            document.body.classList.toggle('busy', part === 'play');
+            quitArmed = false;
+            $('quit').textContent = '그만하기';
+            window.scrollTo(0, 0);
+            Talk.awake(part === 'play');
+        }
+        function stop() { clearInterval(G?.timer); G = null; }
+        function goHome() { stop(); parade(); show('home'); }
+        for (const b of document.querySelectorAll('[data-home]')) tap(b, goHome);
+        function parade() { $('parade').replaceChildren(...[0, 1, 2].map(() => draw(born(Math.random)))); }
+
+        function brief() {
+            stop();
+            $('number').textContent = code;
+            $('mate').textContent = Talk.mateOf(SLUG, code);
+            const box = $('seats');
+            box.replaceChildren(...SEAT_NAMES.map((name, i) => {
+                const b = el('button', '', name);
+                b.setAttribute('aria-pressed', String(i === seat));
+                b.onclick = () => { seat = i; try { sessionStorage.setItem(KEY, String(i)); } catch { /* 무시 */ } [...box.children].forEach((o, j) => o.setAttribute('aria-pressed', String(i === j))); };
+                return b;
+            }));
+            show('brief');
+        }
+        tap($('make'), () => { code = String(Talk.int(10000, Math.random)).padStart(4, '0'); seat = 0; brief(); });
+        const setCode = Talk.codeBox($('code'), $('join-go'), isCode, join);
+        tap($('enter'), () => { setCode(''); show('join'); });
+        function join(value) { code = value; if (seat === 0) seat = 1; brief(); }
+        $('send').addEventListener('click', () => Talk.sendLink(`play=${code}`, '쌍둥이 괴물 찾기', `놀이 번호 ${code}`));
+
+        tap($('launch'), () => {
+            G = { round: 0, misses: 0, start: performance.now(), chosen: null, done: false };
+            G.timer = setInterval(tick, 250);
+            tick();
+            renderRound();
+            show('play');
+        });
+        const seconds = () => (performance.now() - G.start) / 1000 + G.misses * SLIP;
+        function tick() { if (G && !G.stopped) $('time').textContent = `⏱ ${Talk.clock(seconds())}`; }
+        function say(text, tone = '') { $('say').textContent = text; $('say').className = `say ${tone}`; }
+        function renderRound() {
+            const { twin, seats } = makeRound(code, G.round), mine = seats[seat], box = $('mons');
+            G.twin = twin.join('');
+            G.chosen = null;
+            G.done = false;
+            $('round').textContent = `${G.round + 1}/${ROUNDS.length}번째`;
+            box.className = `mons${{ 4: ' four', 6: ' six', 9: ' nine' }[mine.length]}`;
+            box.replaceChildren(...mine.map((m) => {
+                const b = el('button');
+                b.append(draw(m));
+                b.dataset.key = m.join('');
+                b.setAttribute('aria-label', describe(m));
+                b.setAttribute('aria-pressed', 'false');
+                b.onclick = () => {
+                    if (!Talk.ready()) return;
+                    G.chosen = b;
+                    for (const o of box.children) o.setAttribute('aria-pressed', String(o === b));
+                    $('go').disabled = false;
+                    beep(480, 0, 0.05, 0.08);
+                };
+                return b;
+            }));
+            $('go').textContent = '이 괴물이야!';
+            $('go').disabled = true;
+            say(G.round ? '이번엔 어떤 괴물이 똑같을까요?' : '내 괴물이 어떻게 생겼는지 말해 주세요');
+            window.scrollTo(0, 0);
+        }
+        tap($('go'), () => {
+            if (G.done) {
+                if (++G.round < ROUNDS.length) return renderRound();
+                return finish();
+            }
+            const b = G.chosen;
+            if (b.dataset.key !== G.twin) {
+                G.misses++;
+                tick();
+                b.disabled = true;
+                b.setAttribute('aria-pressed', 'false');
+                G.chosen = null;
+                $('go').disabled = true;
+                beep(180, 0, 0.3, 0.18, 'sawtooth');
+                buzz([60, 40, 60]);
+                return say(`이 괴물은 나한테만 있어요. ${SLIP}초 추가!`, 'bad');
+            }
+            G.done = true;
+            const last = G.round === ROUNDS.length - 1;
+            if (last) { G.total = seconds(); G.stopped = true; }
+            for (const o of $('mons').children) o.disabled = true;
+            b.className = 'yes';
+            [523, 659, 784].forEach((f, i) => beep(f, i * 0.09, 0.2));
+            buzz(40);
+            say(last ? '마지막 괴물까지 찾았어요!' : '맞았어요! 모두 맞히면 같이 넘어가요.', 'good');
+            $('go').textContent = last ? '결과 보기' : '다음 문제';
+        });
+        function finish() {
+            const { total, misses } = G, sum = Math.round(total);
+            stop();
+            show('over');
+            Talk.hold(700);
+            const best = loadBestRecord(BEST);
+            saveBestRecord(BEST, sum, true);
+            $('end-title').textContent = misses ? '쌍둥이 여덟 쌍을 모두 찾았어요!' : '한 번도 안 틀리고 다 찾았어요!';
+            $('end-text').textContent = sum < 180 ? '눈빛만 봐도 통하는 사이네요.' : sum < 360 ? '설명이 점점 좋아지고 있어요.' : '느긋하게 떠드는 게 이 게임의 재미죠.';
+            $('e-time').textContent = Talk.clock(sum - misses * SLIP);
+            $('e-miss').textContent = `${misses}번`;
+            $('e-sum').textContent = Talk.clock(sum);
+            $('end-best').textContent = best === null || sum < best ? '이 폰의 최고 기록이에요!' : `이 폰의 최고 기록: ${Talk.clock(best)}`;
+            [523, 659, 784, 1047].forEach((f, i) => beep(f, i * 0.14, 0.3));
+            markGameCompleted(SLUG);
+        }
+        tap($('again'), () => { code = nextCode(code); brief(); });
+        $('quit').addEventListener('click', () => {
+            if (quitArmed) return goHome();
+            quitArmed = true;
+            $('quit').textContent = '한 번 더 누르면 그만해요';
+        });
+
+        function fromLink() {
+            const value = location.hash.match(/^#play=(\d{4})$/)?.[1];
+            if (!value) return;
+            history.replaceState(history.state, '', location.pathname + location.search);
+            join(value);
+        }
+        try { const s = Number(sessionStorage.getItem(KEY)); if (Number.isInteger(s) && s >= 0 && s < SEATS) seat = s; } catch { /* 무시 */ }
+        window.addEventListener('hashchange', fromLink);
+        parade();
+        fromLink();
+    </script>
+</body>
+</html>

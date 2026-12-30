@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const FAV_KEY = 'favGames';
     const RECENT_KEY = 'recentGames';
     const RECENT_MAX = 16;
-    const TABS = ['all', 'new', 'multi', 'pass', 'duo', 'classic', 'solo', 'sim', 'utility'];
+    const TABS = ['all', 'new', 'multi', 'talk', 'pass', 'duo', 'classic', 'solo', 'sim', 'utility'];
 
     // 인원 필터: 게임이 지원하는 인원 구간과 겹치면 보여 준다
     const PLAYER_RANGES = { '1': [1, 1], '2': [2, 2], '3-5': [3, 5], '6+': [6, Infinity] };
@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const TIME_LABEL = { all: '시간', '5': '5분 이하', '15': '15분 이하', '15+': '길게' };
     // 아이콘 바탕색: 카드의 첫 번째 분류로 정한다
     const TINT = {
-        utility: '#e7f3ff', multi: '#f1ecff', pass: '#fdeaf3', duo: '#e8f7ef',
+        utility: '#e7f3ff', multi: '#f1ecff', talk: '#fff3e2', pass: '#fdeaf3', duo: '#e8f7ef',
         classic: '#fff3e2', solo: '#ece9ff', sim: '#e6f6f8', action: '#fdeaf3', party: '#f1ecff'
     };
 
