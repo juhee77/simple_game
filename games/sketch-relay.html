@@ -1,341 +1,850 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>텔레파시 스케치 릴레이 - 미니게임 천국</title>
-    <meta name="description" content="단어를 보고 번갈아가며 그림을 그려 마지막 사람이 정답을 맞히는 파티 게임!">
+    <meta name="description" content="첫 사람만 제시어를 보고, 나머지는 앞 그림을 짐작해 이어 그려요. 끝나면 누가 뭐라고 생각하며 그렸는지 다시 보기로 나와요">
     <link rel="stylesheet" href="../styles/pretendard.css?v=c17883c9">
     <link rel="stylesheet" href="../styles/design-system.css?v=d12c2b80">
     <link rel="stylesheet" href="../styles/game-common.css?v=0f9c60df">
-    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles/talk-coop.css?v=92cd5c8f">
     <style>
-        .link-btn { display: inline-block; text-decoration: none; line-height: normal; }
-        /* game-common.css의 공용 body 여백·기본 margin을 이 게임 화면에서는 되돌린다 */
-        body { padding: 0; min-height: 0; font-family: 'Jua', sans-serif; }
-        :root {
-            /* 밝은 바탕에서 읽히도록 어둡게 한 글자색 */
-            --primary-ink: #c02020;
-            --primary: #e14b4b;     /* 헤더 흰 글자 대비 확보 (기존 #FF6B6B는 2.78:1) */
-            --secondary: #2f8f88;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Jua', sans-serif; user-select: none; }
-        body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        :root { --go: #c2410c; --go-ink: #fff; --go-soft: #ffedd5; }
+        button:focus-visible, input:focus-visible { outline: 3px solid var(--focus, #a5b4fc); outline-offset: 2px; }
+        .card h2 { margin: 1.2rem 0 .6rem; }
+        .card > .lead { margin-bottom: 0; }
+        .modes { margin: 1.2rem 0 .5rem; }
+        .modes button[aria-pressed=true] { border-color: var(--go); background: var(--go-soft); box-shadow: 0 0 0 1px var(--go); color: #7c2d12; }
+        .modes button[aria-pressed=true] span { color: #7c2d12; }
 
-        header { background: var(--primary); color: var(--text); padding: 15px; text-align: center; font-size: 1.5rem; box-shadow: 0 4px 6px rgba(20, 26, 42, 0.03); z-index: 10; }
-        
-        .container { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; position: relative; }
+        .people { display: flex; align-items: center; justify-content: center; gap: 18px; }
+        .people button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 1.4rem; font-weight: 700; cursor: pointer; }
+        .people button:disabled { opacity: .4; cursor: default; }
+        .people b { min-width: 3em; font-size: 1.5rem; text-align: center; }
+        .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .field { width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font-family: inherit; font-size: 16px; }
 
-        .screen { display: none; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; text-align: center; }
-        .screen.active { display: flex; }
+        .status { display: flex; justify-content: space-between; gap: 12px; margin-bottom: .6rem; font-weight: 700; }
+        .status span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .status span:last-child { flex: none; color: var(--text-2); }
+        .pass { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 290px; text-align: center; }
+        .pass i { font-style: normal; font-size: 3.4rem; line-height: 1.2; }
+        .pass b { max-width: 100%; margin: .6rem 0 .4rem; font-size: 1.9rem; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+        .pass .lead { margin: 0; }
 
-        h1 { font-size: 2.5rem; margin-bottom: 20px; color: var(--primary-ink); }
-        h2 { font-size: 2rem; margin-bottom: 15px; }
-        p { font-size: 1.2rem; margin-bottom: 20px; color: #555; }
+        .sheet { display: block; width: min(100%, max(220px, calc(100dvh - 400px))); aspect-ratio: 1; margin: 0 auto .8rem; border: 2px solid var(--line-strong); border-radius: var(--r-lg); background: #fff; }
+        #pad { width: min(100%, max(220px, calc(100dvh - 340px))); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+        .call { margin: .2rem 0 .5rem; text-align: center; font-size: 1.3rem; font-weight: 800; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+        .hint { margin: 0 0 .6rem; text-align: center; font-size: 1.25rem; font-weight: 800; letter-spacing: .12em; }
+        .gauge { height: 10px; margin: .4rem auto .7rem; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+        .gauge i { display: block; height: 100%; border-radius: 5px; background: var(--go); transform-origin: left; }
+        .answer { display: flex; gap: 8px; }
+        .answer .btn { width: auto; flex: none; min-height: 48px; margin: 0; }
+        .row { display: flex; gap: 8px; }
+        .row .btn { flex: 1; margin: 0; padding-inline: .5rem; }
+        .btn + .row, .row + .btn { margin-top: .6rem; }
 
-        .input-group { margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-        label { font-size: 1.2rem; }
-        input[type="number"], input[type="text"] { font-size: 1.5rem; padding: 10px; width: 150px; text-align: center; border: 2px solid var(--secondary); border-radius: 10px; outline: none; }
-        input[type="text"] { width: 250px; }
+        /* ── 누가 뭐라고 생각했나 ── */
+        .chain { list-style: none; margin: 0; padding: 0; }
+        .chain li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 48px; padding: 4px 0; border-top: 1px solid var(--line); }
+        .chain li:first-child { border-top: 0; }
+        .chain li > i { width: 14px; height: 14px; border-radius: 50%; }
+        .chain span { color: var(--text-2); font-size: .85rem; overflow-wrap: anywhere; }
+        .chain b { display: block; font-size: 1.05rem; color: var(--text); overflow-wrap: anywhere; }
+        .chain em { display: block; font-style: normal; font-size: .85rem; font-weight: 700; color: var(--go); }
+        .chain button { width: 48px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); font-size: 1.1rem; cursor: pointer; }
+        .who-draws { min-height: 1.5em; margin: -.3rem 0 .5rem; text-align: center; font-weight: 700; overflow-wrap: anywhere; }
 
-        button, .link-btn { background: var(--secondary); color: var(--text); border: none; padding: 15px 30px; font-size: 1.5rem; border-radius: 50px; cursor: pointer; transition: transform 0.2s; box-shadow: 0 4px 10px rgba(20, 26, 42, 0.07); }
-        button:hover { transform: scale(1.05); }
-        button:active { transform: scale(0.95); }
-
-        /* Canvas Area */
-        .canvas-container { position: relative; width: 100%; max-width: 400px; aspect-ratio: 1; background: white; border: 4px solid var(--primary); border-radius: 15px; overflow: hidden; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
-        canvas { width: 100%; height: 100%; touch-action: none; }
-        
-        #timer { font-size: 3rem; color: var(--primary-ink); margin-bottom: 10px; font-weight: bold; }
-        
-        .word-display { font-size: 4rem; color: var(--primary-ink); margin: 30px 0; animation: pop 0.5s ease-out; }
-
-        @keyframes pop {
-            0% { transform: scale(0.5); opacity: 0; }
-            70% { transform: scale(1.2); }
-            100% { transform: scale(1); opacity: 1; }
-        }
-
-        #result-text { font-size: 2rem; margin-bottom: 20px; }
-        .correct { color: #1f6d68; }
-        .wrong { color: #c11515; }
+        .works { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: .8rem 0 1rem; }
+        .work { min-width: 0; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: center; cursor: pointer; }
+        .work canvas { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 6px; border-radius: 6px; background: #fff; }
+        .work b, .work span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .work span { font-size: .86rem; color: var(--text-2); }
+        .awards { margin-top: .8rem; line-height: 1.6; overflow-wrap: anywhere; }
+        #viewer { width: min(92vw, 460px); max-height: 92dvh; margin: auto; padding: 1rem; border: 0; border-radius: var(--r-lg); background: var(--surface); color: var(--text); }
+        #viewer::backdrop { background: rgba(2, 6, 23, .6); }
+        #viewer .sheet { width: min(100%, max(200px, calc(92dvh - 330px))); }
+        #viewer .chain { margin-bottom: .8rem; }
     </style>
     <script src="../scripts/game-common.js?v=be68ff81"></script>
+    <script src="../scripts/roster.js?v=bbbd7f64"></script>
+    <script src="../scripts/talk-coop.js?v=3089ae14"></script>
 </head>
+
 <body>
+    <div class="game-container">
+        <header class="game-header">
+            <a href="../index.html" class="back-button">← 메인</a>
+            <h1 class="game-title">🎨 텔레파시 스케치 릴레이</h1>
+        </header>
 
-    <header>텔레파시 스케치 릴레이 🎨</header>
+        <main>
+            <!-- 준비 -->
+            <section id="setup">
+                <div class="card">
+                    <p class="lead">폰 하나를 돌려 가며 그림 한 장을 이어 그리고, 마지막 사람이 맞혀요. 점수는 다 같이 모아요.</p>
+                    <div class="roles modes" id="modes" role="group" aria-label="방식"></div>
+                    <h2>몇 명이서?</h2>
+                    <div class="people">
+                        <button type="button" id="minus" aria-label="한 명 줄이기">−</button>
+                        <b id="count" aria-live="polite"></b>
+                        <button type="button" id="plus" aria-label="한 명 늘리기">+</button>
+                    </div>
+                    <div class="names" id="names"></div>
+                    <div id="roster"></div>
+                    <div id="chip-box"></div>
+                </div>
+                <button type="button" class="btn main" id="start">시작하기</button>
+                <p class="say" id="setup-note"></p>
+            </section>
 
-    <div class="container">
-        <!-- Screen 0: Setup -->
-        <div class="screen active" id="screen-setup">
-            <h1>스케치 릴레이</h1>
-            <p>한 캔버스에 이어서 그림을 그리고,<br>마지막 사람이 정답을 맞혀보세요!</p>
-            
-            <div class="input-group">
-                <label>참가 인원 (그리는 사람 + 맞히는 사람 1명)</label>
-                <input type="number" id="input-players" value="4" min="3" max="10">
-            </div>
-            <div class="input-group">
-                <label>1인당 그리는 시간 (초)</label>
-                <input type="number" id="input-time" value="5" min="3" max="20">
-            </div>
-            
-            <button onclick="startGame()">게임 시작</button>
-            <a href="../index.html" class="link-btn" style="background:var(--surface-3); margin-top:15px; font-size:1rem; padding:10px 20px; color: var(--text);">로비로 돌아가기</a>
-        </div>
+            <!-- 진행 -->
+            <section id="game" hidden>
+                <div class="status" aria-live="polite"><span id="who"></span><span id="round"></span></div>
 
-        <!-- Screen 1: Pass to Player 1 -->
-        <div class="screen" id="screen-word-ready">
-            <h2>Player 1, 준비되었나요?</h2>
-            <p>다른 사람에게 화면을 보여주지 마세요.<br>제시어를 확인하고 외우세요!</p>
-            <button onclick="showWord()">제시어 확인</button>
-        </div>
+                <div id="pass" hidden>
+                    <div class="card pass"><i id="pass-ico"></i><b id="pass-name"></b><p class="lead" id="pass-text"></p></div>
+                    <button type="button" class="btn main" id="ready"></button>
+                </div>
 
-        <!-- Screen 1.5: Show Word -->
-        <div class="screen" id="screen-word-show">
-            <h2>당신이 그릴 단어는...</h2>
-            <div class="word-display" id="target-word">사과</div>
-            <p>잠시 후 그림 그리기가 시작됩니다.</p>
-        </div>
+                <div id="secret" hidden>
+                    <div class="card pass"><p class="note" id="secret-who"></p><b id="word"></b><p class="lead" id="secret-note"></p></div>
+                    <button type="button" class="btn main" id="go">그리러 가기</button>
+                    <button type="button" class="link" id="swap">다른 제시어로 바꾸기 (한 번)</button>
+                </div>
 
-        <!-- Screen 2: Pass Device -->
-        <div class="screen" id="screen-pass">
-            <h2 id="pass-title">Player 2</h2>
-            <p>기기를 넘겨받으세요.<br>앞사람이 그린 그림에 이어서 그려야 합니다!</p>
-            <button onclick="startDrawingTurn()">그리기 시작</button>
-        </div>
+                <div id="think" hidden>
+                    <p class="call">뭘 그리던 걸까요?</p>
+                    <canvas class="sheet" id="think-picture" aria-label="지금까지 그린 그림"></canvas>
+                    <form id="think-form" autocomplete="off">
+                        <input class="field" id="thought" type="text" maxlength="20" placeholder="속으로 짐작한 것을 적어 두세요" aria-label="짐작한 것" enterkeyhint="done">
+                        <p class="note mid">말하지 말고 적기만! 끝나면 다 같이 봐요. 모르겠으면 비워도 돼요.</p>
+                        <button type="submit" class="btn main">이어 그리기</button>
+                    </form>
+                </div>
 
-        <!-- Screen 3: Drawing Canvas -->
-        <div class="screen" id="screen-draw">
-            <h2 id="draw-player-name">Player X</h2>
-            <div id="timer">5</div>
-            <div class="canvas-container">
-                <canvas class="stage" id="game-canvas"></canvas>
-            </div>
-        </div>
+                <div id="draw" hidden>
+                    <p class="say" id="draw-note" role="timer"></p>
+                    <div class="gauge" aria-hidden="true"><i id="gauge"></i></div>
+                    <canvas class="sheet" id="pad" aria-label="그림판. 손가락으로 이어 그리세요"></canvas>
+                    <div class="row">
+                        <button type="button" class="btn" id="undo"></button>
+                        <button type="button" class="btn main" id="done">다 그렸어요</button>
+                    </div>
+                </div>
 
-        <!-- Screen 4: Guessing Ready -->
-        <div class="screen" id="screen-guess-ready">
-            <h2>마지막 플레이어!</h2>
-            <p>그림이 완성되었습니다.<br>과연 이 그림은 무엇을 의미할까요?</p>
-            <button onclick="showGuessing()">그림 보기 및 정답 맞히기</button>
-        </div>
+                <div id="guess" hidden>
+                    <p class="call" id="guess-call" aria-live="polite"></p>
+                    <p class="hint" id="hint" aria-live="polite"></p>
+                    <canvas class="sheet" id="guess-picture" aria-label="완성한 그림"></canvas>
+                    <form class="answer" id="guess-form" autocomplete="off">
+                        <input class="field" id="answer" type="text" maxlength="20" placeholder="정답은?" aria-label="정답" enterkeyhint="go">
+                        <button type="submit" class="btn main">정답!</button>
+                    </form>
+                    <button type="button" class="link" id="more"></button>
+                </div>
 
-        <!-- Screen 5: Guessing -->
-        <div class="screen" id="screen-guess">
-            <h2 style="margin-bottom:5px;">이 그림은 무엇일까요?</h2>
-            <div class="canvas-container" style="max-width: 300px; margin-bottom: 20px;">
-                <img id="final-image" style="width:100%; height:100%;">
-            </div>
-            <div class="input-group">
-                <input type="text" id="guess-input" placeholder="정답 입력">
-            </div>
-            <div style="display:flex; gap:10px;">
-                <button onclick="checkGuess()">정답 확인</button>
-                <button onclick="giveUp()" style="background:var(--primary); color: var(--text);">포기</button>
-            </div>
-        </div>
+                <div id="result" hidden>
+                    <p class="call" id="result-call" aria-live="polite"></p>
+                    <canvas class="sheet" id="result-picture" aria-label="완성한 그림 다시 보기"></canvas>
+                    <p class="who-draws" id="result-who"></p>
+                    <button type="button" class="btn main" id="next"></button>
+                    <button type="button" class="btn" id="replay">▶ 그리는 순서 다시 보기</button>
+                    <div class="card" style="margin-top:1rem">
+                        <ol class="chain" id="chain"></ol>
+                        <p class="note" id="chain-note">비슷한 말인데 틀렸다고 나오면 ❌를 눌러 고치세요.</p>
+                    </div>
+                </div>
 
-        <!-- Screen 6: Result -->
-        <div class="screen" id="screen-result">
-            <h2 id="result-title">결과</h2>
-            <div id="result-text"></div>
-            <p>원래 제시어: <strong id="result-word" style="color: var(--primary-ink); font-size:1.5rem;"></strong></p>
-            
-            <div class="canvas-container" style="max-width: 250px; margin-bottom: 20px;">
-                <img id="result-image" style="width:100%; height:100%;">
-            </div>
+                <button type="button" class="link" id="quit">그만하기</button>
+            </section>
 
-            <button onclick="resetGame()">다시 하기</button>
-            <a href="../index.html" class="link-btn" style="background:var(--surface-3); margin-top:15px; font-size:1rem; padding:10px 20px; color: var(--text);">나가기</a>
-        </div>
+            <!-- 끝 -->
+            <section id="final" hidden>
+                <div class="card end" aria-live="polite">
+                    <i id="final-ico"></i>
+                    <b id="final-title"></b>
+                    <div class="stats" id="final-stats"></div>
+                    <p class="note mid" id="final-best"></p>
+                    <div class="awards" id="awards"></div>
+                </div>
+                <p class="note mid">그림을 누르면 그린 순서를 다시 보고 저장할 수 있어요.</p>
+                <div class="works" id="works"></div>
+                <div class="row">
+                    <button type="button" class="btn main" id="again">한 판 더</button>
+                    <button type="button" class="btn" id="copy">📋 결과 복사</button>
+                </div>
+                <button type="button" class="link" id="home">처음으로</button>
+            </section>
+        </main>
     </div>
 
+    <dialog id="viewer" aria-labelledby="viewer-word">
+        <p class="call" id="viewer-word"></p>
+        <canvas class="sheet" id="viewer-picture" aria-hidden="true"></canvas>
+        <p class="who-draws" id="viewer-who"></p>
+        <ol class="chain" id="viewer-chain"></ol>
+        <div class="row">
+            <button type="button" class="btn main" id="viewer-save"></button>
+            <button type="button" class="btn" id="viewer-close">닫기</button>
+        </div>
+    </dialog>
+
     <script>
-        const WORDS = [
-            '사과', '피자', '에펠탑', '코끼리', '자전거', '노트북', '햄버거', '비행기', 
-            '경찰차', '아이스크림', '호랑이', '오징어', '거북이', '자유의 여신상', 
-            '모나리자', '우주선', '눈사람', '피아노', '기타', '냉장고', '선풍기', 
-            '무인도', '스마트폰', '텔레비전', '강아지', '고양이', '사자', '펭귄'
+        // ── 규칙 시작 ── (여기부터 '규칙 끝'까지는 화면 없이도 돌아간다)
+        // '|' 뒤는 같이 맞는 답으로 치는 말
+        const WORDS = {
+            easy: ['해|태양', '초승달|달|반달', '별', '구름', '우산', '사과', '바나나', '수박', '당근', '물고기|생선', '나비', '달팽이', '꽃', '나무', '집', '자동차|차', '돛단배|배|요트', '하트', '안경', '모자', '양말', '풍선', '연필', '컵|머그컵|잔',
+                '숟가락|수저', '촛불|초|양초', '눈사람', '아이스크림', '사탕', '버섯', '무지개', '번개', '깃발|국기', '열쇠', '왕관', '뱀', '산', '시계', '선물|선물 상자', '피자', '주사위', '거미', '반지', '칫솔', '도넛|도너츠'],
+            normal: ['고양이', '토끼', '돼지', '코끼리', '기린', '오리', '펭귄', '거북이|거북', '문어', '꽃게|게', '공룡', '자전거', '비행기', '기차', '로켓|우주선', '헬리콥터|헬기', '기타|통기타', '텔레비전|티비|티브이|TV', '선풍기', '냉장고', '의자', '침대', '가위',
+                '주전자', '햄버거|버거', '라면|국수|면', '케이크|케익|생일 케이크', '붕어빵', '김밥', '선인장', '야자수|야자나무', '등대', '텐트', '미끄럼틀', '그네', '신호등', '로봇', '유령|귀신', '낙하산', '고래', '상어', '잠수함', '가지', '오징어', '호랑이', '사자',
+                '에펠탑', '피라미드', '피아노', '나팔|트럼펫', '돋보기|확대경', '장갑', '청소기', '소방차', '굴착기|굴삭기|포클레인', '악어', '캥거루', '부엉이|올빼미'],
+            hard: ['낚시|낚시꾼', '줄넘기', '줄다리기', '소풍', '캠핑|캠핑장', '회전목마', '대관람차|관람차', '롤러코스터', '하품', '재채기', '셀카', '물구나무서기|물구나무', '보물 지도|지도', '무인도', '화산|화산 폭발', '도깨비', '인어공주|인어', '산타|산타 할아버지|산타클로스',
+                '허수아비', '미용실', '치과', '결혼식|결혼', '불꽃놀이|폭죽', '눈싸움', '이사', '지각', '소나기|비', '지진', '다이어트', '월급날|월급', '짝사랑', '소개팅', '숨바꼭질', '가위바위보', '번지점프', '스키장|스키', '찜질방', '영화관|극장', '놀이공원', '도서관', '공항',
+                '주유소', '마술사|마술', '해적', '탐정', '외계인', '미라', '자유의 여신상', '모나리자', '노래방', '우주인|우주 비행사', '일출|해돋이', '야근', '정전', '마라톤', '벼룩시장', '벌초'],
+        };
+        const PROMPTS = Object.entries(WORDS).flatMap(([level, list]) => list.map((line) => {
+            const [text, ...also] = line.split('|');
+            return { id: text, level, text, also };
+        }));
+        const deckOf = (level) => level === 'mix' ? PROMPTS : PROMPTS.filter((p) => p.level === level);
+
+        // 나온 제시어 목록(used)은 오래된 것이 앞이다. 안 나온 것부터 뽑고, 다 나왔으면 오래된 쪽에서 뽑는다.
+        const touch = (used, id) => [...used.filter((v) => v !== id), id];
+        function drawPrompt(deck, used, inGame, random = Math.random) {
+            const left = deck.filter((p) => !inGame.has(p.id));
+            const fresh = left.filter((p) => !used.includes(p.id));
+            if (fresh.length) return fresh[Math.floor(random() * fresh.length)];
+            const old = left.sort((a, b) => used.indexOf(a.id) - used.indexOf(b.id));
+            return old[Math.floor(random() * Math.ceil(old.length / 4))];
+        }
+
+        // 띄어쓰기·기호·말끝('사과요!')은 달라도 맞는 답이다
+        const plain = (s) => String(s).normalize('NFC').toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+        const TAILS = ['', '요', '이요', '예요', '이예요', '이에요', '입니다', '인가요'];
+        function isAnswer(prompt, guess) {
+            const g = plain(guess);
+            return [prompt.text, ...prompt.also].map(plain).some((a) => TAILS.some((tail) => a + tail === g));
+        }
+        const blanks = (text) => text.replace(/[가-힣]/g, '○');
+        const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
+        const initials = (text) => text.replace(/[가-힣]/g, (c) => CHO[Math.floor((c.charCodeAt(0) - 0xAC00) / 588)]);
+
+        // 폰은 늘 같은 방향으로 돈다. 판마다 한 칸씩 밀려서, 사람 수만큼 하면 모두 한 번씩 첫 사람과 맞히는 사람이 된다
+        const orderOf = (round, people, first = 0) => Array.from({ length: people }, (_, k) => (first + round + k) % people);
+
+        // 기회는 세 번: 힌트 없이 3점, 글자 수를 보고 2점, 첫소리까지 보고 1점
+        const FULL = 3;
+        const pointsOf = (work) => work.tries.find((t) => t.ok)?.stage ?? 0;
+        const scoreOf = (works) => works.reduce((sum, w) => sum + pointsOf(w), 0);
+        function gradeOf(score, max) {
+            const r = score / max;
+            return r === 1 ? ['🧠', '한 몸이세요? 완벽한 텔레파시'] : r >= 0.7 ? ['✨', '눈빛만 봐도 통하는 사이'] : r >= 0.4 ? ['📡', '가끔 신호가 끊기는 텔레파시'] : score ? ['🏔️', '그림이 산으로 갔어요'] : ['📵', '서비스 지역이 아닙니다'];
+        }
+        // 짐작이 처음 어긋난 곳 (짐작이나 답을 적은 것들 가운데)
+        const lostAt = (work) => work.mode === 'secret' ? [...work.turns.slice(1), ...work.tries].find((x) => x.text && !x.ok) : undefined;
+        // 사람마다 짐작이나 정답을 맞힌 횟수
+        const eyesOf = (works, seat) => works.reduce((n, w) => n + w.turns.slice(1).filter((t) => t.seat === seat && t.ok).length + (w.guesser === seat && pointsOf(w) ? 1 : 0), 0);
+        // ── 규칙 끝 ──
+
+        const { el, tap, hold, ready, beep, buzz } = Talk;
+        const KEY = 'sketch-relay:v1', USED_KEY = 'sketch-relay:used';
+        const MIN_PEOPLE = 3, MAX_PEOPLE = 10, MIN_FOR_RECORD = 3;
+        const PARTS = ['pass', 'secret', 'think', 'draw', 'guess', 'result'];
+        const MODES = [
+            ['secret', '🔮', '텔레파시', '첫 사람만 제시어를 봐요. 나머지는 짐작해서 이어 그려요'],
+            ['open', '🤝', '다 같이', '맞히는 사람만 빼고 모두 제시어를 봐요. 처음이면 이쪽'],
         ];
+        const CHOICES = {
+            limit: { title: '한 사람이 그리는 만큼', items: [[5, '5초'], [10, '10초'], [15, '15초'], ['line', '선 하나']] },
+            level: { title: '제시어', items: [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움'], ['mix', '섞어서']] },
+            rounds: { title: '몇 판?', items: [[1, '1판'], [3, '3판'], ['all', '']] },
+        };
+        const INKS = ['#1f2937', '#dc2626', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#92400e', '#65a30d'];
+        const LINE = 0.016, INK = 2.5;   // 선 굵기, '선 하나'로 그을 수 있는 길이 (그림판 한 변이 1)
 
-        let totalPlayers = 4;
-        let drawTime = 5;
-        let currentPlayer = 1;
-        let currentWord = "";
-        
-        const canvas = document.getElementById('game-canvas');
-        const ctx = canvas.getContext('2d');
-        let isDrawing = false;
-        let drawTimer = null;
-        let timeLeft = 0;
+        const $ = (id) => document.getElementById(id);
+        const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };   // 깨진 저장본은 무시
+        const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 기억만 못 할 뿐이다 */ } };
 
-        function showScreen(id) {
-            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-            document.getElementById(id).classList.add('active');
-        }
+        const savedUsed = readJson(USED_KEY);
+        let used = Array.isArray(savedUsed) ? savedUsed.filter((v) => typeof v === 'string') : [];
 
-        function startGame() {
-            totalPlayers = parseInt(document.getElementById('input-players').value);
-            drawTime = parseInt(document.getElementById('input-time').value);
-            
-            if (totalPlayers < 3) {
-                gameAlert("최소 3명 이상 필요합니다.");
-                return;
-            }
+        const state = { mode: 'secret', limit: 10, level: 'easy', rounds: 3, people: 4, names: [] };
+        (function load() {
+            const raw = readJson(KEY);
+            if (!raw || typeof raw !== 'object') return;
+            if (MODES.some(([v]) => v === raw.mode)) state.mode = raw.mode;
+            for (const key of Object.keys(CHOICES)) if (CHOICES[key].items.some(([v]) => v === raw[key])) state[key] = raw[key];
+            if (Number.isInteger(raw.people) && raw.people >= MIN_PEOPLE && raw.people <= MAX_PEOPLE) state.people = raw.people;
+            if (Array.isArray(raw.names)) state.names = raw.names.slice(0, MAX_PEOPLE).map((n) => typeof n === 'string' ? n.slice(0, 12) : '');
+        })();
+        const save = () => writeJson(KEY, state);
+        const nameOf = (i) => (state.names[i] || '').trim() || `${i + 1}번`;
+        const roundsNow = () => state.rounds === 'all' ? state.people : state.rounds;
 
-            // Pick random word
-            currentWord = WORDS[Math.floor(Math.random() * WORDS.length)];
-            
-            currentPlayer = 1;
-            
-            // Make canvas high res
-            canvas.width = 800;
-            canvas.height = 800;
-            ctx.fillStyle = "white";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.strokeStyle = "#000";
-            ctx.lineWidth = 10;
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
-
-            showScreen('screen-word-ready');
-        }
-
-        function showWord() {
-            document.getElementById('target-word').innerText = currentWord;
-            showScreen('screen-word-show');
-            
-            setTimeout(() => {
-                showScreen('screen-draw');
-                startDrawingTurn(true);
-            }, 3000);
-        }
-
-        function nextTurn() {
-            currentPlayer++;
-            if (currentPlayer >= totalPlayers) {
-                // Last player (guesser)
-                showScreen('screen-guess-ready');
-            } else {
-                document.getElementById('pass-title').innerText = `Player ${currentPlayer}`;
-                showScreen('screen-pass');
+        // ── 준비 화면 ──
+        function choose(box, list, key) {
+            for (const [value, node] of list) {
+                node.setAttribute('aria-pressed', String(state[key] === value));
+                node.onclick = () => {
+                    state[key] = value;
+                    save();
+                    [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(list[i][0] === value)));
+                    renderNote();
+                };
+                box.append(node);
             }
         }
-
-        function startDrawingTurn(isFirst = false) {
-            if (!isFirst) showScreen('screen-draw');
-            
-            document.getElementById('draw-player-name').innerText = `Player ${currentPlayer} 의 턴`;
-            timeLeft = drawTime;
-            document.getElementById('timer').innerText = timeLeft;
-
-            drawTimer = setInterval(() => {
-                timeLeft--;
-                document.getElementById('timer').innerText = timeLeft;
-                if (timeLeft <= 0) {
-                    clearInterval(drawTimer);
-                    isDrawing = false;
-                    nextTurn();
-                }
-            }, 1000);
-        }
-
-        function showGuessing() {
-            // Convert canvas to image
-            const dataUrl = canvas.toDataURL();
-            document.getElementById('final-image').src = dataUrl;
-            document.getElementById('result-image').src = dataUrl;
-            document.getElementById('guess-input').value = "";
-            showScreen('screen-guess');
-        }
-
-        function checkGuess() {
-            const guess = document.getElementById('guess-input').value.trim();
-            if (!guess) return;
-
-            const isCorrect = guess === currentWord;
-            showResult(isCorrect, guess);
-        }
-
-        function giveUp() {
-            showResult(false, "포기");
-        }
-
-        function showResult(isCorrect, guess) {
-            const resultText = document.getElementById('result-text');
-            if (isCorrect) {
-                document.getElementById('result-title').innerText = "🎉 텔레파시 성공! 🎉";
-                resultText.innerHTML = `<span class="correct">정답입니다!</span>`;
-            } else {
-                document.getElementById('result-title').innerText = "💥 텔레파시 실패 💥";
-                resultText.innerHTML = `<span class="wrong">오답: ${escapeHtml(guess)}</span>`;
+        function renderSetup() {
+            $('count').textContent = `${state.people}명`;
+            $('minus').disabled = state.people <= MIN_PEOPLE;
+            $('plus').disabled = state.people >= MAX_PEOPLE;
+            const names = $('names');
+            while (names.children.length > state.people) names.lastChild.remove();
+            while (names.children.length < state.people) {
+                const i = names.children.length, input = el('input', 'field');
+                input.type = 'text';
+                input.maxLength = 12;
+                input.placeholder = `${i + 1}번`;
+                input.autocomplete = 'off';
+                input.setAttribute('aria-label', `${i + 1}번 이름`);
+                input.oninput = () => { state.names[i] = input.value; save(); roster.changed(); };
+                names.append(input);
             }
-            document.getElementById('result-word').innerText = currentWord;
-            showScreen('screen-result');
-        }
+            [...names.children].forEach((input, i) => { if (input.value !== (state.names[i] || '')) input.value = state.names[i] || ''; });
 
-        function resetGame() {
-            showScreen('screen-setup');
-        }
-
-        // Canvas Drawing Logic
-        function getPos(e) {
-            const rect = canvas.getBoundingClientRect();
-            let clientX, clientY;
-            if (e.touches && e.touches.length > 0) {
-                clientX = e.touches[0].clientX;
-                clientY = e.touches[0].clientY;
-            } else {
-                clientX = e.clientX;
-                clientY = e.clientY;
+            $('modes').textContent = $('chip-box').textContent = '';
+            choose($('modes'), MODES.map(([value, ico, title, text]) => {
+                const b = el('button');
+                b.append(el('i', '', ico), el('b', '', title), el('span', '', text));
+                return [value, b];
+            }), 'mode');
+            for (const [key, { title, items }] of Object.entries(CHOICES)) {
+                const chips = el('div', 'chips');
+                chips.setAttribute('role', 'group');
+                chips.setAttribute('aria-label', title);
+                choose(chips, items.map(([value, label]) => [value, el('button', '', label || `모두 한 번씩 맞히기 (${state.people}판)`)]), key);
+                $('chip-box').append(el('h2', '', title), chips);
             }
-            return {
-                x: (clientX - rect.left) * (canvas.width / rect.width),
-                y: (clientY - rect.top) * (canvas.height / rect.height)
-            };
+            renderNote();
         }
+        function renderNote() {
+            const turn = (state.limit === 'line' ? 8 : state.limit) + 14;   // 폰 넘기고 짐작하는 시간까지 어림
+            const min = Math.max(1, Math.round(roundsNow() * ((state.people - 1) * turn + 40) / 60));
+            $('setup-note').textContent = `${roundsNow()}판 · 약 ${min}분 · 만점 ${roundsNow() * FULL}점`;
+        }
+        const roster = Roster.attach({
+            mount: $('roster'),
+            get: () => state.names.slice(0, state.people).map((n) => (n || '').trim()).filter(Boolean),
+            set: (names) => {
+                state.names = names.slice(0, MAX_PEOPLE).map((n) => n.slice(0, 12));
+                if (names.length) state.people = Math.max(MIN_PEOPLE, state.names.length);
+                save();
+                renderSetup();
+                if (names.length > MAX_PEOPLE) gameAlert(`${MAX_PEOPLE}명까지 할 수 있어서 앞에서부터 ${MAX_PEOPLE}명만 넣었어요.`);
+            },
+            draft: false,   // 이름은 이 페이지가 스스로 기억한다
+        });
+        function changePeople(d) {
+            state.people = Math.min(MAX_PEOPLE, Math.max(MIN_PEOPLE, state.people + d));
+            save();
+            renderSetup();
+            roster.changed();
+        }
+        $('minus').addEventListener('click', () => changePeople(-1));
+        $('plus').addEventListener('click', () => changePeople(1));
 
-        canvas.addEventListener('pointerdown', (e) => {
-            if (timeLeft <= 0) return;
-            isDrawing = true;
-            const pos = getPos(e);
+        // ── 화면 바꾸기 ──
+        let G = null, D = null;   // 지금 하는 판, 지금 그리는 차례
+        let clock = 0, playing = 0, quitArmed = false, onReady = null;
+        function show(part) {
+            clearInterval(clock);
+            cancelAnimationFrame(playing);
+            document.activeElement?.blur?.();
+            $('setup').hidden = part !== 'setup';
+            $('final').hidden = part !== 'final';
+            $('game').hidden = !PARTS.includes(part);
+            for (const id of PARTS) $(id).hidden = part !== id;
+            document.body.classList.toggle('busy', PARTS.includes(part));
+            quitArmed = false;
+            $('quit').textContent = '그만하기';
+            window.scrollTo(0, 0);
+        }
+        function showPass(ico, name, text, label, next) {
+            show('pass');
+            $('pass-ico').textContent = ico;
+            $('pass-name').textContent = name;
+            $('pass-text').textContent = text;
+            $('ready').textContent = label;
+            onReady = next;
+        }
+        function goSetup() {
+            G = D = null;
+            Talk.awake(false);
+            show('setup');
+            renderSetup();
+        }
+        const cheer = () => [523, 659, 784].forEach((f, i) => beep(f, i * 0.09, 0.2));
+
+        // ── 그림 ── 선은 0~1 비율로 저장해 어떤 크기로도 다시 그린다. limit은 앞에서부터 그릴 점의 수
+        function paint(ctx, strokes, x, y, size, limit = Infinity) {
+            ctx.save();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(x, y, size, size);
             ctx.beginPath();
-            ctx.moveTo(pos.x, pos.y);
-        });
-
-        canvas.addEventListener('pointermove', (e) => {
-            if (!isDrawing || timeLeft <= 0) return;
-            e.preventDefault(); // Prevent scrolling
-            const pos = getPos(e);
-            ctx.lineTo(pos.x, pos.y);
-            ctx.stroke();
-        });
-
-        window.addEventListener('pointerup', () => {
-            if (isDrawing) {
-                isDrawing = false;
+            ctx.rect(x, y, size, size);
+            ctx.clip();
+            ctx.lineCap = ctx.lineJoin = 'round';
+            ctx.lineWidth = LINE * size;
+            let left = limit;
+            for (const { color, pts } of strokes) {
+                if (left <= 0) break;
+                ctx.strokeStyle = ctx.fillStyle = color;
+                ctx.beginPath();
+                if (pts.length === 1) {   // 콕 찍은 점
+                    ctx.arc(x + pts[0][0] * size, y + pts[0][1] * size, LINE * size * 0.8, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    pts.slice(0, Math.max(2, left)).forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](x + px * size, y + py * size));
+                    ctx.stroke();
+                }
+                left -= pts.length;
             }
+            ctx.restore();
+        }
+        function paintOn(canvas, strokes, limit) {
+            const size = Math.max(1, Math.round(canvas.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
+            if (canvas.width !== size) canvas.width = canvas.height = size;
+            paint(canvas.getContext('2d'), strokes, 0, 0, size, limit);
+        }
+        const strokesOf = (work) => work.turns.flatMap((t) => t.strokes);
+
+        // 그린 순서대로 다시 보기. 지금 누가 그리는지 아래에 보여 준다
+        function replay(canvas, caption, work) {
+            cancelAnimationFrame(playing);
+            const strokes = strokesOf(work), total = strokes.reduce((n, s) => n + s.pts.length, 0);
+            const ends = [];
+            work.turns.reduce((n, t) => { ends.push(n += t.strokes.reduce((m, s) => m + s.pts.length, 0)); return n; }, 0);
+            const finish = () => { paintOn(canvas, strokes); caption.textContent = ''; };
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+            const length = Math.min(9000, Math.max(2200, total * 14));
+            let start = 0;
+            const frame = (now) => {
+                start ||= now;
+                const at = Math.ceil((now - start) / length * total);
+                if (at >= total) return finish();
+                paintOn(canvas, strokes, at);
+                const turn = work.turns[Math.max(0, ends.findIndex((e) => at <= e))];
+                caption.textContent = turn.text ? `✏️ ${nameIn(turn.seat)} — ‘${turn.text}’인 줄 알고` : `✏️ ${nameIn(turn.seat)}`;
+                caption.style.color = INKS[turn.seat];
+                playing = requestAnimationFrame(frame);
+            };
+            playing = requestAnimationFrame(frame);
+        }
+
+        // ── 진행 ──
+        let first = 0;   // 첫 판을 시작하는 자리. 한 판 더 할 때마다 한 칸씩 민다
+        const nameIn = (seat) => G.names[seat];
+        function begin() {
+            roster.remember();
+            G = {
+                mode: state.mode, limit: state.limit, level: state.level, rounds: roundsNow(), round: 0, first: first % state.people,
+                names: Array.from({ length: state.people }, (_, i) => nameOf(i)), seen: new Set(), works: [], work: null,
+            };
+            Talk.awake(true);
+            startRound();
+        }
+        function startRound() {
+            G.order = orderOf(G.round, G.names.length, G.first);
+            G.work = { mode: G.mode, prompt: null, turns: [], tries: [], guesser: G.order.at(-1) };
+            G.swapped = false;
+            G.stage = FULL;
+            deal();
+            passTurn();
+        }
+        function deal() {
+            G.work.prompt = drawPrompt(deckOf(G.level), used, G.seen);
+            G.seen.add(G.work.prompt.id);
+            used = touch(used, G.work.prompt.id);
+            writeJson(USED_KEY, used);
+        }
+        const seatNow = () => G.order[G.work.turns.length];
+        function passTurn(note = '') {
+            const k = G.work.turns.length, name = nameIn(seatNow()), guesser = nameIn(G.work.guesser), secret = G.mode === 'secret';
+            $('who').textContent = `${k + 1}번째 · ${name}`;
+            $('round').textContent = `${G.round + 1}/${G.rounds}판`;
+            const hi = note ? `${note} ` : '';
+            if (seatNow() === G.work.guesser) {
+                showPass('🕵️', name, `${hi}그림이 다 됐어요. 그림만 보고 맞히세요. 답을 아는 사람은 표정 관리!`, '그림 보기', showGuess);
+            } else if (k === 0) {
+                if (secret) showPass('🤫', name, '첫 번째로 그릴 차례예요. 제시어는 혼자서만 보세요.', '나만 보고 있어요', showSecret);
+                else showPass('🙈', `${guesser}님은 고개 돌리기!`, `이번에는 ${guesser}님이 맞혀요. 나머지는 제시어를 같이 보고, ${name}님부터 그려요.`, '제시어 보기', showSecret);
+            } else if (secret) {
+                showPass('🔮', name, `${hi}앞사람이 뭘 그리던 건지 짐작해서 이어 그리세요. 제시어는 아무도 안 알려 줘요.`, '나만 보고 있어요', showThink);
+            } else {
+                showPass('✏️', name, `${hi}이어서 그릴 차례예요. ${guesser}님은 아직 보면 안 돼요.`, '이어 그리기', () => startDraw());
+            }
+        }
+        function showSecret() {
+            show('secret');
+            const secret = G.mode === 'secret';
+            $('secret-who').textContent = secret ? '혼자서만 보세요' : `${nameIn(G.work.guesser)}님만 빼고 다 같이 봐요`;
+            $('word').textContent = G.work.prompt.text;
+            $('secret-note').textContent = secret ? '혼자 다 그리지 못해요. 다음 사람이 알아볼 만한 곳부터 그리세요. 글자와 숫자는 안 돼요.' : '소리 내어 말하지 마세요. 글자와 숫자는 그릴 수 없어요.';
+            // 바꾸고 나서도 남은 판에 쓸 제시어가 모자라지 않을 때만
+            $('swap').hidden = G.swapped || deckOf(G.level).length - G.seen.size < G.rounds - G.round;
+        }
+        function showThink() {
+            show('think');
+            $('thought').value = '';
+            paintOn($('think-picture'), strokesOf(G.work));
+        }
+
+        // ── 이어 그리기 ── 시간은 처음 선을 긋는 순간부터 간다
+        const pad = $('pad');
+        function startDraw(text = '') {
+            const seat = seatNow();
+            D = { turn: { seat, strokes: [], text, ok: Boolean(text) && isAnswer(G.work.prompt, text) }, stroke: null, pointer: null, left: 1, running: false, redone: false };
+            show('draw');
+            renderPad();
+            renderTools();
+        }
+        const oneLine = () => G.limit === 'line';
+        const renderPad = () => paintOn(pad, [...strokesOf(G.work), ...D.turn.strokes]);
+        function renderTools() {
+            const drawn = D.turn.strokes.length > 0;
+            $('gauge').style.transform = `scaleX(${D.left})`;
+            $('gauge').style.background = INKS[D.turn.seat];
+            const secs = oneLine() ? 0 : Math.ceil(D.left * G.limit);
+            $('draw-note').textContent = oneLine()
+                ? (!drawn ? '선 하나만 그을 수 있어요' : D.stroke ? '손을 떼면 끝나요' : '이 선으로 넘길까요?')
+                : (!D.running ? `${G.limit}초 · 긋기 시작하면 시간이 가요` : `${secs}초`);
+            $('draw-note').classList.toggle('bad', D.running && secs <= 3);
+            $('undo').textContent = oneLine() ? (D.redone ? '다시 그었어요' : '↩ 다시 긋기 (한 번)') : '↩ 방금 선 지우기';
+            $('undo').disabled = !drawn || D.pointer !== null || (oneLine() && D.redone);
+            $('done').disabled = !drawn || D.pointer !== null;
+        }
+        const clamp = (v) => Math.min(1, Math.max(0, v));
+        function pointOf(e) {
+            const r = pad.getBoundingClientRect();
+            return [clamp((e.clientX - r.left - pad.clientLeft) / pad.clientWidth), clamp((e.clientY - r.top - pad.clientTop) / pad.clientHeight)];
+        }
+        function runClock() {
+            D.running = true;
+            let last = performance.now(), secs = G.limit;
+            clock = setInterval(() => {
+                const now = performance.now();
+                D.left -= Math.min(250, now - last) / 1000 / G.limit;   // 전화가 오거나 화면이 꺼진 동안은 시간이 멈춘다
+                last = now;
+                if (D.left <= 0) { beep(330, 0, 0.5); buzz(200); hold(900); return endDraw('시간 끝!'); }
+                renderTools();
+                const s = Math.ceil(D.left * G.limit);
+                if (s < secs && s <= 3) beep(660);
+                secs = s;
+            }, 50);
+        }
+        pad.addEventListener('pointerdown', (e) => {
+            if (!D || D.pointer !== null || !ready() || (e.pointerType === 'mouse' && e.button !== 0) || (oneLine() && D.turn.strokes.length)) return;
+            e.preventDefault();
+            try { pad.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ }
+            D.pointer = e.pointerId;
+            D.stroke = { color: INKS[D.turn.seat], pts: [pointOf(e)] };
+            D.turn.strokes.push(D.stroke);
+            if (!oneLine() && !D.running) runClock();
+            renderPad();
+            renderTools();
+        });
+        pad.addEventListener('pointermove', (e) => {
+            if (!D || e.pointerId !== D.pointer || !D.stroke) return;
+            const p = pointOf(e), [x, y] = D.stroke.pts.at(-1), far = Math.hypot(p[0] - x, p[1] - y);
+            if (far <= 0.004) return;
+            D.stroke.pts.push(p);
+            if (oneLine()) {
+                D.left = Math.max(0, D.left - far / INK);
+                if (!D.left) { beep(330, 0, 0.3); return liftPen(e); }   // 잉크가 다 떨어졌다
+                renderTools();
+            }
+            renderPad();
+        });
+        function liftPen(e) {
+            if (!D || D.pointer === null || e.pointerId !== D.pointer) return;
+            D.pointer = D.stroke = null;
+            renderPad();
+            renderTools();
+        }
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(type, liftPen);
+        $('undo').addEventListener('click', () => {
+            if (!D || D.pointer !== null) return;
+            D.turn.strokes.pop();
+            if (oneLine()) { D.redone = true; D.left = 1; }
+            renderPad();
+            renderTools();
+        });
+        function endDraw(note = '') {
+            clearInterval(clock);
+            G.work.turns.push(D.turn);
+            D = null;
+            passTurn(note);
+        }
+
+        // ── 맞히기 ──
+        function showGuess() {
+            show('guess');
+            $('answer').value = '';
+            renderGuess('이 그림은 무엇일까요?');
+            paintOn($('guess-picture'), strokesOf(G.work));
+        }
+        function renderGuess(call) {
+            const { text } = G.work.prompt;
+            $('guess-call').textContent = `${call} (지금 맞히면 ${G.stage}점)`;
+            $('hint').hidden = G.stage === FULL;
+            $('hint').textContent = G.stage === 2 ? blanks(text) : initials(text);
+            $('more').textContent = G.stage === 3 ? '글자 수 힌트 보기' : G.stage === 2 ? '첫소리 힌트 보기' : '포기하고 답 보기';
+        }
+        function lower(call) {
+            G.stage--;
+            if (G.stage) renderGuess(call); else showResult();
+        }
+        function tryAnswer() {
+            const input = $('answer'), text = input.value.trim();
+            if (!plain(text)) { input.focus(); return; }
+            const ok = isAnswer(G.work.prompt, text);
+            G.work.tries.push({ seat: G.work.guesser, text, stage: G.stage, ok });
+            input.value = '';
+            if (ok) return showResult();
+            beep(220, 0, 0.3, 0.14, 'triangle');
+            buzz(120);
+            lower(`‘${text}’ 아니에요!`);
+        }
+
+        // ── 한 판 결과 ──
+        function fillChain(list, work, onFix) {
+            list.textContent = '';
+            const lost = lostAt(work);
+            const row = (seat, sub, text, item) => {
+                const li = el('li'), dot = el('i'), body = el('span', '', `${nameIn(seat)} · ${sub}`);
+                dot.style.background = INKS[seat];
+                if (text) body.append(el('b', '', text));
+                if (item && item === lost) body.append(el('em', '', '🏔️ 여기부터 산으로'));
+                li.append(dot, body);
+                if (item?.text && onFix) {
+                    const b = el('button', '', item.ok ? '✅' : '❌');
+                    b.setAttribute('aria-label', `${nameIn(seat)}의 ‘${item.text}’, ${item.ok ? '맞음. 누르면 틀린 것으로' : '틀림. 누르면 맞은 것으로'}`);
+                    b.onclick = () => { item.ok = !item.ok; onFix(); };
+                    li.append(b);
+                } else if (item?.text) li.append(el('span', '', item.ok ? '✅' : '❌'));
+                list.append(li);
+            };
+            work.turns.forEach((t, i) => {
+                if (i === 0) row(t.seat, '제시어를 보고', work.prompt.text);
+                else if (work.mode === 'open') row(t.seat, '이어 그림', '');
+                else row(t.seat, t.text ? '이렇게 생각하고' : '말없이 이어 그림', t.text, t);
+            });
+            work.tries.forEach((t) => row(t.seat, `${t.stage}점짜리 답`, t.text, t));
+            if (!pointsOf(work)) row(work.guesser, '결국 못 맞힘', '');
+        }
+        function renderResult() {
+            const got = pointsOf(G.work);
+            $('result-call').textContent = got ? `🎉 정답 ‘${G.work.prompt.text}’ · +${got}점` : `아쉬워요, 답은 ‘${G.work.prompt.text}’`;
+            $('next').textContent = G.round + 1 < G.rounds ? '다음 판' : '결과 보기';
+            $('chain-note').hidden = !G.work.tries.length && !G.work.turns.some((t) => t.text);
+            const at = [...document.querySelectorAll('#chain button')].indexOf(document.activeElement);
+            fillChain($('chain'), G.work, renderResult);
+            if (at >= 0) document.querySelectorAll('#chain button')[at]?.focus({ preventScroll: true });
+        }
+        function showResult() {
+            show('result');
+            $('who').textContent = '어떻게 이렇게 됐을까요?';
+            renderResult();
+            if (pointsOf(G.work)) cheer(); else beep(196, 0, 0.6, 0.14, 'triangle', 110);
+            replay($('result-picture'), $('result-who'), G.work);
+        }
+        function nextRound() {
+            G.works.push(G.work);
+            G.round++;
+            if (G.round < G.rounds) startRound(); else showFinal();
+        }
+
+        // ── 끝 ──
+        const lastSay = (w) => (w.tries.find((t) => t.ok) ?? w.tries.at(-1))?.text ?? '포기';
+        function awards() {
+            if (G.mode !== 'secret') return [];
+            const eyes = G.names.map((_, seat) => eyesOf(G.works, seat)), top = Math.max(...eyes);
+            const kings = G.names.filter((_, seat) => eyes[seat] === top);
+            if (!top || kings.length === G.names.length) return [];
+            return [`👀 눈치왕: ${kings.length > 3 ? `${kings[0]} 외 ${kings.length - 1}명` : kings.join(', ')} (${top}번 맞힘)`];
+        }
+        function showFinal() {
+            show('final');
+            Talk.awake(false);
+            const score = scoreOf(G.works), max = G.works.length * FULL, percent = Math.round(score / max * 100);
+            const [ico, title] = gradeOf(score, max);
+            $('final-ico').textContent = ico;
+            $('final-title').textContent = title;
+            $('final-stats').textContent = '';
+            for (const [label, value] of [['팀 점수', `${score}/${max}`], ['맞힌 그림', `${G.works.filter(pointsOf).length}/${G.works.length}`], ['힌트 없이', `${G.works.filter((w) => pointsOf(w) === FULL).length}장`]]) {
+                const box = el('div');
+                box.append(el('span', '', label), el('strong', '', value));
+                $('final-stats').append(box);
+            }
+            const key = `sketch-relay:best:${G.mode}:${G.level}`, before = loadBestRecord(key);
+            if (G.rounds < MIN_FOR_RECORD) $('final-best').textContent = `${MIN_FOR_RECORD}판부터 최고 기록이 남아요.`;
+            else {
+                const isNew = saveBestRecord(key, percent, false);
+                $('final-best').textContent = isNew && before !== null ? `🏅 새 기록! 만점의 ${percent}% (전에는 ${before}%)` : `만점의 ${percent}% · 최고 기록 ${Math.max(percent, before ?? 0)}%`;
+            }
+            $('awards').textContent = '';
+            $('awards').append(...awards().map((t) => el('div', '', t)));
+            $('works').textContent = '';
+            for (const w of G.works) {
+                const b = el('button', 'work'), canvas = el('canvas');
+                canvas.setAttribute('aria-hidden', 'true');
+                b.append(canvas, el('b', '', w.prompt.text), el('span', '', pointsOf(w) ? `+${pointsOf(w)}점` : `→ ${lastSay(w)}`));
+                b.onclick = () => openViewer(w);
+                $('works').append(b);
+                paintOn(canvas, strokesOf(w));
+            }
+            cheer();
+            markGameCompleted('sketch-relay', { text: `팀 점수 ${score}/${max}`, rank: percent });
+        }
+        // 제시어에서 답까지 생각이 어떻게 바뀌었는지 한 줄로
+        const pathOf = (w) => [w.prompt.text, ...w.turns.slice(1).map((t) => t.text), w.mode === 'open' && pointsOf(w) ? '' : lastSay(w)].filter(Boolean).join(' → ');
+        function resultText() {
+            const score = scoreOf(G.works), max = G.works.length * FULL;
+            return ['🎨 텔레파시 스케치 릴레이', `팀 점수 ${score}/${max} · ${gradeOf(score, max)[1]}`, ...G.works.map((w, i) => `${i + 1}. ${pathOf(w)} ${pointsOf(w) ? '✅' : '❌'}`), ...awards(), location.origin + location.pathname].join('\n');
+        }
+
+        // ── 크게 보기와 저장 ──
+        const FONT = 'Pretendard, sans-serif';
+        function cut(ctx, text, width) {
+            if (ctx.measureText(text).width <= width) return text;
+            const s = [...text];
+            while (s.length && ctx.measureText(`${s.join('')}…`).width > width) s.pop();
+            return `${s.join('')}…`;
+        }
+        function drawCard(work) {
+            const lines = [
+                ...work.turns.map((t, i) => [t.seat, i === 0 ? `‘${work.prompt.text}’ 보고 그림` : t.text ? `‘${t.text}’인 줄 알고 그림${t.ok ? ' ✅' : ''}` : '이어 그림']),
+                [work.guesser, pointsOf(work) ? `정답! ✅ +${pointsOf(work)}점` : work.tries.length ? `‘${work.tries.at(-1).text}’ ❌` : '모르겠어요 ❌'],
+            ];
+            const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), W = 1080, top = 1130;
+            canvas.width = W;
+            canvas.height = top + lines.length * 62 + 90;
+            ctx.fillStyle = '#fff7ed';
+            ctx.fillRect(0, 0, W, canvas.height);
+            ctx.fillStyle = '#c2410c';
+            ctx.fillRect(82, 72, 916, 916);
+            paint(ctx, strokesOf(work), 90, 80, 900);
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#111827';
+            ctx.font = `800 60px ${FONT}`;
+            ctx.fillText(cut(ctx, work.prompt.text, 900), W / 2, 1070);
+            ctx.textAlign = 'left';
+            lines.forEach(([seat, text], i) => {
+                const y = top + i * 62 + 40;
+                ctx.fillStyle = INKS[seat];
+                ctx.beginPath();
+                ctx.arc(106, y - 13, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#111827';
+                ctx.font = `700 36px ${FONT}`;
+                ctx.fillText(cut(ctx, `${nameIn(seat)}  ${text}`, 850), 140, y);
+            });
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#4b5563';
+            ctx.font = `500 28px ${FONT}`;
+            ctx.fillText('미니게임 천국 · 텔레파시 스케치 릴레이', W / 2, canvas.height - 34);
+            return canvas;
+        }
+        const viewer = $('viewer');
+        // 사파리는 누른 순간 바로 공유해야 하므로 이미지를 먼저 만들고 저장 버튼을 켠다
+        async function prepareSave(work) {
+            const button = $('viewer-save'), token = button.token = {};
+            button.disabled = true;
+            button.textContent = '이미지 만드는 중…';
+            let blob = null;
+            try {
+                await document.fonts?.ready;
+                if (button.token !== token || !G) return;
+                blob = await new Promise((done) => drawCard(work).toBlob(done, 'image/png'));
+            } catch { /* 아래에서 실패로 처리 */ }
+            if (button.token !== token) return;
+            button.textContent = blob ? '이 그림 저장' : '이미지를 만들지 못했어요';
+            button.disabled = !blob;
+            button.onclick = () => saveToGallery(blob, 'sketch-relay.png');
+        }
+        let viewed = null;
+        function openViewer(work) {
+            viewed = work;
+            $('viewer-word').textContent = work.prompt.text;
+            fillChain($('viewer-chain'), work);
+            viewer.showModal();
+            viewer.scrollTop = 0;
+            replay($('viewer-picture'), $('viewer-who'), work);
+            prepareSave(work);
+        }
+        viewer.addEventListener('close', () => { cancelAnimationFrame(playing); viewed = null; });
+        $('viewer-close').addEventListener('click', () => viewer.close());
+        viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); });
+
+        window.addEventListener('resize', () => {
+            if (!G) return;
+            if (D) return renderPad();
+            if (!$('think').hidden) paintOn($('think-picture'), strokesOf(G.work));
+            if (!$('guess').hidden) paintOn($('guess-picture'), strokesOf(G.work));
+            if (!$('result').hidden) replay($('result-picture'), $('result-who'), G.work);
+            if (!$('final').hidden) [...document.querySelectorAll('#works canvas')].forEach((c, i) => paintOn(c, strokesOf(G.works[i])));
+            if (viewed) replay($('viewer-picture'), $('viewer-who'), viewed);
         });
 
+        tap($('start'), begin);
+        tap($('ready'), () => onReady());
+        tap($('go'), () => startDraw());
+        tap($('swap'), () => { G.swapped = true; deal(); showSecret(); });
+        tap($('done'), () => { if (D && D.pointer === null) endDraw(); });
+        tap($('more'), () => lower('힌트를 봤어요.'));
+        tap($('next'), nextRound);
+        $('replay').addEventListener('click', () => replay($('result-picture'), $('result-who'), G.work));
+        tap($('again'), () => { first++; begin(); });
+        tap($('home'), goSetup);
+        $('copy').addEventListener('click', () => Roster.copyText(resultText()));
+        // 버튼이든 자판의 완료든 폼 제출 한 길로 받는다
+        for (const [id, fn] of [['think-form', () => startDraw($('thought').value.trim())], ['guess-form', tryAnswer]]) {
+            $(id).addEventListener('submit', (e) => { e.preventDefault(); if (ready()) { hold(); fn(); } });
+        }
+        $('quit').addEventListener('click', () => {
+            if (quitArmed) return goSetup();
+            quitArmed = true;
+            $('quit').textContent = '한 번 더 누르면 그만해요 (점수는 사라져요)';
+        });
+
+        renderSetup();
     </script>
-<script type="application/json" id="game-rules">
-{
- "title": "텔레파시 스케치 릴레이",
- "goal": "번갈아 그린 그림으로 마지막 사람이 정답을 맞히게 하세요.",
- "steps": [
-  "첫 사람들이 제시어를 혼자 확인합니다. 마지막 사람은 보면 안 됩니다.",
-  "폰을 돌려가며 한 명씩 이어서 그림을 그립니다.",
-  "글자나 숫자는 쓸 수 없습니다.",
-  "마지막 사람이 완성된 그림만 보고 정답을 맞힙니다."
- ],
- "tips": [
-  "앞사람이 그린 것을 지우지 말고 살려서 이어 그리세요."
- ],
- "players": "3~10인",
- "time": "약 10분"
-}
-</script>
+
+    <script type="application/json" id="game-rules">
+    {
+        "title": "텔레파시 스케치 릴레이",
+        "goal": "폰 하나를 돌려 가며 그림 한 장을 이어 그리고, 마지막 사람이 맞혀 팀 점수를 모으세요.",
+        "steps": [
+            "텔레파시 방식은 첫 사람만 제시어를 봐요. 다음 사람부터는 앞 그림을 보고 뭘 그리던 건지 짐작해 적고, 이어서 그려요. 짐작한 말은 끝날 때까지 비밀이에요.",
+            "다 같이 방식은 마지막에 맞힐 사람만 빼고 모두 제시어를 봐요.",
+            "한 사람은 정해진 시간만큼, 또는 선 하나만 그려요. 시간은 긋기 시작할 때부터 가요. 글자와 숫자는 그릴 수 없어요.",
+            "마지막 사람은 그림만 보고 답을 적어요. 바로 맞히면 3점, 글자 수 힌트를 보면 2점, 첫소리 힌트까지 보면 1점이에요. 틀려도 다음 힌트로 넘어가요.",
+            "한 판이 끝나면 그린 순서와 저마다 뭐라고 생각했는지 다시 봐요. 판마다 순서가 한 칸씩 밀려요."
+        ],
+        "tips": [
+            "사람마다 선 색이 달라서 누가 그림을 산으로 보냈는지 바로 보여요.",
+            "비슷한 말인데 틀렸다고 나오면 결과 화면에서 ❌를 눌러 맞은 답으로 고칠 수 있어요.",
+            "제시어가 어려우면 첫 사람이 판마다 한 번 바꿀 수 있어요.",
+            "마지막 화면에서 그림을 누르면 이야기까지 담은 이미지로 저장할 수 있어요."
+        ],
+        "players": "3~10인",
+        "time": "약 5~20분"
+    }
+    </script>
 </body>
+
 </html>
